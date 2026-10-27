@@ -126,18 +126,29 @@ everything after them. `tools/b64/` turns certified reads into files:
 ```bash
 node tools/bulk.mjs b64scan --in <dir of PDFs> --out bulk-out/b64scan     # where the base64 is (text layer, ms a page)
 node tools/b64/read.mjs --plan plan.json --out bulk-out/b64/read          # the certified read, page-parallel
-node tools/b64/decode.mjs --run bulk-out/b64/read [--alt <tolerant read>] --out <archive>
+node tools/b64/decode.mjs --run bulk-out/b64/read [--alt <tolerant read>] [--pdf <dir of the PDFs>] --out <archive>
 ```
 
 `decode.mjs` finds each body (MIME declarations above it, a printer's wrapped
 lines summed back to the body's width), decodes it, types it from its bytes,
 checks it with the format's own reader (gs, Pillow, ffmpeg, unzip) and writes
-`manifest.json` / `index.tsv` beside the files: **exact** (every line
+`manifest.json` / `index.tsv` beside the files: **exact** (every character
 certified), **incomplete** (certified, but the file itself is cut short) or
-**damaged** (the byte ranges that were not read, listed). A character the read
-could not certify is put back when the file's own checksum can prove it —
-zlib's Adler-32 in a PDF stream, a ZIP member's CRC-32, a PNG chunk's — and
-only when exactly one of the 64 candidates verifies (`repair.mjs`).
+**damaged** (the byte ranges that were not read, listed).
+
+A certified line can still be wrong where the read took a pixel *subset* of a
+glyph for the glyph — an `I` inside an `L` whose foot was too light to count
+as unexplained ink. Base64 has no spaces, so every pen step is an advance:
+an `I` followed by an `L`'s step is a **wide glyph** (`blocks.mjs`), and a
+character lost at an unexplained cluster is narrowed to those whose advance
+fills its gap. With `--pdf`, each is **read again** on the page: the
+candidate's raster must match exactly where the character stands
+(`glyphcheck.mjs`). What is left is put back when the file's own checksum can
+prove it — zlib's Adler-32 in a PDF stream, a ZIP member's CRC-32 (a stored
+member's lost bits solved by elimination over GF(2)), a PNG chunk's — and only
+when exactly one candidate verifies (`repair.mjs`). A CCITT G4 page
+(`ccitt.mjs`) only confirms: a wrong character can still decode to a valid
+page. Every stream check a file carries is run on the result.
 
 ## The gate
 

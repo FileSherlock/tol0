@@ -220,6 +220,16 @@ export const FAMILIES = [
   // tol is part of the proof (METHOD rule 5). Reproduce it explicitly.
   { name: 'dejavuserif786', renderable: true, font: 'DejaVuSerif.ttf', em64: 786, fy: [0], gid: 'cmap', law: 'fz',
     set: null, record: 'EFTA01150379 — 115 templates / 31 chars / 21.0% of 2,194,088 instances byte-exact; 94.5%/page at tol 4' },
+  // Its transport-law set (`dejavuserif786law`) reads EFTA01150379 and
+  // EFTA01011526 at tol 0 with TWO reader faults the base64 decoder found
+  // (2026-10-20, tools/b64/): (1) an 'L' is certified as 'I' — the I raster is
+  // a pixel subset of the L and the foot (grays ~65) is too light to count as
+  // unexplained ink; 449 times, all betrayed by the pen step (8–8.25 px after
+  // an I of 4.75–5) and every one matching the L raster exactly when looked at
+  // again; (2) 80 'a's left as unexplained clusters, each matching the a
+  // raster exactly once the pixels beside a neighbour's ink are set aside — a
+  // blend the reader gets wrong. Both settled outside the engine
+  // (glyphcheck.mjs); the engine itself still has them.
 
   // ---- EFTA00775520: DejaVu Sans Mono under the linear law ----
   // A 32-page e-mail whose text and HTML parts are printed as base64 in a
