@@ -248,11 +248,12 @@ mupdf, its built-in URW Nimbus Roman standing in for an unembedded Times New
 Roman, the linear law, a palette per page — `lab/families.mjs`
 `nimbusromlin942`, found from pixels alone in one day (the method is in
 `lab/palettesweep.mjs` and docs/METHOD.md). Read with the registry's
-`nimbusrom942` pool. **1,071 lines, 47,537 glyphs, 3,030 □** (recorded
+`nimbusrom942` pool. **1,071 lines, 48,115 glyphs, 3,047 □** (recorded
 2026-09-23 at 978 / 46,721 / 3,807; re-recorded 2026-09-24 with LAWS §13 —
 side lines for table cells on their own baselines and the table's borders
 kept as rules where they cross a redacted column, 3,014; then 3,030 with the
-±2-row guard the corpus A/B asked for: black-text □ 1,105 → ~450)
+±2-row guard the corpus A/B asked for: black-text □ 1,105 → ~450; then
+2026-10-19 48,115 / 3,047 — see "capitals on the cap line" below)
 — it is far from clean, and the entry exists so that number cannot drift
 unnoticed: 415 of the
 □ are the 8 pt red warning blocks (Nimbus at em64 685; they read at ±2 and not
@@ -266,3 +267,21 @@ that survive whitening — a big component whose padded bbox is ≥ 15 % whitene
 colour — are a graphic's residue and are masked (`detectObjects`); one seal
 band fewer in the transcript, no text line changed.
 
+
+**Capitals on the cap line are not a rule (2026-10-19).** The flat tops of
+capitals standing side by side — `SIFIED` in every "SENSITIVE BUT
+UNCLASSIFIED" banner of `fbimemo`, `+7Tf7TFR` in a line of base64 — join into
+a 40-px dark run on the CAP LINE, which `detectObjects` types as a rule. The
+line's scan then had those rows as don't-care, and the strike-through test
+voided the span: the letters under it vanished with no □ to say so. A rule
+that lies exactly on the rows where the line's set draws the tops of
+T E F Z 5 7 is now read again as ink — the line re-scanned with that rule
+unmasked, kept only if it explains at least as much (and it is then certified
+on the bar's rows too) — and a band no probe could pin because it OPENS with
+such a run ("7TTTT…") gets one more probe with the rules in its top rows
+unmasked. `fbimemo`: every banner reads to the end, 47,537 → 48,115 glyphs;
+□ 3,030 → 3,047 — the 17 are the red banners' unread pieces, ink the voided
+span used to hide, now honestly unread. The other 18 documents are
+byte-identical, summaries included; a 291-document corpus A/B (seed 2026) is
+line-for-line identical (CPU ×1.03). On EFTA01150379's 2,427 pages of base64
+it is the difference between 232 corrupted lines and none.

@@ -721,6 +721,38 @@ test('readPage: cells of a table row on their own baselines read as side lines',
   assert.strictEqual(lines.filter(l => !l.set).length, 0, 'no unread band');
 });
 
+test('readPage: capitals whose tops join on the cap line are read, not voided as a strike-through (LAWS §14)', async () => {
+  // a T whose bar spans its whole advance: seven side by side are a 42-px
+  // dark run on the cap line, which detectObjects types as a rule. Before
+  // §14 the strike-through test voided every glyph under it ('AB' was all
+  // that remained, with no □), and a line OPENING with the run could not be
+  // pinned at all. Both cases, with the run first and in the middle.
+  const T = makeGlyph('T', ['######', '..##..', '..##..', '..##..', '..##..', '..##..', '..##..', '..##..'], { dy: -8, adv: 6 });
+  const set = makeSet('synth', [...abcSet().byPhy.get(0), T]);
+  for (const [word, x0] of [['TTTTTTTAB', 10], ['ABTTTTTTTC', 10]]) {
+    const page = makePage(200, 40);
+    drawWord(page, set, word, [...word].map((_, i) => x0 + 6 * i), 20);
+    assert.ok(E.detectObjects(page).objects.some(o => o.type === 'rule'), 'the joined bars are a rule to the detector');
+    const { lines } = await E.readPage(page, [set], {});
+    const read = lines.filter(l => l.set);
+    assert.deepStrictEqual(read.map(l => [l.glyphs.map(g => g.ch).join(''), l.fails.length, l.struck ?? null]), [[word, 0, null]], word);
+    assert.strictEqual(lines.filter(l => !l.set).length, 0, `${word}: no unread band`);
+  }
+});
+
+test('readPage: a real strike-through below the cap line still voids its span', async () => {
+  // the §14 exception is the cap line only: a 2-row bar through the middle of
+  // the letters (rows baseline −3, −2) is a strike-through as before
+  const T = makeGlyph('T', ['######', '..##..', '..##..', '..##..', '..##..', '..##..', '..##..', '..##..'], { dy: -8, adv: 6 });
+  const set = makeSet('synth', [...abcSet().byPhy.get(0), T]);
+  const page = makePage(200, 40);
+  drawWord(page, set, 'ABCABCABC', [10, 16, 22, 28, 34, 40, 46, 52, 58], 20);
+  for (let x = 8; x < 66; x++) { page.gray[17 * 200 + x] = 0; page.gray[18 * 200 + x] = 0; }
+  const { lines } = await E.readPage(page, [set], {});
+  const read = lines.filter(l => l.set);
+  assert.ok(read.length <= 1 && (!read.length || read[0].struck), 'struck, not read through');
+});
+
 test('detectObjects: a rule crossing a redaction box is kept as a rule, and the box stays whole', () => {
   // a table's horizontal border through a redacted column (EFTA00173953 p24):
   // the border row joins the box object by overlap, the box segmentation

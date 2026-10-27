@@ -668,3 +668,32 @@ Rule 2 of METHOD.md, in one afternoon.)
 Both are held by synthetic tests (`test/engine.test.js`: "cells of a table
 row", "a rule crossing a redaction box") and by the `fbimemo` gate entry.
 
+
+## 14. A rule on the cap line is the capitals'
+
+`detectObjects` calls any dark horizontal run of 40 px or more (≤ 1-px gaps
+bridged, ≤ 4 rows) a rule, and a rule's rows ± 2 become don't-care. Text
+can make one: capitals whose tops are flat — T E F Z 5 7 — stand side by
+side in base64 (`+7Tf7TFR`, `7TTTTBAy…`) and in all-caps banners (`SIFIED`
+of "SENSITIVE BUT UNCLASSIFIED"), and their bars touch. Two things then went
+wrong, both silently. The scan read the line with the bar's rows masked, and
+the strike-through test (a rule between baseline −10 and −2 voids the span
+under it) threw the span away — at 12 px the cap line is inside that window;
+eight certified characters gone, `fails 0`, no □. And a line that OPENS with
+such a run could not be pinned at all: the probe's first glyphs sat under the
+mask, and the whole line was an unread band.
+
+A rule is now read again as ink when **every one of its rows is a row where
+the line's set draws the top bar of T E F Z 5 or 7** (`capRows`: a raster row
+among a glyph's first three ink rows whose pixels darker than 160 span half
+its ink width — the rule detector's own threshold): the line is re-scanned
+with that rule unmasked, and the re-scan is kept only when it reads at least
+as many glyphs with no more fails, so it is certified on the bar's rows too.
+A band no probe pins and with a rule in its top rows gets one more probe with
+those rules unmasked, the pick kept only when the rule then lies on the picked
+line's cap line. A real border the text touches leaves its own ink
+unexplained in the re-scan, which loses, and nothing changes. Measured
+2026-10-19: EFTA01150379 (2,427 pages of base64) 232 corrupted lines → 0 and
+9 lost lines → 0; `fbimemo` every banner reads to its end (+578 glyphs, and
+17 □ of red banner that the voided span used to hide); a 299-document corpus
+A/B 298 identical, 1 better, 0 worse, CPU ×1.02.
