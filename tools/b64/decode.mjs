@@ -143,7 +143,7 @@ for (const id of [...docs.keys()].sort()) {
       declared: b.declared, kind: kind.label, ext: kind.ext, bytes: bytes.length, sha256: sha(bytes),
       pages: [b.first.pno, b.last.pno], lines: b.lines, width: b.width, end: b.end, padded: !!b.padded, stray,
       check: c, damage: damage.length ? { ranges: damage.length, bytes: damagedBytes, first: damage.slice(0, 20),
-        ...(openWhy.length ? { unrepaired: [...new Set(openWhy.map(o => o[3]))] } : {}) } : null,
+        ...(openWhy.length ? { unrepaired: [...new Set(openWhy.map(o => o[o.length - 1]))] } : {}) } : null,
       ...(repaired.length ? { repaired: { ranges: repaired.length, how: [...new Set(repaired.map(r => r[2].replace(/ of \d+$/, '')))] } } : {}), pools });
     console.log(`${id} #${NN} ${status.padEnd(10)} ${kind.label.padEnd(18)} ${String(bytes.length).padStart(9)} B  p${b.first.pno}-${b.last.pno}  ${b.declared.name ?? ''}` +
       (repaired.length ? `  (${repaired.length} ranges repaired by checksum)` : '') +
@@ -164,6 +164,38 @@ const cols = ['file', 'status', 'kind', 'bytes', 'sha256', 'source', 'pages', 'd
 writeFileSync(join(o.out, 'index.tsv'), [cols.join('\t'), ...manifest.files.filter(f => f.file).map(f => [f.file, f.status, f.kind, f.bytes, f.sha256, f.source, f.pages.join('-'),
   f.declared.name ?? '', f.declared.type ?? '', f.check?.ok === null ? '' : `${f.check.ok ? 'ok' : 'FAIL'} ${f.check.tool}: ${f.check.note}`, f.damage?.bytes ?? 0, (f.sameAs ?? []).join(' ')]
   .map(v => String(v).replace(/[\t\n]/g, ' ')).join('\t'))].join('\n') + '\n');
+// README.md: what is here, what each status means, one row per source document
+{
+  const byDoc = new Map();
+  for (const f of manifest.files) if (f.file) { if (!byDoc.has(f.source)) byDoc.set(f.source, []); byDoc.get(f.source).push(f); }
+  const n = manifest.files.filter(f => f.file), mb = n.reduce((t, f) => t + f.bytes, 0) / 1048576;
+  const count = s => n.filter(f => f.status === s).length;
+  const esc = t => String(t).replace(/\|/g, '\\|');
+  const md = [
+    '# Base64 attachments, decoded',
+    '',
+    `${n.length} files, ${mb.toFixed(1)} MB, from ${byDoc.size} documents — ${count('exact')} exact, ${count('incomplete')} incomplete, ${count('damaged')} damaged. ` +
+      `Generated ${manifest.updated.slice(0, 10)} by \`tools/b64/decode.mjs\` (tol0); this file is rewritten on every run.`,
+    '',
+    'Every file here was printed in an e-mail as base64 text, read from the page images at tolerance 0 (each glyph matched byte-exactly ' +
+      'against the producer\'s rasterizer), and decoded. The type is sniffed from the bytes, never taken from the name in the e-mail, ' +
+      'and checked with the format\'s own reader (Ghostscript, Pillow, ffmpeg, unzip).',
+    '',
+    '| status | meaning |', '|---|---|',
+    '| exact | every line of the base64 certified; the file is the sender\'s, byte for byte |',
+    '| incomplete | every line certified, yet the format check fails: the printout itself is cut short |',
+    '| damaged | some characters could not be read; `manifest.json` lists the affected byte ranges (`damage`), everything else is exact |',
+    '',
+    'Characters a read could not certify are put back only when a checksum inside the file proves exactly one candidate ' +
+      '(zlib in PDF streams, ZIP/Office CRC-32, PNG CRC-32); such files say `repaired` in the manifest.',
+    'Base64 *header values* (DKIM signatures, Exchange diagnostics) are listed in `manifest.json` with status `header-value` and not written.',
+    '',
+    '| source document | files |', '|---|---|',
+    ...[...byDoc].map(([doc, fs]) => `| ${doc} | ${fs.map(f => `\`${esc(f.file.split('/').pop())}\` — ${esc(f.kind)}, ${f.bytes.toLocaleString('en')} B, **${f.status}**`).join('<br>')} |`),
+    '',
+  ];
+  writeFileSync(join(o.out, 'README.md'), md.join('\n'));
+}
 const st = {}; for (const f of manifest.files) st[f.status] = (st[f.status] || 0) + 1;
 const written = manifest.files.filter(f => f.file);
 console.log(`\n${written.length} files, ${(written.reduce((n, f) => n + f.bytes, 0) / 1048576).toFixed(1)} MB (${Object.entries(st).map(([k, v]) => `${v} ${k}`).join(', ')}) → ${o.out}`);

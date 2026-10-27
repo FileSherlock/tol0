@@ -18,7 +18,8 @@
 // A range outside every verifiable stream, or several ranges in one stream
 // whose combinations are too many to try, stays damaged — listed, not
 // guessed.
-import { crc32, inflateRawSync, inflateSync } from 'node:zlib';
+import { constants, crc32, inflateRawSync, inflateSync } from 'node:zlib';
+const SYNC = { finishFlush: constants.Z_SYNC_FLUSH };
 
 const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const MAX_TRIES = 70000;                              // combinations per stream (64³ = 262 144 is too many)
@@ -47,7 +48,8 @@ export function pdfStreams(buf) {
     let e = end;
     while (e > start && (s[e - 1] === '\n' || s[e - 1] === '\r')) e--;   // the EOL before endstream is not data
     out.push({ start, end: e, what: 'zlib Adler-32 (PDF FlateDecode stream)',
-      ok: d => { try { inflateSync(d); return true; } catch { return false; } } });
+      ok: d => { try { inflateSync(d); return true; } catch { return false; } },
+      prefixOk: d => { try { inflateSync(d, SYNC); return true; } catch { return false; } } });
   }
   return out;
 }
@@ -78,7 +80,8 @@ export function zipStreams(buf) {
           const u = method === 8 ? inflateRawSync(d) : d;
           return u.length === usize && (crc32(u) >>> 0) === crc;
         } catch { return false; }
-      } });
+      },
+      ...(method === 8 ? { prefixOk: d => { try { inflateRawSync(d, SYNC); return true; } catch { return false; } } } : {}) });
   }
   return out;
 }
@@ -105,13 +108,23 @@ export const streamsOf = (ext, bytes) =>
 
 // ---------------------------------------------------------------- repair
 
-/** chars: the body's base64 (FILL in damaged places), damage: [[c0, n, why], …]
+/** chars: the body's base64 (FILL in damaged places), damage: [[c0, n, why, 'alt'?], …]
  *  streams: from a locator above, on the decoded bytes
- *  → { chars, fixed: [[c0, n, how]], open: [[c0, n, why, reason]] } */
+ *  → { chars, fixed: [[c0, n, how]], open: [[c0, n, why, reason]] }
+ *
+ *  Per stream, its damaged SITES are solved in order. A site's unknowns are
+ *  the lost characters — and, for an unexplained cluster, the character just
+ *  left of it, which the exact read may have taken for a pixel SUBSET of
+ *  itself (an 'I' inside an 'L', the rest of the 'L' left in the cluster).
+ *  Candidates for a site are kept when the stream still inflates without
+ *  error up to the next site (a zlib/deflate prefix check — most wrong
+ *  candidates break within a few hundred bytes); the survivors of the last
+ *  site face the full checksum, and the repair stands only when exactly one
+ *  combination verifies. */
 export function repairStreams(chars, damage, streams) {
-  let bytes = b64(chars);
   const fixed = [], open = [];
   const byStream = new Map();
+  let bytes = b64(chars);
   for (const d of damage) {
     const [b0, b1] = byteSpan(d[0], d[1]);
     const st = streams.find(z => b0 < z.end && b1 > z.start && b0 >= z.start - 2 && b1 <= z.end + 2);
@@ -121,51 +134,74 @@ export function repairStreams(chars, damage, streams) {
   }
   for (const [st, ds] of byStream) {
     // candidates from a tolerant re-read: the stream verifies as it stands
-    if (ds.some(d => d[3] === 'alt') && st.ok(bytes.subarray(st.start, st.end))) {
+    if (st.ok(bytes.subarray(st.start, st.end))) {
       for (const d of ds) fixed.push([d[0], d[1], `${st.what}: ${d[3] === 'alt' ? 'the tolerant re-read verified' : 'verified with the stream'}`]);
       continue;
     }
-    const n = ds.reduce((s, d) => s + d[1], 0);
-    if (64 ** n > MAX_TRIES) { for (const d of ds) open.push([...d, `${n} unknown characters in one stream: too many combinations`]); continue; }
-    const r = tryAll(chars, ds.flatMap(d => Array.from({ length: d[1] }, (_, k) => d[0] + k)), st);
-    if (r) { chars = r; bytes = b64(chars); for (const d of ds) fixed.push([d[0], d[1], `${st.what}: the one candidate of ${64 ** n}`]); continue; }
-    // one lost character whose place the reader estimated from pen gaps: it
-    // may be a glyph or two off — try the slot moved (its certified
-    // neighbours shift by one)
-    let moved = null;
-    if (n === 1)
-      for (const dk of [-1, 1, -2, 2]) {
-        const p = ds[0][0], q = p + dk;
-        if (q < 0 || q >= chars.length) continue;
-        const a = chars.split('');
-        const [x] = a.splice(p, 1); a.splice(q, 0, x);
-        moved = tryAll(a.join(''), [q], st);
-        if (moved) { chars = moved; bytes = b64(chars); fixed.push([q, 1, `${st.what}: the one candidate of 64, the lost character ${Math.abs(dk)} place${Math.abs(dk) > 1 ? 's' : ''} ${dk < 0 ? 'left' : 'right'} of the estimate`]); break; }
-      }
-    if (!moved) for (const d of ds) open.push([...d, 'no single candidate verifies']);
+    if (ds.some(d => d[1] > 3)) { for (const d of ds) open.push([...d, 'a whole line lost in this stream: too many combinations']); continue; }
+    const r = solve(chars, st, ds.sort((a, b) => a[0] - b[0]));
+    if (r.chars) {
+      chars = r.chars; bytes = b64(chars);
+      for (const d of ds) fixed.push([d[0], d[1], `${st.what}: the one combination that verifies${r.neighbours ? ' (the cluster\'s left neighbour taken as unknown too)' : ''}`]);
+    } else for (const d of ds) open.push([...d, r.why]);
   }
   return { chars, fixed, open };
+}
 
-  // every combination of the characters at `slots`; the chars with the ONE
-  // combination that verifies the stream, or null (none, or more than one)
-  function tryAll(cs, slots, st) {
-    const c0 = Math.floor(Math.min(...slots) / 4) * 4, c1 = Math.ceil((Math.max(...slots) + 1) / 4) * 4;
-    const sub = cs.slice(c0, c1).split('');
-    const b0 = c0 / 4 * 3;
-    const base = b64(cs);
-    const work = Buffer.from(base.subarray(st.start, st.end));
-    const idx = new Array(slots.length).fill(0);
-    let hit = null, hits = 0;
-    for (let t = 0; t < 64 ** slots.length; t++) {
-      for (let k = 0; k < slots.length; k++) sub[slots[k] - c0] = ALPHA[idx[k]];
-      const patch = Buffer.from(sub.join(''), 'base64');
-      for (let i = 0; i < patch.length; i++) { const at = b0 + i - st.start; if (at >= 0 && at < work.length) work[at] = patch[i]; }
-      if (st.ok(work)) { hits++; hit = idx.map(i => ALPHA[i]); if (hits > 1) return null; }
-      for (let k = 0; k < idx.length; k++) { if (++idx[k] < 64) break; idx[k] = 0; }
+const CAP = 48;                                    // survivors carried from site to site
+// Candidates are PATCHES (char position → character) applied to the
+// stream's bytes in place — a body is megabytes, a site is three bytes.
+function solve(chars, st, ds) {
+  const base = b64(chars);
+  const work = Buffer.from(base.subarray(st.start, st.end));
+  const quanta = patch => [...new Set([...patch.keys()].map(p => Math.floor(p / 4)))];
+  const put = (patch, on) => {
+    for (const q of quanta(patch)) {
+      let s4 = '';
+      for (let i = 0; i < 4; i++) { const p = q * 4 + i; s4 += on && patch.has(p) ? patch.get(p) : chars[p] ?? 'A'; }
+      const b = Buffer.from(s4.replace(/=/g, 'A'), 'base64');
+      for (let i = 0; i < 3; i++) { const at = q * 3 + i - st.start; if (at >= 0 && at < work.length) work[at] = b[i]; }
     }
-    if (hits !== 1) return null;
-    const a = cs.split('');
-    slots.forEach((p, k) => { a[p] = hit[k]; });
-    return a.join('');
+  };
+  for (const neighbours of [false, true]) {
+    const sites = ds.map(d => {
+      const slots = Array.from({ length: d[1] }, (_, k) => d[0] + k);
+      if (neighbours && d[0] > 0) slots.unshift(d[0] - 1);
+      return slots;
+    });
+    let beam = [new Map()], failed = null;
+    for (let k = 0; k < sites.length && !failed; k++) {
+      const last = k === sites.length - 1;
+      const limit = last ? 0 : byteSpan(sites[k + 1][0], 1)[0] - st.start - 8;
+      const next = [];
+      for (const prev of beam) {
+        put(prev, true);
+        const idx = new Array(sites[k].length).fill(0);
+        for (let t = 0; t < 64 ** sites[k].length; t++) {
+          const patch = new Map(sites[k].map((p, i) => [p, ALPHA[idx[i]]]));
+          put(patch, true);
+          const ok = last ? st.ok(work) : !st.prefixOk || limit <= 0 || st.prefixOk(work.subarray(0, limit));
+          put(patch, false);
+          if (ok) next.push(new Map([...prev, ...patch]));
+          for (let i = 0; i < idx.length; i++) { if (++idx[i] < 64) break; idx[i] = 0; }
+          if (next.length > (last ? 1 : CAP)) break;
+        }
+        put(prev, false);
+        if (next.length > (last ? 1 : CAP)) break;
+      }
+      if (last) {
+        if (next.length === 1) {
+          const a = chars.split('');
+          for (const [p, c] of next[0]) a[p] = c;
+          return { chars: a.join(''), neighbours };
+        }
+        failed = next.length ? 'several combinations verify' : 'no combination verifies';
+      } else if (!next.length) failed = 'no candidate keeps the stream decodable';
+      else if (next.length > CAP) failed = 'the prefix check does not narrow the candidates';
+      beam = next;
+    }
+    if (!neighbours && failed === 'several combinations verify') return { why: failed };
+    if (neighbours) return { why: failed ?? 'no combination verifies' };
   }
+  return { why: 'no combination verifies' };
 }
