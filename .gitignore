@@ -68,6 +68,9 @@ assets/glyphs/
 # distributed, so they carry the corpus rule, not the "generated data" rule.
 lab/pages/
 lab/targets/
+# hunt kits that hold corpus text or rasters (the base64 hunts: decoded
+# attachment text as ground truth, page cuts) — local only
+lab/base64/
 lab/*.json
 !lab/package.json
 # The m bank is 9 MB of rasters of every font ON THIS MACHINE — per-machine by

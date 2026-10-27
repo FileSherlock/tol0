@@ -240,8 +240,19 @@ export const FAMILIES = [
     record: 'EFTA00142692 — 361 □ at tol 0, 36 □ at tol 1' },
   { name: 'unknown-816x1073', renderable: false,
     fingerprint: '816×1073 pages (MediaBox 612×804.75 pt) and a CONTINUOUS pen lattice — zero byte-identical cell repeats, which is the tell that no finite phase set generated them',
-    action: 'OPEN. Not matchable by the ¼-px engine as-is; producer AND faces unidentified (the trio mixes g-shapes, so ≥2 faces). Verify face from glyph SHAPES before spending a sweep on it.',
-    record: 'open problem' },
+    action: 'OPEN. Not matchable by the ¼-px engine as-is. What is measured (2026-10-20, the base64 hunt — 17 documents, all printed attachments): '
+      + 'the page is a 300-dpi raster (letter = 2550×3300, 2550/816 = 25/8 exactly) resampled to 96 dpi by a smooth kernel — a stem never reaches black, '
+      + 'and that is the source of the x-mod-8 phase pattern; pens sit on WHOLE 300-dpi pixels ((pen·25/8) mod 1 piles up at 0 over 4,000 glyphs) and '
+      + 'advance by the face\'s hdmx widths at ppem 42 (10 pt at 300 dpi rounded): a least-squares fit of every character\'s advance over 490 lines of '
+      + 'known text rounds to Arial\'s hdmx record for all 64 base64 characters — yet the pens wander ±1 px around the hdmx sums (residual 0.9 px; no kerning, '
+      + 'r = −0.12 against the kern table), so a pen rule is still missing. Faces differ per DOCUMENT: Arial (EFTA01747034, 01807250, 02298215, 02343171, '
+      + '02609263), Calibri (EFTA02341803, 02405339, 02681102, 02715081, 02715183), Courier New (EFTA02154109), unsettled for EFTA01804740, 02237690, '
+      + '02385689, 02718884 (line-width statistics, lab/base64/r1-kit/advfit.mjs). Ground truth exists: EFTA02609263 prints the same M4A that '
+      + 'EFTA01011184 reads exactly (14,921 of 15,246 lines match), EFTA02154109 the same PDF as EFTA00400459. Learned super-resolution glyph models '
+      + '(r1-kit/r1sr.mjs, free pens) fit to a line RMS of 9.4 gray levels, a 300-dpi bitmap model with integer pens (r1hd.mjs) to 10.9 (Lanczos-2) — '
+      + 'the residual outlines every glyph, so geometry or the kernel is still wrong; a beam reader on those models (r1read2.mjs) gets ~96 % of characters, '
+      + 'I/l the commonest miss. Far from what binaries need: the hunt is the exact pen rule and kernel, then an exact model.',
+    record: 'open problem — EFTA_R1 production batch; see lab/base64/r1-kit/ (local)' },
   { name: 'tahoma704-descenders', renderable: false,
     fingerprint: 'Tahoma at em64 704: x-height letters exact at tol 0, but every DESCENDER (g p y and parentheses) fails — "followin[g]", "com[p]lainants", "(2)"',
     action: 'OPEN sub-family, 9 documents. Face and size are certain: ±2..±16 read 0 lines, and neither ½-phase baselines nor tol 1/2/4 recovers one descender, so this is a STRUCTURAL descender-row law, not a size or gray error. Do NOT widen the tahoma pool to chase it.',
