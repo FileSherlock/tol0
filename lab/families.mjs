@@ -221,6 +221,14 @@ export const FAMILIES = [
   { name: 'dejavuserif786', renderable: true, font: 'DejaVuSerif.ttf', em64: 786, fy: [0], gid: 'cmap', law: 'fz',
     set: null, record: 'EFTA01150379 — 115 templates / 31 chars / 21.0% of 2,194,088 instances byte-exact; 94.5%/page at tol 4' },
 
+  // ---- EFTA00775520: DejaVu Sans Mono under the linear law ----
+  // A 32-page e-mail whose text and HTML parts are printed as base64 in a
+  // monospace face. harvest: band advance 9.330 px; sweep over DejaVu Sans
+  // Mono and Liberation Mono, em64 900–1100: 77 of 78 templates byte-exact at
+  // 1024 fzLin, 10 at 1025, Liberation Mono nothing (2026-10-19).
+  { name: 'dejavusansmonolin1024', renderable: true, font: 'DejaVuSansMono.ttf', em64: 1024, fy: [0], gid: 'cmap', law: 'fzLin',
+    set: 'dejavusansmonolin1024', record: 'EFTA00775520 — base64 bodies, 31 pages' },
+
   // ---- page-law families: recognize by fingerprint, do not try to render ----
   { name: 'palette-quant', renderable: false,
     fingerprint: 'reads "almost, but ±1" against a proven rasterizer',

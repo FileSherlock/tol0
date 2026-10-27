@@ -7,6 +7,7 @@ without recording its licence in the table below.
 |---|---|---|
 | `Carlito-Regular.ttf` | Carlito (Łukasz Dziedzic) | SIL Open Font License 1.1 |
 | `DejaVuSerif.ttf` | DejaVu Serif | DejaVu Fonts License (Bitstream Vera derivative; permissive) |
+| `DejaVuSansMono.ttf` | DejaVu Sans Mono 2.37 (Ubuntu's fonts-dejavu-core) | DejaVu Fonts License (Bitstream Vera derivative; permissive) |
 | `NimbusMonoPS-Regular.cff` | URW Nimbus Mono PS | URW++ base-35, GPL with the font exception |
 | `NimbusRoman-Regular.cff` | URW Nimbus Roman | URW++ base-35, GPL with the font exception |
 | `NimbusRoman-Regular-1.12.0.cff` | URW Nimbus Roman, rev 1.12.0 | URW++ base-35, GPL with the font exception |

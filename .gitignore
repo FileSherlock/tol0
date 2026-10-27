@@ -45,6 +45,7 @@ bulk-out/
 !assets/fonts/nimbussansbdlin_1536.npz
 !assets/fonts/nimbussansg118_1024.npz
 !assets/fonts/dejavuserif_786.npz
+!assets/fonts/dejavusansmonolin_1024.npz
 
 # glyphs.bin bundles whatever sets you have locally, so it is per-machine and
 # derived — build it with: node tools/export-glyphs.mjs

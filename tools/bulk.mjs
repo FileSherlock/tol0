@@ -4,6 +4,7 @@
 //   node tools/bulk.mjs read      --in <dir> --out <run dir> --roster app --ladder tol0
 //   node tools/bulk.mjs read      --in <dir> --out <run dir> --pool nimbus791
 //   node tools/bulk.mjs read      --list names.txt --out <run dir> --glyphs cour13,times16+timesbd16
+//   node tools/bulk.mjs b64scan   --in <dir> --out <run dir>
 //   node tools/bulk.mjs status    --out <run dir>
 //
 // inventory  what every page IS — image size, colour, how white, how many text
@@ -11,6 +12,9 @@
 //            layer (tools/bulk/job-inventory.mjs). No glyph set is loaded:
 //            milliseconds a page. Run it over everything first; it says where
 //            a read is worth its seconds.
+// b64scan    which documents carry base64 attachment bodies, from the PDF's own
+//            (misread) text layer: no image is decoded, milliseconds a page
+//            (tools/bulk/job-b64scan.mjs; what is found is decoded by tools/b64/)
 // read       the certified read (tools/bulk/job-read.mjs — blind-read.mjs's
 //            read on the same core, read-core.mjs), its results kept slim and
 //            lossless (tools/bulk/slim.mjs).
@@ -66,7 +70,8 @@ import { classOf } from './bulk/classify.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
-const JOBS = { inventory: join(HERE, 'bulk', 'job-inventory.mjs'), read: join(HERE, 'bulk', 'job-read.mjs') };
+const JOBS = { inventory: join(HERE, 'bulk', 'job-inventory.mjs'), read: join(HERE, 'bulk', 'job-read.mjs'),
+  b64scan: join(HERE, 'bulk', 'job-b64scan.mjs') };
 
 const [cmd, ...argv] = process.argv.slice(2);
 const o = { in: null, list: null, out: null, recursive: false, sample: 0, seed: 1, limit: 0, shard: null,
@@ -102,7 +107,7 @@ for (let i = 0; i < argv.length; i++) {
   else die(`unknown arg ${a}`);
 }
 function die(msg) { console.error(msg); process.exit(2); }
-if (!['inventory', 'read', 'status'].includes(cmd)) die('usage: node tools/bulk.mjs inventory|read|status --out <run dir> [--in <dir> | --list <file>] …  (see the header)');
+if (!['inventory', 'read', 'b64scan', 'status'].includes(cmd)) die('usage: node tools/bulk.mjs inventory|read|b64scan|status --out <run dir> [--in <dir> | --list <file>] …  (see the header)');
 if (!o.out) die('need --out <run dir>');
 
 // ---------------- the kernel's cap: run again, inside a scope ----------------
@@ -180,7 +185,8 @@ if (cmd === 'read' && o.inventory) {
   console.error(`inventory: ${notText} pages of the selected documents are not rendered text and will be skipped`);
 }
 const timeoutMs = o.timeout ? o.timeout * 1000
-  : cmd === 'read' ? it => Math.min(4 * 3600e3, 120e3 + 45e3 * Math.ceil(it.bytes / 15000)) : 120e3;
+  : cmd === 'read' ? it => Math.min(4 * 3600e3, 120e3 + 45e3 * Math.ceil(it.bytes / 15000))
+  : cmd === 'b64scan' ? it => 120e3 + 2e3 * Math.ceil(it.bytes / 1048576) : 120e3;
 
 const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 16);
 const bundle = join(REPO, 'assets', 'glyphs', 'glyphs.bin');

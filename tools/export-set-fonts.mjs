@@ -43,7 +43,7 @@ const FACES = {
   'SCHLBKI.TTF': ['Century Schoolbook', 'italic'],
   'segoeui.ttf': ['Segoe UI'], 'segoeuib.ttf': ['Segoe UI', 'bold'], 'segoeuii.ttf': ['Segoe UI', 'italic'],
   'tahoma.ttf': ['Tahoma'], 'tahomabd.ttf': ['Tahoma', 'bold'],
-  'DejaVuSerif.ttf': ['DejaVu Serif'], 'DejaVuSerif-786law.ttf': ['DejaVu Serif'],
+  'DejaVuSerif.ttf': ['DejaVu Serif'], 'DejaVuSerif-786law.ttf': ['DejaVu Serif'], 'DejaVuSansMono.ttf': ['DejaVu Sans Mono'],
   'verdana.ttf': ['Verdana'], 'verdanab.ttf': ['Verdana', 'bold'],
 };
 

@@ -150,7 +150,18 @@ export const SETS = [
   // Recto's bundle 2026-09-03; the transform is not in this repo, so the set
   // is `build`-class here (see PROVENANCE) — no reproduction path from fonts/.
   ['dejavuserif786law', 'dejavuserif786law.npz'],
+  // DejaVu Sans Mono at em64 1024 (16 px) under the eDiscovery linear law
+  // (2026-10-19): the monospace body of EFTA00775520, an e-mail whose
+  // plain-text and HTML parts are printed as base64 over 31 pages. Found
+  // from pixels: harvest (advance 9.330 px), then sweep — 77 of 78
+  // byte-exact templates at 1024 fzLin, 10 at 1025, nothing else. The face
+  // is free and ships in fonts/.
+  ['dejavusansmonolin1024', 'dejavusansmonolin_1024.npz'],
   ['times13', 'times_13.npz'],
+  // Times New Roman at em64 833 (13.02 px), plain fz, integer y
+  // (2026-10-19): the base64 body of EFTA00705477 — Rust harvest + sweep over
+  // eleven serif faces, 32 templates / 25 chars byte-exact, nothing else.
+  ['times833', 'times_833.npz'],
   ['times16', 'times_16.npz'],
   ['timesbd16', 'timesbd_16.npz'],
   ['timesbd17', 'timesbd_17.npz'],
@@ -182,6 +193,9 @@ export const POOLS = {
   courierDoc:{ glyphs: 'times16+timesbd16+timesi16,cour13' },
   // Outside In 7516xx/7543xx/7569xx courier block (lab/families.mjs `nimbus791`)
   nimbus791: { glyphs: 'nimbus791' },
+  // EFTA00775520's base64 bodies: DejaVu Sans Mono 16 px, linear law
+  // (lab/families.mjs `dejavusansmonolin1024`)
+  dejavuMono: { glyphs: 'dejavusansmonolin1024' },
   // EFTA00039208 serif family, gate-certified command (lab/families.mjs `nimbusromlin1024`)
   nimbusrom: { glyphs: 'nimbusromlin1024+nimbusrombdlin1024+nimbusromlin983+nimbusromilin1024+nimbusrombdlin1194+nimbussansbdlin1536+tnrlin1024',
     palette: true, tol: 0 },
@@ -393,6 +407,8 @@ export const PROVENANCE = {
   segoeui853: { src: 'system', font: 'segoeui.ttf', em64: 853, phasesY: '0' },
   segoeuib853: { src: 'system', font: 'segoeuib.ttf', em64: 853, phasesY: '0' },
   dejavuserif786: { src: 'free', font: 'DejaVuSerif.ttf', em64: 786, phasesY: '0' },
+  dejavusansmonolin1024: { src: 'free', font: 'DejaVuSansMono.ttf', em64: 1024, phasesY: '0', linear: true },
+  times833: { src: 'system', font: 'times.ttf', em64: 833, phasesY: '0' },
   // `build`, not `free`: the face is the shipped DejaVuSerif.ttf, but the set
   // was rendered from a TRANSFORMED copy of it (predecessor lab/transform.mjs,
   // hash 75707371a24d48cf) that this repo does not carry — read off Recto's

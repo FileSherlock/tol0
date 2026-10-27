@@ -115,6 +115,30 @@ grow, and huge files take a lane of their own — the reasons are in
 `tools/bulk/pool.mjs`, and one of them is a desktop session that did not
 survive the first attempt.
 
+## Attachments printed as base64
+
+An e-mail printed to PDF often carries its attachments as base64 text — a
+PDF, a photo, an audio file, typed out as 76-character lines over hundreds of
+pages. A tolerance-0 read of those lines is the file, byte for byte; one
+misread character would cost its three bytes and, inside compressed data,
+everything after them. `tools/b64/` turns certified reads into files:
+
+```bash
+node tools/bulk.mjs b64scan --in <dir of PDFs> --out bulk-out/b64scan     # where the base64 is (text layer, ms a page)
+node tools/b64/read.mjs --plan plan.json --out bulk-out/b64/read          # the certified read, page-parallel
+node tools/b64/decode.mjs --run bulk-out/b64/read [--alt <tolerant read>] --out <archive>
+```
+
+`decode.mjs` finds each body (MIME declarations above it, a printer's wrapped
+lines summed back to the body's width), decodes it, types it from its bytes,
+checks it with the format's own reader (gs, Pillow, ffmpeg, unzip) and writes
+`manifest.json` / `index.tsv` beside the files: **exact** (every line
+certified), **incomplete** (certified, but the file itself is cut short) or
+**damaged** (the byte ranges that were not read, listed). A character the read
+could not certify is put back when the file's own checksum can prove it —
+zlib's Adler-32 in a PDF stream, a ZIP member's CRC-32, a PNG chunk's — and
+only when exactly one of the 64 candidates verifies (`repair.mjs`).
+
 ## The gate
 
 The gate is what makes this repo trustworthy. It re-reads a fixed set of
@@ -185,6 +209,7 @@ engine/     the DOM-free matcher: ink bands, baseline pin, the composite-aware
             ftraster.js is the certified rasterizer + font parsers (bytes in, so a
             browser runs what is certified) and makes glyph sets on demand
 tools/      fontgen · glyph registry/bundle · rasterizer · reader CLI · gate · sync ·
+            b64 (tools/b64/: base64 attachments — read, decode, repair, archive) ·
             bulk (tools/bulk/: the corpus runner — pool, sink, inventory and read jobs) ·
             the clip and hypothesis benches · the Recto verifiers
             · ladder-bench (Recto's escalating read, timed per rung — the speed bench)
