@@ -458,3 +458,65 @@ test('decode: an armored CMS body comes out whole and labelled; a body with noth
   assert.deepStrictEqual(rows.WEBFORM1.map(f => [f.file, f.status, f.field]), [[null, 'form-data', 'VIEWSTATE']]);
   assert.ok(!folders.has('WEBFORM1') && folders.has('ARMOR001'), 'no folder for a document with no file');
 });
+
+// ---------------------------------------------------------------- the scan's rule, on a misread layer's lines
+test('scan: isB64Line takes what a misread layer leaves of a body line — and not prose, links or keys', async () => {
+  const { isB64Line } = await import('../tools/bulk/job-b64scan.mjs');
+  const r = seeded(21), a = randomB64(76, r);
+  assert.strictEqual(isB64Line(a), 76);
+  assert.strictEqual(isB64Line(`> > ${a}`), 76, 'quote marks');
+  assert.strictEqual(isB64Line(`${a}-`), 76, 'a soft hyphen is no character of it');
+  assert.strictEqual(isB64Line(`${a.slice(0, 20)}.J${a.slice(20, 40)}.J${a.slice(40, 74)}-`), 76, 'the layer reads J as .J');
+  assert.strictEqual(isB64Line(`${a.slice(0, 30)} ${a.slice(30, 50)} ${a.slice(50)}`), 76, 'a few spaces');
+  assert.strictEqual(isB64Line(`<my:field1>${a}-`), 76, 'after a tag');
+  assert.strictEqual(isB64Line(`${a.slice(0, 50)}</my:field1>`), 50, 'before one');
+  assert.strictEqual(isB64Line(`<INPUT TYPE="hidden" NAME="__VIEWSTATE" VALUE="${a}`), 76, 'an attribute running off the line');
+  for (const no of ['Dear Sir, the 24 reports of 03/17/2003 are attached to this message as agreed.',
+    'https://www.example.org/some/long/path/that/goes/on/index.html?with=query',
+    'xmlnsdfshttpschemasmicrosoftcomofficeinfopath2003',
+    a.slice(0, 30)]) assert.strictEqual(isB64Line(no), 0, no);
+});
+
+test('scan: b64Lines counts runs — three lines of one width, soft-wrapped bodies of any width, a fill inside a run', async () => {
+  const { b64Lines, b64Runs } = await import('../tools/bulk/job-b64scan.mjs');
+  const r = seeded(22), L = n => randomB64(n, r);
+  assert.strictEqual(b64Lines([L(76), L(76), L(76)]), 3);
+  assert.strictEqual(b64Lines([L(76), L(76)]), 0, 'two lines are no run');
+  assert.strictEqual(b64Lines([L(76), '', L(76), '  ', L(76)]), 3, 'blank lines are neutral');
+  assert.strictEqual(b64Lines([L(76), L(76), 'Some words, then more.', L(76), L(76)]), 0, 'prose breaks a run');
+  assert.strictEqual(b64Lines([L(44), L(60), L(52), L(70), L(48)]), 0, 'no one width: a list of keys');
+  // the printer's hyphen: any width, short lines ending in /- inside
+  const soft = [`<my:f>${L(76)}-`, `${L(76)}-`, `${L(15)}/-`, `${L(76)}-`, `${L(40)}/-`, `${L(76)}-`, `${L(9)}/-`, `${L(58)}/-`, `${L(76)}-`, 'o=</my:f>'];
+  assert.strictEqual(b64Lines(soft), soft.length, 'every line of a soft-wrapped body');
+  // a fill whose class hardly changes, and what ends a run
+  const fill = 'KCgoKCgo'.repeat(9).slice(0, 72);
+  assert.strictEqual(b64Lines([L(72), L(72), fill, fill, L(72), L(30) + '==']), 6);
+  assert.strictEqual(b64Lines([L(76), L(76), L(76), 'Thanks', 'Some words, then more.']), 3, 'a short word after a run is not counted');
+  // the first lines of a body, too plain to start the run, are its own
+  const [run] = b64Runs(['Some words, then more.', fill, L(72), L(72), L(72)]);
+  assert.deepStrictEqual([run.from, run.n], [1, 4]);
+});
+
+test('scan: a run has a kind, from the lines around it', async () => {
+  const { b64Runs, kindOfRun, textShareOf } = await import('../tools/bulk/job-b64scan.mjs');
+  const r = seeded(23), L = n => randomB64(n, r);
+  const kind = lines => { const [run] = b64Runs(lines); assert.ok(run, JSON.stringify(lines)); return kindOfRun(lines, run)[0]; };
+  const body = n => Array.from({ length: n }, () => L(76));
+  const text = wrapAt(Buffer.from('Plain words of a message, and more of them, line after line, as a message goes. '.repeat(6)).toString('base64'), 76);
+  assert.ok(textShareOf(text.join('')) > 0.95 && textShareOf(L(400)) < 0.7);
+  assert.strictEqual(kind(['Content-Type: application/pdf; name="x.pdf"', 'Content-Transfer-Encoding: base64', '', ...body(4)]), 'attachment');
+  assert.strictEqual(kind(['Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', ...body(4)]), 'message part');
+  assert.strictEqual(kind(['Some words, then more.', `JVBERi0xLjQN${L(64)}`, ...body(4)]), 'attachment', 'a PDF by its first bytes');
+  assert.strictEqual(kind(['Some words, then more.', `/9j/4AAQSkZJ${L(64)}`, ...body(4)]), 'attachment', 'a JPEG by its first bytes');
+  assert.strictEqual(kind(['Some words, then more.', ...text]), 'message part', 'decodes to text');
+  assert.strictEqual(kind(['<INPUT TYPE="hidden" NAME="__VIEWSTATE" VALUE="/-', ...body(4).map(l => `${l}-`)]), 'form data');
+  assert.strictEqual(kind(['Some words, then more.', `/wEPDwUJMzMx${L(64)}`, ...body(4)]), 'form data', 'a form\'s state by its first bytes');
+  assert.strictEqual(kind(['h=mime-version:date:message-id:subject:from:to;', 'bh=abcDEF0123456789abcDEF0123456789abcDEF012345=;', `b=${L(68)}`, ...body(4).map(l => l.slice(0, 70)), 'MIME-Version: 1.0']), 'header value');
+  assert.strictEqual(kind(['https://sign.example.com/Resp?sqs=EAHlrohMeHKdCVwt9HnIrcON', ...body(4), 'TITLE SERVICE']), 'link text', 'a URL running on: a signing link');
+  assert.strictEqual(kind(['national&utm source=alert&utm medium=email&location=alert&token', ...body(5)]), 'link text');
+  const eq = () => { const s = L(76); return `${s.slice(0, 30)}=${s.slice(31)}`; };
+  assert.strictEqual(kind(['Some words, then more.', eq(), eq(), eq(), eq()]), 'link text', 'a printed quoted-printable link');
+  assert.strictEqual(kind(['-----BEGIN PGP SIGNATURE-----', ...body(4), '=Dzlt', '-----END PGP SIGNATURE-----']), 'other', 'a signature');
+  assert.strictEqual(kind(['Some words, then more.', ...body(35), 'Some words, then more.']), 'attachment', 'a long run, not text');
+  assert.strictEqual(kind(['Some words, then more.', ...body(4), 'Some words, then more.']), 'other');
+});
