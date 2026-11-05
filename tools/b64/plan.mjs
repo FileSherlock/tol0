@@ -7,8 +7,9 @@
 // The scan says where base64 is; it cannot say which pool reads it. So each
 // flagged document's best page (most base64 lines) is read under the
 // tolerance-0 pools, fast ones first, until one certifies the base64 lines the
-// scan saw there. A document no pool reads stays listed, with the best any
-// pool managed, and is not read.
+// scan saw there (80 %; failing that, the best pool at 60 % or more: a file with
+// its damage listed is better than none). A document no pool reads stays
+// listed, with the best any pool managed, and is not read.
 //
 // R1: a page of 816×1073 has been read by no pool, exact or tolerant, in weeks
 // of trying (lab/families.mjs). A document whose base64 pages are all 816×1073
@@ -75,6 +76,7 @@ const specOf = n => (SETS_ALONE[n] ? SETS_ALONE[n] : { pool: n });
 
 const R1 = '816x1073';
 const READS = 0.8;                                   // of the scan's lines on the page, certified: the pool reads it
+const PARTLY = 0.6;                                  // no pool reached READS: the best still gives a file with its damage listed
 
 // the size of the images on a page, from their dictionaries: nothing decoded
 function imageSize(doc, pno) {
@@ -165,7 +167,12 @@ if (o.probe) for (const pool of order) {
   }
   console.error(`${pool}: ${todo.length} probed, ${read} read — ${Math.round((Date.now() - t) / 1000)} s; ${open().length} left`);
 }
-for (const d of docs) if (!d.status) { d.status = o.probe && !stopped ? 'no pool' : 'not probed'; if (!d.why && stopped) d.why = stopped; }
+for (const d of docs) {
+  if (d.status) continue;
+  if (o.probe && !stopped && d.bestTry?.lines >= 3 && d.bestTry.lines >= PARTLY * d.best[1]) { d.status = 'read'; d.pool = d.bestTry.pool; d.why = 'partly: its lost lines will be damage'; continue; }
+  d.status = o.probe && !stopped ? 'no pool' : 'not probed';
+  if (!d.why && stopped) d.why = stopped;
+}
 
 // ---- the plan ----
 const ranges = (leaveOut, pages) => {
