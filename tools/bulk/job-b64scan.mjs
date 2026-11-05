@@ -57,14 +57,14 @@ const cls = c => (c >= 'A' && c <= 'Z' ? 0 : c >= 'a' && c <= 'z' ? 1 : 2);
 const QUOTES = /^[\s>]+/;
 const SOFT = /[-–—]\s*$/;
 // what opens a body on its own line: tags, an attribute's value, a data: URI
-const OPEN = /^(?:(?:<[A-Za-z_!?][^<>]*>\s*)+|.*?\bVALUE\s*=\s*["'«‹]?\s*|.*?;\s*base64\s*,\s*)/i;
+const OPEN = /^(?:(?:<[A-Za-z_!?][^<>]*>\s*)+|[^<>\s]*[^A-Za-z0-9+/=<>\s"'›][^<>\s]*["'›]?\s*>\s*|.*?\bVALUE\s*=\s*["'«‹]?\s*|.*?;\s*base64\s*,\s*)/i;
 // … and what closes one: a tag, a quote (the layer reads '">' as '"›')
 const CLOSE = /(?:<|["'»›]).*$/;
 
 // a line without quote marks, the marks of the page off
 function unmark(s) {
   let t = s;
-  if (/[<=;]/.test(t)) { const o = OPEN.exec(t); if (o?.[0]) t = t.slice(o[0].length); }
+  if (/[<>=;]/.test(t)) { const o = OPEN.exec(t); if (o?.[0]) t = t.slice(o[0].length); }
   if (/[<"'»›]/.test(t)) { const c = CLOSE.exec(t); if (c) t = t.slice(0, c.index); }
   return t.replace(SOFT, '').trim();
 }
@@ -98,7 +98,7 @@ export function isB64Line(line) {
   if (s.length < 40) return 0;
   const n = strongLen(s.replace(SOFT, ''));
   if (n) return n;
-  return /[<"'=;]/.test(s) ? strongLen(unmark(s)) : 0;
+  return /[<>"'=;]/.test(s) ? strongLen(unmark(s)) : 0;
 }
 
 // what a line needs inside a run: the alphabet, one space at most, no sentence
@@ -220,7 +220,9 @@ export function kindOfRun(lines, run) {
   // a URL running on over the lines: base64-looking tokens in a link, '=' where a printed quoted-printable broke it
   // (a quoted-printable line ends in '=': base64 only ends so on its last line)
   const midEq = body.filter((l, k) => /^.{5,}=[A-Za-z0-9+/]{3,}/.test(l) || (k < body.length - 1 && /=$/.test(l))).length;
-  if (above.slice(0, 2).some(l => LINK.test(l) || LINK_TAIL.test(l)) || below.slice(0, 2).some(l => LINK_TAIL.test(l))) return ['link text', 'a URL running on'];
+  // (an XML namespace is no link: `xmlns="http://www.w3.org/…"`)
+  const linky = l => (LINK.test(l) || LINK_TAIL.test(l)) && !/xmlns|w3\.org/i.test(l);
+  if (above.slice(0, 2).some(linky) || below.slice(0, 2).some(l => LINK_TAIL.test(l))) return ['link text', 'a URL running on'];
   if (midEq * 4 >= body.length) return ['link text', 'a broken link\'s = signs'];
   if (texty) return ['message part', 'decodes to text'];
   if (above.some(l => ATTACHED.test(l))) return ['attachment', 'a named part above it'];

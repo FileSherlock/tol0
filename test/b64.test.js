@@ -219,6 +219,10 @@ test('pieceOf: the base64 of a line, the marker and the printer\'s marks taken o
   assert.deepStrictEqual([q.t, q.tail, q.head.form], [a, 'quote', 'other']);
   q = pieceOf(`<img src="data:image/png;base64,${a}">`);
   assert.deepStrictEqual([q.t, q.tail, q.head.kind, q.head.type], [a, 'quote', 'data-uri', 'image/png']);
+  // the end of a tag the printer wrapped, the body right after it
+  q = pieceOf(`example.org/2001/XMLSchema-instance">${a}`);
+  assert.deepStrictEqual([q.t, q.head.kind, q.off], [a, 'xml', 37]);
+  assert.ok(pieceOf('example.org/2001/XMLSchema-instance">Some words, then more.').prose);
   // a stamp on the page is not in the file
   assert.ok(pieceOf('EFTA00000001').blank);
   assert.ok(pieceOf('  ').blank);
@@ -315,6 +319,10 @@ test('findBodies: first and last characters on a marker\'s own line belong to th
   const pad = wrapAt(whole.replace(/=+$/, ''), 76);
   const [e] = findBodies([...pad.map(l => plain(l)), plain('='), plain('Some prose, with commas.')]);
   assert.deepStrictEqual([e.chars, e.padded, e.end, e.closed], [whole, true, 'padding', 'padding']);
+  // quoted-printable: every line ends in '=', and 75 characters and one '=' look like one padded line of base64
+  const qp = () => `${randomB64(75, r)}=`;
+  assert.deepStrictEqual(findBodies([plain('Some words, then more.'), plain(qp()), plain(qp()), plain(qp()), plain('<a href=3D"x">words</a>=')]), []);
+  assert.deepStrictEqual(findBodies([plain('Content-Transfer-Encoding: quoted-printable'), plain(''), ...wrapAt(randomB64(300, r), 76).map(l => plain(l))]), []);
   // the name of a header in a DKIM signature's list declares nothing
   const [k] = findBodies([plain('h=mime-version:content-transfer-encoding:message-id:subject;'), plain(`b=${randomB64(70, r)}`), ...wrapAt(randomB64(280, r), 70).map(l => plain(l))]);
   assert.strictEqual(k.declared.encoding, undefined);
@@ -471,6 +479,7 @@ test('scan: isB64Line takes what a misread layer leaves of a body line — and n
   assert.strictEqual(isB64Line(`<my:field1>${a}-`), 76, 'after a tag');
   assert.strictEqual(isB64Line(`${a.slice(0, 50)}</my:field1>`), 50, 'before one');
   assert.strictEqual(isB64Line(`<INPUT TYPE="hidden" NAME="__VIEWSTATE" VALUE="${a}`), 76, 'an attribute running off the line');
+  assert.strictEqual(isB64Line(`example.org/2001/XMLSchema-instance">${a}`), 76, 'after a tag the printer wrapped');
   for (const no of ['Dear Sir, the 24 reports of 03/17/2003 are attached to this message as agreed.',
     'https://www.example.org/some/long/path/that/goes/on/index.html?with=query',
     'xmlnsdfshttpschemasmicrosoftcomofficeinfopath2003',
@@ -514,6 +523,7 @@ test('scan: a run has a kind, from the lines around it', async () => {
   assert.strictEqual(kind(['h=mime-version:date:message-id:subject:from:to;', 'bh=abcDEF0123456789abcDEF0123456789abcDEF012345=;', `b=${L(68)}`, ...body(4).map(l => l.slice(0, 70)), 'MIME-Version: 1.0']), 'header value');
   assert.strictEqual(kind(['https://sign.example.com/Resp?sqs=EAHlrohMeHKdCVwt9HnIrcON', ...body(4), 'TITLE SERVICE']), 'link text', 'a URL running on: a signing link');
   assert.strictEqual(kind(['national&utm source=alert&utm medium=email&location=alert&token', ...body(5)]), 'link text');
+  assert.strictEqual(kind(['<anyType xmlns:q1="http://www.w3.org/2001/XMLSchema" p4:type="q1:string" xmlns:p4="http://www.', `w3.org/2001/XMLSchema-instance">${text[0]}`, ...text.slice(1)]), 'message part', 'an XML namespace is no link');
   const eq = () => { const s = L(76); return `${s.slice(0, 30)}=${s.slice(31)}`; };
   assert.strictEqual(kind(['Some words, then more.', eq(), eq(), eq(), eq()]), 'link text', 'a printed quoted-printable link');
   assert.strictEqual(kind(['Some words, then more.', `${L(76)}=`, `${L(76)}=`, `${L(76)}=`, 'Some words, then more.']), 'link text', 'each line ends in a soft break');

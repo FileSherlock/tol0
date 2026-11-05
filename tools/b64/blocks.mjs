@@ -51,6 +51,9 @@ export const FILL = 'A';                              // what a lost character d
 const ARMOR_BEGIN = /^-{3,}\s*BEGIN\s+([^-]*?)\s*-{3,}\s*/;
 const ARMOR_END = /^\s*-{3,}\s*END\b/;
 const TAGS = /^(?:(?:<[A-Za-z_][^<>]*>|<!\[CDATA\[)\s*)+/;
+// the end of a tag the printer wrapped, the body right after it: `…XMLSchema-instance">PD94…`.
+// Something outside the alphabet in it: `Zc/2">Name` is the end of a body, not the start of one
+const TAG_RAN_ON = /^[^<>\s]*[^A-Za-z0-9+/=<>\s"'][^<>\s]*["']?\s*>/;
 const DATA_URI = /^.*?(?:\bdata:([\w.+/-]*))?;\s*base64\s*,/i;
 const ATTR = /([A-Za-z_][\w:.-]*)\s*=\s*(["'])/g;
 const STAMP = /^(?:EFTA\d{8}|HOUSE_OVERSIGHT_\d{4,})$/;     // a Bates stamp: printed on the page, not in the file
@@ -111,7 +114,7 @@ export function pieceOf(text, fails = 0) {
       const last = m[0].trim().split('<').pop();
       head = { kind: 'xml', name: last.replace(/^!\[CDATA\[$/, 'CDATA').split(/[\s>]/)[0] };
       at = m[0].length;
-    }
+    } else if ((m = TAG_RAN_ON.exec(s)) && m[0].length < s.length) { head = { kind: 'xml', name: 'wrapped tag' }; at = m[0].length; }
   }
   const rest = at ? s.slice(at) : s;
   let i = 0;
@@ -411,9 +414,14 @@ export function findBodies(lines) {
   // ---- logical lines ----
   const out = [];
   let floor = 0;
+  // a line of quoted-printable ends in '=' as well: one such line, with another
+  // beside it, is a mail's soft break and not a padded body of one line
+  const softBreak = i => (lines[i]?.text ?? '').trim().endsWith('=');
+  const besideOne = (i, step) => { for (let k = i + step; k >= 0 && k < lines.length; k += step) if ((lines[k].text ?? '').trim()) return softBreak(k); return false; };
   for (const r of runs) {
     while (r.pieces.length && r.pieces.at(-1).unread) r.pieces.pop();   // lost bands after the body are not the body's
     if (!r.pieces.length) continue;
+    if (r.pieces.length === 1 && r.padded && (besideOne(r.pieces[0].i, -1) || besideOne(r.pieces[0].i, 1))) continue;
     const P = r.pieces.filter(p => !p.unread);
     const sums = new Map();
     for (let k = 0; k < P.length; k++) {
@@ -488,6 +496,8 @@ export function findBodies(lines) {
     if (b.chars.length < 64) continue;
     b.adv = { usual: Object.fromEntries(adv.usual), mean: Object.fromEntries(adv.mean) };   // for glyphcheck.mjs
     b.declared = declared(lines, r.first.i, floor);
+    // right under a part that says it is not base64: the text of that part
+    if (b.declared.near && b.declared.encoding !== 'base64' && !r.head) continue;
     if (r.head) {
       // what stands above a marker is no part's header: a `name=` there belongs to some other element
       if (!b.declared.near) for (const k of ['name', 'filename', 'type', 'charset', 'encoding']) delete b.declared[k];

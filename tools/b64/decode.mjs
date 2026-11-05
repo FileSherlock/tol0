@@ -166,10 +166,11 @@ function emit(id, b, x) {
     console.log(`${id} #${NN} form data  ${form}  ${bytes.length} B  p${pages[0]}-${pages[1]}  (not a file)`);
     return;
   }
-  // a short base64 value with no MIME part around it is a HEADER's value —
+  // a short base64 value that no MIME part or marker opens is a HEADER's value —
   // a DKIM signature (88 bytes), an Exchange diagnostics blob — not a file:
-  // listed, not written
-  if (!b.declared.encoding && !b.declared.type && !b.declared.name && !wrap && bytes.length < 1024 && kind.ext === 'bin') {
+  // listed, not written. (A Content-Type some way above it, with text in
+  // between, declares something else.)
+  if (!b.opened && !b.declared.name && !wrap && bytes.length < 1024 && kind.ext === 'bin') {
     manifest.files.push({ ...place, file: null, status: 'header-value', kind: kind.label, bytes: bytes.length, sha256: sha(bytes),
       pages, lines: b.lines, note: 'a base64 header value (DKIM signature, Exchange diagnostics …), not an attachment' });
     console.log(`${id} #${NN} header value ${bytes.length} B  p${pages[0]}  (not a file)`);
