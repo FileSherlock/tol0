@@ -540,6 +540,18 @@ function declared(lines, start, floor) {
   return { ...d, name: name || undefined, near };
 }
 
+/** How many of a page's lines a read certified as full base64 lines: what a
+ *  pool has to show for itself on a page the scan flagged (plan.mjs). */
+export function certifiedBodyLines(lines) {
+  let n = 0;
+  for (const L of lines) {
+    if (L.unread || L.fragOnly) continue;
+    const q = pieceOf(L.text, L.fails ?? 0);
+    if (q.t && isStrong(q.t) && !failsInBody(L, q)) n++;
+  }
+  return n;
+}
+
 /** A decoded text file's lines, as findBodies takes them: no pens, no
  *  certificates, what the file says it says. A tag starts a new line, so a
  *  form saved as one long line is read element by element. */

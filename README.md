@@ -125,7 +125,8 @@ everything after them. `tools/b64/` turns certified reads into files:
 
 ```bash
 node tools/bulk.mjs b64scan --in <dir of PDFs> --out bulk-out/b64scan     # where the base64 is (text layer, ms a page)
-node tools/b64/read.mjs --plan plan.json --out bulk-out/b64/read          # the certified read, page-parallel
+node tools/b64/plan.mjs --scan bulk-out/b64scan --out bulk-out/b64/plan   # which pool reads each flagged document (R1 left out)
+node tools/b64/read.mjs --plan bulk-out/b64/plan/plan.json --out bulk-out/b64/read   # the certified read, page-parallel
 node tools/b64/decode.mjs --run bulk-out/b64/read [--alt <tolerant read>] [--pdf <dir of the PDFs>] --out <archive>
 ```
 

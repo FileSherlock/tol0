@@ -520,3 +520,9 @@ test('scan: a run has a kind, from the lines around it', async () => {
   assert.strictEqual(kind(['Some words, then more.', ...body(35), 'Some words, then more.']), 'attachment', 'a long run, not text');
   assert.strictEqual(kind(['Some words, then more.', ...body(4), 'Some words, then more.']), 'other');
 });
+
+test('plan: a pool shows for itself the full base64 lines it certified on a page', async () => {
+  const { certifiedBodyLines } = await import('../tools/b64/blocks.mjs');
+  const r = seeded(24), L = n => randomB64(n, r);
+  assert.strictEqual(certifiedBodyLines([plain(L(76)), plain(`${L(76)}-`), plain('Some words, then more.'), plain(L(12)), { pno: 1, unread: true }, { pno: 1, text: L(76), fails: 2 }, plain('previously noted on 03/17/2003 Several newspaper articles and 7 others')]), 2);
+});
