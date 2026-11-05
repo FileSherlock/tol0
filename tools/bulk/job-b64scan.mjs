@@ -181,12 +181,19 @@ const HEADER_LINE = /^\s*[A-Za-z][\w-]*\s*:\s/;
 const ARMOR = /\b(?:BEGIN|END)\s+(?:PGP|[A-Z]+\s+SECURE|CERTIFICATE|PKCS|SMIME|S\/MIME)/;
 
 // the share of a run's first bytes that is text, misreads and all (a misread
-// character costs a byte or two of a group, not the verdict)
+// character costs a byte or two of a group, not the verdict: text reads 70 % and
+// up in this layer, random bytes 37 %). A printer's wrap can leave a run out of
+// step with the 4-character groups, so the best of the four offsets counts.
 export function textShareOf(chars) {
-  const b = Buffer.from(chars.replace(/[^A-Za-z0-9+/]/g, '').slice(0, 400), 'base64');
-  let good = 0;
-  for (const c of b) if (c === 9 || c === 10 || c === 13 || (c >= 32 && c < 127)) good++;
-  return b.length ? good / b.length : 0;
+  const t = chars.replace(/[^A-Za-z0-9+/]/g, '').slice(0, 403);
+  let best = 0;
+  for (let k = 0; k < 4; k++) {
+    const b = Buffer.from(t.slice(k, k + 400), 'base64');
+    let good = 0;
+    for (const c of b) if (c === 9 || c === 10 || c === 13 || (c >= 32 && c < 127)) good++;
+    if (b.length) best = Math.max(best, good / b.length);
+  }
+  return best;
 }
 
 /** a run of a page's lines → [kind, why] */
@@ -201,7 +208,7 @@ export function kindOfRun(lines, run) {
   for (const [re, what] of MAGIC) if (re.test(head) || lead.some(l => l.length >= 20 && re.test(l))) return ['attachment', `starts as ${what}`];
   if (above.slice(0, 2).concat(below.slice(0, 2)).some(l => ARMOR.test(l))) return /PGP/.test(above.concat(below).join(' ')) ? ['other', 'PGP armor'] : ['attachment', 'armored block'];
   const encAt = above.findIndex(l => ENC.test(l));
-  const texty = textShareOf(body.join('')) >= 0.85;
+  const texty = textShareOf(body.join('')) >= 0.7;
   if (encAt >= 0) {
     const part = above.slice(0, encAt + 6);
     if (part.some(l => ATTACHED.test(l))) return ['attachment', 'a named MIME part'];
@@ -209,9 +216,10 @@ export function kindOfRun(lines, run) {
   }
   // DKIM's b= and the like: a header's value, with its neighbours
   const first = lines[run.from].replace(QUOTES, '');
-  if (run.n <= 40 && (DKIM_TAG.test(first) || DKIM_TAG.test(above[0] ?? '') || above.slice(0, 8).some(l => SIGNED_HEADER.test(l)) || (HEADER_LINE.test(above[0] ?? '') && HEADER_LINE.test(below[0] ?? '')))) return ['header value', 'under a mail header'];
+  if (run.n <= 40 && (DKIM_TAG.test(first) || above.slice(0, 4).some(l => DKIM_TAG.test(l)) || above.slice(0, 8).some(l => SIGNED_HEADER.test(l)) || (HEADER_LINE.test(above[0] ?? '') && HEADER_LINE.test(below[0] ?? '')))) return ['header value', 'under a mail header'];
   // a URL running on over the lines: base64-looking tokens in a link, '=' where a printed quoted-printable broke it
-  const midEq = body.filter(l => /^.{5,}=[A-Za-z0-9+/]{3,}/.test(l)).length;
+  // (a quoted-printable line ends in '=': base64 only ends so on its last line)
+  const midEq = body.filter((l, k) => /^.{5,}=[A-Za-z0-9+/]{3,}/.test(l) || (k < body.length - 1 && /=$/.test(l))).length;
   if (above.slice(0, 2).some(l => LINK.test(l) || LINK_TAIL.test(l)) || below.slice(0, 2).some(l => LINK_TAIL.test(l))) return ['link text', 'a URL running on'];
   if (midEq * 4 >= body.length) return ['link text', 'a broken link\'s = signs'];
   if (texty) return ['message part', 'decodes to text'];

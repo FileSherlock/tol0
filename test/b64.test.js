@@ -516,6 +516,11 @@ test('scan: a run has a kind, from the lines around it', async () => {
   assert.strictEqual(kind(['national&utm source=alert&utm medium=email&location=alert&token', ...body(5)]), 'link text');
   const eq = () => { const s = L(76); return `${s.slice(0, 30)}=${s.slice(31)}`; };
   assert.strictEqual(kind(['Some words, then more.', eq(), eq(), eq(), eq()]), 'link text', 'a printed quoted-printable link');
+  assert.strictEqual(kind(['Some words, then more.', `${L(76)}=`, `${L(76)}=`, `${L(76)}=`, 'Some words, then more.']), 'link text', 'each line ends in a soft break');
+  // a printer's wrap leaves the run out of step with the groups: text all the same
+  assert.strictEqual(kind(['Some words, then more.', ...wrapAt(text.join('').slice(3), 76)]), 'message part');
+  // a garbled line between a signature's b= and the rest of it
+  assert.strictEqual(kind([`b=${L(68)}`, 'A garbled, line (of the layer).', ...body(3).map(l => l.slice(0, 70)), 'MIME-Version: 1.0']), 'header value');
   assert.strictEqual(kind(['-----BEGIN PGP SIGNATURE-----', ...body(4), '=Dzlt', '-----END PGP SIGNATURE-----']), 'other', 'a signature');
   assert.strictEqual(kind(['Some words, then more.', ...body(35), 'Some words, then more.']), 'attachment', 'a long run, not text');
   assert.strictEqual(kind(['Some words, then more.', ...body(4), 'Some words, then more.']), 'other');

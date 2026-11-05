@@ -2,11 +2,12 @@
 // document, decoded, typed, checked, archived with what is known about it.
 //
 //   node tools/b64/decode.mjs --run <read run dir> [--run <dir> …] [--alt <dir>] [--pdf <dir> …]
-//                             --out <archive dir> [--only EFTA…,EFTA…]
+//                             [--plan <plan.json> …] --out <archive dir> [--only EFTA…,EFTA…]
 //
-// --pdf: where the source PDFs are (<dir>/<id>.pdf or <dir>/*/<id>.pdf). With
-// them, wide glyphs and lost characters are first read again exactly on the
-// page itself (glyphcheck.mjs); without, only the checksums settle them.
+// --pdf: where the source PDFs are (<dir>/<id>.pdf or <dir>/*/<id>.pdf); --plan:
+// a read plan, which names each document's path. With them, wide glyphs and
+// lost characters are first read again exactly on the page itself
+// (glyphcheck.mjs); without, only the checksums settle them.
 //
 // <archive>/<EFTA id>/<NN>-<name>   one file per body; the name the MIME
 //                                   headers declared, else <id>-<NN>.<ext>
@@ -50,12 +51,13 @@ import { repairStreams, streamsOf } from './repair.mjs';
 import { rereadBody } from './glyphcheck.mjs';
 
 const argv = process.argv.slice(2);
-const runs = [], alts = [], pdfDirs = [], o = { out: null, only: null };
+const runs = [], alts = [], pdfDirs = [], planned = new Map(), o = { out: null, only: null };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i], next = () => argv[++i];
   if (a === '--run') runs.push(resolve(next()));
   else if (a === '--alt') alts.push(resolve(next()));
   else if (a === '--pdf') pdfDirs.push(resolve(next()));
+  else if (a === '--plan') for (const d of JSON.parse(readFileSync(resolve(next()), 'utf8'))) planned.set(d.id, d.path);
   else if (a === '--out') o.out = resolve(next());
   else if (a === '--only') o.only = new Set(next().split(','));
   else { console.error(`unknown arg ${a}`); process.exit(2); }
@@ -100,6 +102,7 @@ const altFor = (id, pno, L) => {
 };
 
 const pdfOf = id => {
+  if (planned.has(id)) return planned.get(id);
   for (const d of pdfDirs) {
     if (existsSync(join(d, `${id}.pdf`))) return join(d, `${id}.pdf`);
     for (const e of readdirSync(d, { withFileTypes: true })) if (e.isDirectory() && existsSync(join(d, e.name, `${id}.pdf`))) return join(d, e.name, `${id}.pdf`);
