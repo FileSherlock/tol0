@@ -1,8 +1,10 @@
 // b64.test.js — attachments printed as base64 (tools/b64/): the CCITT G4
 // decoder against an independent encoder, the body finder's pen evidence (a
-// wide glyph, a lost character's gap), and the repair that lets a file's own
+// wide glyph, a lost character's gap), the repair that lets a file's own
 // checks choose among candidates — zlib in a PDF stream, the CRC-32 of a
-// stored ZIP member (solved by elimination), a G4 page.
+// stored ZIP member (solved by elimination), a G4 page — and what a line is
+// to a body: markers, a printer's soft hyphens and spaces, prose; what a body
+// may be called. Everything here is synthetic: no corpus text in the repo.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -177,4 +179,282 @@ test('glyphcheck: on the page, the glyph an exact read took a subset of matches 
     at(6, null, ['e', 'a', 'o', 'k']),      // a lost character: only its own raster matches
   ]);
   assert.deepStrictEqual(res, [['L'], ['I'], ['a']]);
+});
+
+// ---------------------------------------------------------------- what a line is to a body
+// synthetic: random base64 of the sizes and shapes printers leave. No corpus text.
+const ALPHA64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const seeded = seed => () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+const randomB64 = (n, r) => { let s = ''; while (s.length < n) s += ALPHA64[Math.floor(r() * 64)]; return s; };
+const randomBytes = (n, r) => Buffer.from(Array.from({ length: n }, () => Math.floor(r() * 256)));
+const plain = (text, pno = 1) => ({ pno, text, fails: 0 });
+const wrapAt = (s, w) => s.match(new RegExp(`.{1,${w}}`, 'g'));
+
+test('pieceOf: the base64 of a line, the marker and the printer\'s marks taken off', async () => {
+  const { pieceOf } = await import('../tools/b64/blocks.mjs');
+  const r = seeded(11), a = randomB64(76, r), s = randomB64(30, r);
+  assert.deepStrictEqual([pieceOf(a).t, pieceOf(a).soft, pieceOf(a).head, pieceOf(a).tail], [a, false, null, null]);
+  assert.strictEqual(pieceOf(`> > ${a}`).t, a, 'quote marks');
+  // the printer's soft hyphen, at the full width and after the '/' it also breaks at
+  assert.deepStrictEqual([pieceOf(`${a}-`).t, pieceOf(`${a}-`).soft], [a, true]);
+  assert.deepStrictEqual([pieceOf(`${s}/-`).t, pieceOf(`${s}/-`).soft], [`${s}/`, true]);
+  // a body after a tag, and before one
+  let q = pieceOf(`<my:field1>${a}-`);
+  assert.deepStrictEqual([q.t, q.soft, q.head.kind, q.head.name, q.off], [a, true, 'xml', 'my:field1', 11]);
+  q = pieceOf('o=</my:field1>');
+  assert.deepStrictEqual([q.t, q.tail], ['o=', 'close-tag']);
+  q = pieceOf('Zz=</-');
+  assert.deepStrictEqual([q.t, q.tail], ['Zz=', 'close-tag'], 'a closing tag wrapped by the printer');
+  // armor, with the first and last characters on the marker's own lines
+  q = pieceOf(`-----BEGIN SOME BLOCK V3----- ${a}`);
+  assert.deepStrictEqual([q.t, q.head.kind, q.head.name], [a, 'armor', 'SOME BLOCK V3']);
+  q = pieceOf('dGVzdA== -----END SOME BLOCK V3-----');
+  assert.deepStrictEqual([q.t, q.tail], ['dGVzdA==', 'armor']);
+  // an HTML attribute, closed further on, or on the line
+  q = pieceOf('<INPUT TYPE="hidden" NAME="__VIEWSTATE" VALUE="/-');
+  assert.deepStrictEqual([q.t, q.soft, q.head.kind, q.head.name, q.head.form], ['/', true, 'attr', 'VALUE', 'VIEWSTATE']);
+  q = pieceOf(`${s}">after`);
+  assert.deepStrictEqual([q.t, q.tail], [s, 'quote']);
+  q = pieceOf(`<input type="hidden" name="other" value="${a}" />`);
+  assert.deepStrictEqual([q.t, q.tail, q.head.form], [a, 'quote', 'other']);
+  q = pieceOf(`<img src="data:image/png;base64,${a}">`);
+  assert.deepStrictEqual([q.t, q.tail, q.head.kind, q.head.type], [a, 'quote', 'data-uri', 'image/png']);
+  // a stamp on the page is not in the file
+  assert.ok(pieceOf('EFTA00000001').blank);
+  assert.ok(pieceOf('  ').blank);
+});
+
+test('pieceOf: prose is not base64 because its words join up into the alphabet; a printer\'s spaces do not stop base64', async () => {
+  const { pieceOf } = await import('../tools/b64/blocks.mjs');
+  for (const line of ['previously noted to the Board on 03/17/2003 Several newspaper articles',
+    'Numerous reports detailing the 24 charges brought against them and 7 others',
+    'dated 6/23/2005 detailing how the funds moved through the accounts 1/2/3',
+    'THE RECORDS OF BOTH THE DEPARTMENTS 2009 AND THE CORPORATION RECORDS',
+    'Page 3', 'Best regards', 'Tel 2125551234', 'Confidential 2009',
+    'internal.example.org/some/path/Forms/-',            // the form's own text, wrapped the same way
+    '<my:Title>Some case, some matter</-', 'New York, New York on the day of arrest. </-'])
+    assert.ok(pieceOf(line).prose || !pieceOf(line).t || pieceOf(line).t.length < 40 && pieceOf(line).head, JSON.stringify([line, pieceOf(line)]));
+  const r = seeded(12);
+  // a space every 64 characters of a re-flowed body
+  const body = randomB64(64 * 3, r);
+  const spaced = `${body.slice(0, 20)} ${body.slice(20, 84)} ${body.slice(84, 100)}`;
+  assert.strictEqual(pieceOf(spaced).t, body.slice(0, 100));
+  assert.ok(!pieceOf(spaced).weak);
+  // the reader's own gaps, where a wide glyph was taken for an 'I'
+  const a = randomB64(76, r);
+  assert.strictEqual(pieceOf(`${a.slice(0, 30)}I I ZI ${a.slice(30, 69)}`).t, `${a.slice(0, 30)}IIZI${a.slice(30, 69)}`);
+  // a damaged line: the gaps are where clusters went unexplained, and it stays body
+  assert.strictEqual(pieceOf(`${a.slice(0, 10)}  ${a.slice(10, 15)}  ${a.slice(15, 70)}`, 2).t, a.slice(0, 70));
+  assert.ok(pieceOf('some   words of   prose with gaps   where a   few clusters   were lost', 5).prose);
+});
+
+test('findBodies: a soft-wrapped body has no width — short lines after a slash are not lost characters — and the prose around it stays prose', async () => {
+  const { findBodies, decodeBody } = await import('../tools/b64/blocks.mjs');
+  const r = seeded(13);
+  const body = randomB64(2000, r).replace(/.{300}/g, m => m.slice(0, 299) + '/') + 'QUJD';   // somewhere to break
+  // the printer's own rule: 76 characters, or sooner after a '/'
+  const wrapped = [];
+  for (let i = 0; i < body.length;) {
+    let n = Math.min(76, body.length - i);
+    const slash = body.slice(i, i + n).indexOf('/');
+    if (slash >= 0 && r() < 0.8) n = slash + 1;
+    wrapped.push(body.slice(i, i + n)); i += n;
+  }
+  assert.ok(wrapped.some(w => w.length < 40), 'short lines in the middle');
+  const lines = [
+    plain('<?xml version="1.0" encoding="UTF-8"?><?mso-infoPathSolution'),
+    plain('href="https://internal.example.org/-'), plain('forms/template.xsn"'),
+    plain('<my:title>A title that wraps</-'), plain('my:title>'),
+    plain(`<my:annex>${wrapped[0]}-`),
+    ...wrapped.slice(1, -1).map(w => plain(`${w}-`)),
+    plain(`${wrapped.at(-1)}</my:annex>`),
+    plain('<my:other>short</my:other>'), plain('</my:group>'),
+  ];
+  const [b, more] = findBodies(lines);
+  assert.ok(b && !more, 'one body');
+  assert.strictEqual(b.chars, body);
+  assert.deepStrictEqual(b.damage, []);
+  assert.strictEqual(b.width, 0);
+  assert.ok(b.softWrapped);
+  assert.deepStrictEqual([b.opened, b.closed, b.declared.element], ['marker: xml', 'marker: close-tag', 'my:annex']);
+  assert.strictEqual(decodeBody(b).bytes.length, Buffer.from(body, 'base64').length);
+  // a line lost in the middle of one: damage, and its length a guess
+  const gap = [...lines.slice(0, 20), { pno: 1, unread: true, top: 0 }, ...lines.slice(20)];
+  const [d] = findBodies(gap);
+  assert.ok(d.damage.some(x => /unread band, its length a guess/.test(x[2])));
+});
+
+test('findBodies: first and last characters on a marker\'s own line belong to the body; the marker proves both of its ends; a short first line is no lost line', async () => {
+  const { findBodies } = await import('../tools/b64/blocks.mjs');
+  const r = seeded(14);
+  const data = randomBytes(1500, r), chars = data.toString('base64');
+  // an armor line, spaces every 64 characters, re-flowed to 100
+  const spaced = chars.match(/.{1,64}/g).join(' ');
+  const flowed = spaced.match(/.{1,100}/g);
+  const [v] = findBodies([plain('some prose above it, with punctuation'), plain(`-----BEGIN A BLOCK----- ${flowed[0]}`), ...flowed.slice(1, -1).map(x => plain(x)),
+    plain(`${flowed.at(-1)} -----END A BLOCK-----`), plain('<after.html>')]);
+  assert.strictEqual(v.chars, chars);
+  assert.deepStrictEqual(v.damage, []);
+  assert.deepStrictEqual([v.opened, v.declared.armor], ['marker: armor', 'A BLOCK']);
+  assert.ok(v.closed);
+  // a MIME-width body opened on a marker line: its first line is not 76 wide and nothing is filled in
+  const w = chars.match(/.{1,76}/g);
+  const [x] = findBodies([plain(`<data>${w[0].slice(0, 40)}`), plain(w[0].slice(40) + w[1].slice(0, 40)), ...w.slice(2).map(l => plain(l)), plain('</data>')]);
+  assert.ok(x, 'found');
+  assert.strictEqual(x.closed, 'marker: close-tag');
+  // a form's hidden field is form data, its marker gone or not
+  const state = randomB64(240, r);
+  const [f] = findBodies([plain('<INPUT TYPE="hidden" NAME="__VIEWSTATE" VALUE="/-'), { pno: 1, unread: true, top: 0 }, ...wrapAt(state, 76).map((l, i, all) => plain(i === all.length - 1 ? `${l}">Name` : `${l}-`))]);
+  assert.strictEqual(f.declared.form, 'VIEWSTATE');
+  assert.strictEqual(f.chars, `/${state}`, 'a form field\'s bytes keep no place: the band adds nothing');
+  const [g] = findBodies(wrapAt(`/wEPDw${randomB64(234, r)}`, 76).map(l => plain(l)));
+  assert.strictEqual(g.declared.form, 'ASP.NET state');
+  // padding wrapped onto a line of its own is the body's end, not prose after it
+  const whole = Buffer.from('Some text for a body that wraps and wraps and goes on for a while, then stops: ' + 'x'.repeat(73)).toString('base64');
+  assert.ok(whole.endsWith('='), 'it needs padding');
+  const pad = wrapAt(whole.replace(/=+$/, ''), 76);
+  const [e] = findBodies([...pad.map(l => plain(l)), plain('='), plain('Some prose, with commas.')]);
+  assert.deepStrictEqual([e.chars, e.padded, e.end, e.closed], [whole, true, 'padding', 'padding']);
+  // the name of a header in a DKIM signature's list declares nothing
+  const [k] = findBodies([plain('h=mime-version:content-transfer-encoding:message-id:subject;'), plain(`b=${randomB64(70, r)}`), ...wrapAt(randomB64(280, r), 70).map(l => plain(l))]);
+  assert.strictEqual(k.declared.encoding, undefined);
+  // no marker, no base64: prose with digits and slashes, long enough to have made a "header value"
+  assert.deepStrictEqual(findBodies([plain('previously noted to the Board on 03/17/2003 Several newspaper articles'), plain('Numerous reports detailing 24 charges brought against them and others'),
+    plain('dated 6/23/2005 detailing how the funds moved through the accounts')]), []);
+});
+
+test('verdict: exact only when a reader accepted it or both ends are proven; a cut body is never exact, and an unknown one says so', async () => {
+  const { verdict } = await import('../tools/b64/blocks.mjs');
+  const body = over => ({ chars: 'QUJD'.repeat(25), padded: false, opened: null, closed: null, ...over });
+  const bin = { ext: 'bin' }, txt = { ext: 'txt' }, pdf = { ext: 'pdf' }, jpg = { ext: 'jpg' };
+  const none = { ok: null, tool: null, note: '' }, text = { ok: true, tool: 'text', note: '' }, gs = { ok: true, tool: 'gs', note: '2 pages' };
+  const st = a => verdict({ bytes: 75, ...a }).status;
+  // the false exact: nothing fails, nothing can, and nothing proves it
+  assert.strictEqual(st({ b: body(), kind: bin, c: none }), 'unproven');
+  assert.strictEqual(st({ b: body(), kind: txt, c: text }), 'unproven', 'the text "check" looks at nothing');
+  assert.strictEqual(st({ b: body({ opened: 'mime header' }), kind: txt, c: text }), 'unproven', 'one end');
+  assert.strictEqual(st({ b: body({ closed: 'padding' }), kind: bin, c: none }), 'unproven', 'the other end');
+  assert.strictEqual(st({ b: body({ opened: 'mime header', closed: 'mime boundary' }), kind: txt, c: text }), 'exact');
+  assert.strictEqual(st({ b: body(), kind: pdf, c: gs }), 'exact', 'a reader covers it');
+  // cut short, however it shows
+  assert.strictEqual(st({ b: body(), kind: jpg, c: { ok: false, tool: 'jpeg', note: 'no end marker' } }), 'incomplete');
+  assert.strictEqual(st({ b: body({ chars: 'QUJDQQ' }), kind: txt, c: text }), 'incomplete', 'the last group not whole');
+  assert.strictEqual(st({ b: body({ opened: 'marker: xml', closed: 'marker: close-tag' }), kind: { ext: 'jpgpart' }, c: none }), 'incomplete', 'a fragment says so itself');
+  assert.strictEqual(st({ b: body({ opened: 'marker: xml' }), kind: { ext: 'xml' }, c: text, bytes: 75, wrap: { size: 2000 } }), 'incomplete', 'shorter than declared, never exact');
+  assert.strictEqual(st({ b: body({ opened: 'marker: xml' }), kind: pdf, c: gs, bytes: 75, wrap: { size: 2000 } }), 'incomplete', 'whatever a reader made of what it got');
+  // a declared size that is met closes it
+  assert.strictEqual(st({ b: body({ opened: 'marker: xml' }), kind: txt, c: text, bytes: 75, wrap: { size: 75 } }), 'exact');
+  assert.strictEqual(st({ b: body({ opened: 'marker: xml' }), kind: txt, c: text, bytes: 75, wrap: { size: 75 }, surplus: 12 }), 'unproven', 'more than it declared');
+  assert.strictEqual(st({ b: body(), kind: bin, c: none, damaged: true }), 'damaged');
+});
+
+test('sniff: CMS by its OID and outer length, encrypted when it says so; every inner length must nest', async () => {
+  const { sniff, check, derInfo } = await import('../tools/b64/sniff.mjs');
+  const { writeFileSync, mkdtempSync, rmSync } = require('node:fs');
+  const { tmpdir } = require('node:os'), { join } = require('node:path');
+  const len = n => n < 128 ? [n] : n < 256 ? [0x81, n] : [0x82, n >> 8, n & 255];
+  const tl = (tag, ...v) => { const b = Buffer.concat(v); return Buffer.concat([Buffer.from([tag, ...len(b.length)]), b]); };
+  const r = seeded(15);
+  const cms = n => tl(0x30, Buffer.from([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, n]), tl(0xA0, tl(0x30, tl(0x02, Buffer.from([0])), tl(0x04, randomBytes(900, r)))));
+  const env = cms(3);
+  assert.deepStrictEqual([sniff(env).ext, sniff(env).label, sniff(env).encrypted], ['p7m', 'CMS EnvelopedData, encrypted', true]);
+  assert.strictEqual(sniff(cms(2)).label, 'CMS SignedData');
+  assert.strictEqual(derInfo(env).total, env.length);
+  assert.strictEqual(derInfo(Buffer.from('0 is how this text starts, and it goes on for a while.')), null, 'text that starts with 0x30');
+  const dir = mkdtempSync(join(tmpdir(), 'tol0-b64-')), f = join(dir, 'x.p7m');
+  writeFileSync(f, env);
+  assert.strictEqual(check(f, sniff(env)).ok, true);
+  writeFileSync(f, env.subarray(0, 400));
+  assert.strictEqual(check(f, sniff(env)).ok, false, 'cut short');
+  const hurt = Buffer.from(env); hurt[hurt.indexOf(0xA0) + 3] = 0xFF;      // an inner length that runs past its parent
+  writeFileSync(f, hurt);
+  assert.strictEqual(check(f, sniff(env)).ok, false, 'lengths that do not nest');
+  rmSync(dir, { recursive: true });
+});
+
+test('infoPath: the header of an attachment in a form gives the name and the size', async () => {
+  const { infoPath } = await import('../tools/b64/sniff.mjs');
+  const name = Buffer.from('note.txt\0', 'utf16le'), head = Buffer.alloc(24);
+  head.writeUInt32LE(0x414649C7, 0); head.writeUInt32LE(20, 4); head.writeUInt32LE(1, 8); head.writeUInt32LE(5, 16); head.writeUInt32LE(9, 20);
+  assert.deepStrictEqual(infoPath(Buffer.concat([head, name, Buffer.from('hello')])), { offset: 42, size: 5, name: 'note.txt' });
+  assert.strictEqual(infoPath(Buffer.from('hello, not an attachment, not at all')), null);
+});
+
+// a synthetic read run: decode.mjs from its command line, on lines nothing but this test wrote
+function decodeRun(docs) {
+  const { mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync, existsSync } = require('node:fs');
+  const { tmpdir } = require('node:os'), { join } = require('node:path'), { execFileSync } = require('node:child_process');
+  const dir = mkdtempSync(join(tmpdir(), 'tol0-b64-')), run = join(dir, 'run'), out = join(dir, 'out');
+  mkdirSync(run);
+  writeFileSync(join(run, 'part-0000.jsonl'), Object.entries(docs).map(([id, lines]) =>
+    JSON.stringify({ name: `${id}:1-1`, id, spec: { pool: 'test' }, p: [{ pno: 1, lines: lines.map(l => (typeof l === 'string' ? { text: l } : l)) }] })).join('\n') + '\n');
+  const log = execFileSync(process.execPath, [join(__dirname, '..', 'tools', 'b64', 'decode.mjs'), '--run', run, '--out', out], { encoding: 'utf8' });
+  const m = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+  const rows = {};
+  for (const f of m.files) (rows[f.source] ??= []).push(f.file ? { ...f, content: readFileSync(join(out, f.file)) } : f);
+  const seen = new Set(Object.keys(docs).filter(id => existsSync(join(out, id))));
+  rmSync(dir, { recursive: true });
+  return { rows, log, folders: seen };
+}
+
+test('decode: a form with attachments — named and sized by their headers, a short one incomplete, more base64 inside found and judged the same way', () => {
+  const r = seeded(16);
+  const attach = (name, declared, body) => {
+    const n = Buffer.from(`${name}\0`, 'utf16le'), head = Buffer.alloc(24);
+    head.writeUInt32LE(0x414649C7, 0); head.writeUInt32LE(20, 4); head.writeUInt32LE(1, 8); head.writeUInt32LE(declared, 16); head.writeUInt32LE(name.length + 1, 20);
+    return Buffer.concat([head, n, body]);
+  };
+  // the inner file: an XML form holding a JPEG's beginning in an element, cut off with the form
+  const jpeg = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), randomBytes(1200, r).map(x => (x === 0xFF ? 0 : x))]);
+  const xml = Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><?mso-infoPathSolution name="urn:not-a-file-name" ?><my:form xmlns:my="urn:example"><my:title>A title</my:title><my:photo>${jpeg.toString('base64')}`);
+  const textFile = Buffer.from('A whole little file, every byte of it, line after line.\n'.repeat(12));
+  const soft = (tag, data, tail) => {
+    const lines = wrapAt(data.toString('base64'), 76);
+    return lines.map((l, i) => `${i ? '' : `<${tag}>`}${l}${i === lines.length - 1 ? tail : '-'}`);
+  };
+  const { rows } = decodeRun({ FORM0001: [
+    '<?xml version="1.0"?><?mso-infoPathSolution solutionVersion="1.0" href="https://-', 'internal.example.org/x.xsn"?>',
+    ...soft('my:field1', attach('form.xml', 500000, xml), '-'), { unread: true, top: 0 }, '<my:next>value</my:next>',
+    ...soft('my:field2', attach('note.txt', textFile.length, textFile), '</my:field2>'), '</my:form>',
+  ] });
+  const [x, j, t] = rows.FORM0001;
+  assert.deepStrictEqual([x.file, x.status, x.bytes, x.declared.bytes], ['FORM0001/01-form.xml', 'incomplete', xml.length, 500000]);
+  assert.ok(x.content.equals(xml));
+  assert.strictEqual(j.parent, 'FORM0001/01-form.xml');
+  assert.strictEqual(j.status, 'incomplete');
+  assert.strictEqual(j.check.note, 'no end marker');
+  assert.strictEqual(j.kind, 'JPEG image');
+  assert.strictEqual(j.declared.element, 'my:photo');
+  assert.ok(j.file.endsWith('01.1-my-photo.jpg'), j.file);
+  assert.ok(j.content.subarray(0, 1200).equals(jpeg.subarray(0, 1200)));
+  assert.deepStrictEqual([t.file, t.status, t.proof.end], ['FORM0001/02-note.txt', 'exact', 'declared size']);
+  assert.ok(t.content.equals(textFile));
+});
+
+test('decode: an armored CMS body comes out whole and labelled; a body with nothing to prove it is unproven, one cut mid-group incomplete, form data no file', () => {
+  const r = seeded(17);
+  const len = n => n < 128 ? [n] : n < 256 ? [0x81, n] : [0x82, n >> 8, n & 255];
+  const tl = (tag, ...v) => { const b = Buffer.concat(v); return Buffer.concat([Buffer.from([tag, ...len(b.length)]), b]); };
+  const env = tl(0x30, Buffer.from([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 3]), tl(0xA0, tl(0x30, tl(0x02, Buffer.from([0])), tl(0x04, randomBytes(1400, r)))));
+  const flowed = env.toString('base64').match(/.{1,64}/g).join(' ').match(/.{1,100}/g);
+  const bin = wrapAt(randomBytes(1500, r).map(x => (x === 0xFF || x === 0x30 ? 1 : x)).toString('base64'), 76);
+  const cut = wrapAt(randomBytes(1500, r).map(x => (x === 0xFF || x === 0x30 ? 1 : x)).toString('base64'), 76);
+  const { rows, folders } = decodeRun({
+    ARMOR001: ['Subject: something', `-----BEGIN A SECURE BLOCK V3----- ${flowed[0]}`, ...flowed.slice(1, -1), `${flowed.at(-1)} -----END A SECURE BLOCK V3-----`, '<message.html>'],
+    NOPROOF1: ['Some prose, with commas.', ...bin, 'Some prose, with commas.'],
+    CUTSHORT: ['Some prose, with commas.', ...cut.slice(0, -2), cut.at(-2).slice(0, 37)],
+    WEBFORM1: ['A paragraph of prose on this page, 12/03/2009.', 'previously noted on 03/17/2003 Several newspaper articles and 7 others', 'Numerous reports detailing 24 charges brought against them and others',
+      '<INPUT TYPE="hidden" NAME="__VIEWSTATE" VALUE="/-', ...wrapAt(randomB64(300, r), 76).map((l, i, all) => (i === all.length - 1 ? `${l}">` : `${l}-`))],
+  });
+  const [a] = rows.ARMOR001;
+  assert.ok(a.content.equals(env), 'first and last characters kept');
+  assert.deepStrictEqual([a.status, a.kind, a.encrypted, a.ext, a.check.tool], ['exact', 'CMS EnvelopedData, encrypted', true, 'p7m', 'der']);
+  const [n] = rows.NOPROOF1;
+  assert.deepStrictEqual([n.status, n.kind], ['unproven', 'unknown bytes']);
+  assert.match(n.why, /nothing shows where it starts/);
+  const [c] = rows.CUTSHORT;
+  assert.strictEqual(c.status, 'incomplete');
+  assert.match(c.why, /last base64 group is not whole/);
+  assert.deepStrictEqual(rows.WEBFORM1.map(f => [f.file, f.status, f.field]), [[null, 'form-data', 'VIEWSTATE']]);
+  assert.ok(!folders.has('WEBFORM1') && folders.has('ARMOR001'), 'no folder for a document with no file');
 });

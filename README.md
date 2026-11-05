@@ -130,11 +130,25 @@ node tools/b64/decode.mjs --run bulk-out/b64/read [--alt <tolerant read>] [--pdf
 ```
 
 `decode.mjs` finds each body (MIME declarations above it, a printer's wrapped
-lines summed back to the body's width), decodes it, types it from its bytes,
-checks it with the format's own reader (gs, Pillow, ffmpeg, unzip) and writes
-`manifest.json` / `index.tsv` beside the files: **exact** (every character
-certified), **incomplete** (certified, but the file itself is cut short) or
-**damaged** (the byte ranges that were not read, listed).
+lines summed back to the body's width; base64 sharing a line with an armor
+line, an XML tag or an HTML attribute; a printer's soft hyphen at the end of a
+line and its spaces inside one), decodes it, types it from its bytes, checks it
+with the format's own reader (gs, Pillow, ffmpeg, unzip, DER's nested lengths)
+and writes `manifest.json` / `index.tsv` beside the files:
+
+| status | meaning |
+|---|---|
+| **exact** | every character certified, and the file known to be whole: its reader accepts it, or both ends of the body are proven (a marker, MIME headers, a magic number; padding, a closing marker, a MIME boundary, a short last line, a declared size) |
+| **incomplete** | certified, but cut short: a reader refuses it, it holds less than its declared size, it is a fragment, its last base64 group is not whole |
+| **unproven** | certified, and nothing says whether that is the whole file |
+| **damaged** | some characters were not read; the byte ranges are listed |
+
+An attachment in an InfoPath form takes its name and size from the form's own
+header, and a file that holds more base64 (an image in an element of the XML, a
+data: URI) gives files of its own, judged the same way. CMS EnvelopedData is an
+exact envelope, marked `encrypted`. Not every base64 value is a file: mail
+header values (`header-value`) and a web form's hidden fields (`form-data`:
+VIEWSTATE, EVENTVALIDATION) are listed and not written.
 
 A certified line can still be wrong where the read took a pixel *subset* of a
 glyph for the glyph — an `I` inside an `L` whose foot was too light to count

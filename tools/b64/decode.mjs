@@ -16,26 +16,36 @@
 // Per file: the source document and pages, the declared type and name, what
 // the bytes are (sniff.mjs), size, sha256, the format's own check, and the
 // damage — char ranges of the body that were not read (an unread band, an
-// unexplained cluster) as the byte ranges they touch. status:
+// unexplained cluster) as the byte ranges they touch. status (blocks.mjs
+// verdict):
 //   exact       every character certified — read at tolerance 0, or put back
 //               on proof (read again exactly on the page: glyphcheck.mjs; one
-//               candidate passing a checksum: repair.mjs) — every stream check
-//               the file carries passes, and so does its format's check (or
-//               nothing can check it)
-//   incomplete  every line certified, yet the check fails: the body itself is
-//               cut short — pages withheld, a part the production truncated
+//               candidate passing a checksum: repair.mjs) — and the file is
+//               known to be whole: its format's reader accepts it, or both
+//               ends of the body are proven
+//   incomplete  every line certified, yet the body itself is cut short — a
+//               reader refuses it, it holds less than its declared size, it is
+//               a fragment, its last group is not whole
+//   unproven    every character certified, and nothing says whether that is
+//               the whole file: no reader for it, an end nothing marks
 //   damaged     some characters were not read; their bytes are wrong and are
 //               listed, everything else is exact
+// Listed and not written, because they are not files:
+//   header-value  a short base64 value of a mail header (DKIM, Exchange)
+//   form-data     a web form's hidden field (VIEWSTATE, EVENTVALIDATION)
+// A file holding more base64 (an image in an element of an XML form, a data:
+// URI in an HTML mail) gives files of its own, `parent` naming the file and
+// `inner` its place, typed and judged by the same rules.
 // When several run directories read the same page, the page with the fewest
 // unread characters wins, so a re-read with another pool only ever improves
 // what an earlier run left.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { readRecords } from '../bulk/sink.mjs';
 import { expandLine } from '../bulk/slim.mjs';
-import { findBodies, decodeBody } from './blocks.mjs';
-import { sniff, check } from './sniff.mjs';
+import { findBodies, decodeBody, cleanName, textLines, verdict } from './blocks.mjs';
+import { sniff, check, infoPath } from './sniff.mjs';
 import { repairStreams, streamsOf } from './repair.mjs';
 import { rereadBody } from './glyphcheck.mjs';
 
@@ -104,6 +114,105 @@ mkdirSync(o.out, { recursive: true });
 const sha = b => createHash('sha256').update(b).digest('hex');
 const tally = rs => { const t = {}; for (const [, from, to, kind] of rs) { const x = kind === 'tolerant' ? 'tolerant line' : `${kind === 'lost' ? '?' : from}→${to}`; t[x] = (t[x] ?? 0) + 1; } return t; };
 
+// the streams of the file inside a body, in the body's bytes
+function streamsAt(ext, bytes, off) {
+  if (!off) return streamsOf(ext, bytes);
+  return streamsOf(ext, bytes.subarray(off)).map(st => ({ ...st, start: st.start + off, end: st.end + off }));
+}
+
+// what a file carries beyond what its reader looks at: the end of an HTML page
+const formatEnd = (ext, bytes) => {
+  const tail = bytes.subarray(Math.max(0, bytes.length - 64)).toString('latin1');
+  return ext === 'html' ? /<\/html>\s*$/i.test(tail) : ext === 'rtf' ? /\}[\s\0]*$/.test(tail) : false;
+};
+const CAN_HOLD_MORE = new Set(['txt', 'html', 'xml', 'svg', 'eml', 'ics', 'vcf']);
+
+// one body → one row of the manifest, and its file; a file that holds more
+// base64 gives the inner bodies their own rows the same way
+function emit(id, b, x) {
+  let { bytes, damage, stray } = decodeBody(b);
+  // an attachment wrapped in a form's own header: the file is what follows it
+  let wrap = infoPath(bytes), off = wrap?.offset ?? 0;
+  let kind = sniff(bytes.subarray(off));
+  // characters no glyph explained, and wide glyphs (read, certified, and
+  // wrong), put back by the file's own checksums
+  let repaired = [], openWhy = [], chose = {};
+  if (damage.length || b.suspects.length) {
+    const r = repairStreams(b.chars, b.damage, streamsAt(kind.ext, bytes, off), b.suspects);
+    b.chars = r.chars;
+    b.damage = r.open.map(([c0, n, why]) => [c0, n, why]).sort((p, q) => p[0] - q[0]);
+    ({ bytes, damage, stray } = decodeBody(b));
+    wrap = infoPath(bytes); off = wrap?.offset ?? 0;
+    kind = sniff(bytes.subarray(off));
+    repaired = r.fixed; openWhy = r.open; chose = r.chose;
+  }
+  const wideSettled = b.suspects.length - openWhy.filter(o => /a wider glyph/.test(o[2])).length;
+  // every check the file carries, whether a site pointed at it or not: a
+  // stream that fails outside the listed damage holds a misread nothing found
+  const checked = streamsAt(kind.ext, bytes, off);
+  const failing = checked.filter(st => !damage.some(([b0, n]) => b0 < st.end && b0 + n > st.start) && !st.ok(bytes.subarray(st.start, st.end)));
+  for (const st of failing) damage.push([st.start, st.end - st.start, `${st.what}: fails, though no read pointed here`]);
+  const NN = x.NN;
+  const pages = x.pages ?? [b.first.pno, b.last.pno];
+  const place = { source: id, part: x.part, ...(x.inner ? { inner: x.inner, parent: x.parent } : {}) };
+  // a web form's hidden field: the page's own state, not an attachment
+  const form = b.declared.form ?? (kind.ext === 'viewstate' ? 'ASP.NET state' : null);
+  if (form) {
+    manifest.files.push({ ...place, file: null, status: 'form-data', field: form, kind: kind.label, bytes: bytes.length, sha256: sha(bytes),
+      pages, lines: b.lines, closed: b.closed, note: 'a web form\'s hidden field, not an attachment' });
+    console.log(`${id} #${NN} form data  ${form}  ${bytes.length} B  p${pages[0]}-${pages[1]}  (not a file)`);
+    return;
+  }
+  // a short base64 value with no MIME part around it is a HEADER's value —
+  // a DKIM signature (88 bytes), an Exchange diagnostics blob — not a file:
+  // listed, not written
+  if (!b.declared.encoding && !b.declared.type && !b.declared.name && !wrap && bytes.length < 1024 && kind.ext === 'bin') {
+    manifest.files.push({ ...place, file: null, status: 'header-value', kind: kind.label, bytes: bytes.length, sha256: sha(bytes),
+      pages, lines: b.lines, note: 'a base64 header value (DKIM signature, Exchange diagnostics …), not an attachment' });
+    console.log(`${id} #${NN} header value ${bytes.length} B  p${pages[0]}  (not a file)`);
+    return;
+  }
+  const file = wrap ? bytes.subarray(off, Math.min(bytes.length, off + wrap.size)) : bytes;
+  const surplus = wrap ? Math.max(0, bytes.length - off - wrap.size) : 0;
+  const element = b.declared.element ? b.declared.element.replace(/[^\w.-]+/g, '-') : null;
+  let name = (wrap?.name && cleanName(wrap.name)) || b.declared.name || `${x.inner && element ? element : `${id}-${NN}`}.${kind.ext}`;
+  if (!/\.[\w]{1,8}$/.test(name)) name += `.${kind.ext}`;
+  let saved = `${NN}-${name}`;
+  while (x.used.has(saved.toLowerCase())) saved = saved.replace(/(\.[\w]+)?$/, '_$1');
+  x.used.add(saved.toLowerCase());
+  const path = join(x.dir, saved);
+  writeFileSync(path, file);
+  const c = check(path, kind);
+  const damagedBytes = damage.reduce((s, d) => s + d[1], 0);
+  const v = verdict({ b, kind, c, damaged: damage.length > 0 || !!x.parentDamaged, bytes: file.length, wrap, surplus, formatEnd: formatEnd(kind.ext, file) });
+  const rel = `${id}/${saved}`;
+  manifest.files.push({ ...place, file: rel, status: v.status, why: v.why, proof: { start: v.start, end: v.end },
+    declared: { ...b.declared, ...(wrap ? { name: wrap.name, bytes: wrap.size, container: 'InfoPath attachment' } : {}) }, kind: kind.label, ext: kind.ext, ...(kind.encrypted ? { encrypted: true } : {}),
+    bytes: file.length, sha256: sha(file), ...(surplus ? { surplus } : {}),
+    pages, lines: b.lines, width: b.width, ...(b.softWrapped ? { softWrapped: true } : {}), end: b.end, padded: !!b.padded, stray,
+    check: c, ...(checked.length ? { streams: { checked: checked.length, failing: failing.length, kinds: [...new Set(checked.map(st => st.what))] } } : {}),
+    damage: damage.length ? { ranges: damage.length, bytes: damagedBytes, first: damage.slice(0, 20).map(([b0, n, why]) => [b0 - off, n, why]),
+      ...(openWhy.length ? { unrepaired: [...new Set(openWhy.map(o => o[o.length - 1]))] } : {}) } : null,
+    ...(repaired.length ? { repaired: { ranges: repaired.length, how: [...new Set(repaired.map(r => r[2].replace(/ of \d+$/, '')))] } } : {}),
+    ...(x.reread.length ? { reread: { wide: x.reread.filter(r => r[3] === 'wide').length, lost: x.reread.filter(r => r[3] === 'lost').length,
+      tolerantLines: x.reread.filter(r => r[3] === 'tolerant').length,
+      how: 'read again on the page at tolerance 0 (glyphcheck.mjs): the one candidate whose raster matches exactly', changes: tally(x.reread) } } : {}),
+    ...(b.suspects.length ? { wide: { glyphs: b.suspects.length, settled: wideSettled, chose } } : {}), pools: x.pools });
+  const shownName = wrap?.name ?? b.declared.name ?? '';
+  console.log(`${id} #${NN} ${v.status.padEnd(10)} ${kind.label.padEnd(18)} ${String(file.length).padStart(9)} B  p${pages[0]}-${pages[1]}  ${shownName}` +
+    (wrap && file.length !== wrap.size ? `  (${wrap.size} declared)` : '') +
+    (x.reread.length ? `  (${x.reread.length} read again exactly: ${Object.entries(tally(x.reread)).map(([t, n]) => `${t} ${n}`).join(', ')})` : '') +
+    (repaired.length ? `  (${repaired.length} ranges repaired by checksum)` : '') +
+    (b.suspects.length ? `  (${wideSettled}/${b.suspects.length} wide glyphs settled: ${Object.entries(chose).map(([t, h]) => Object.entries(h).map(([d, n]) => `${t}→${d} ${n}`).join(', ')).join(', ')})` : '') +
+    (damage.length ? `  [${damage.length} damaged ranges, ${damagedBytes} B]` : '') + (c.ok === false ? `  check: ${c.note}` : ''));
+  // more base64 in what it turned out to hold
+  if (CAN_HOLD_MORE.has(kind.ext) && x.depth < 3) {
+    // inside a file nothing is certified but the file: only what a marker opens, or long enough not to be a name
+    const inner = findBodies(textLines(file, pages[0])).filter(q => q.opened?.startsWith('marker') || q.chars.length >= 256);
+    inner.forEach((q, j) => emit(id, q, { ...x, NN: `${NN}.${j + 1}`, inner: x.inner ? `${x.inner}.${j + 1}` : `${j + 1}`, parent: rel, pages, reread: [], depth: x.depth + 1, parentDamaged: v.status === 'damaged' }));
+  }
+}
+
 for (const id of [...docs.keys()].sort()) {
   const pages = docs.get(id);
   // what the body finder needs of a line: its text and certificate — and the
@@ -129,63 +238,8 @@ for (const id of [...docs.keys()].sort()) {
   rmSync(dir, { recursive: true, force: true });
   if (bodies.length) mkdirSync(dir, { recursive: true });
   const used = new Set();
-  for (const [k, b] of bodies.entries()) {
-    let { bytes, damage, stray } = decodeBody(b);
-    let kind = sniff(bytes);
-    // characters no glyph explained, and wide glyphs (read, certified, and
-    // wrong), put back by the file's own checksums
-    let repaired = [], openWhy = [], chose = {};
-    if (damage.length || b.suspects.length) {
-      const r = repairStreams(b.chars, b.damage, streamsOf(kind.ext, bytes), b.suspects);
-      b.chars = r.chars;
-      b.damage = r.open.map(([c0, n, why]) => [c0, n, why]).sort((p, q) => p[0] - q[0]);
-      ({ bytes, damage, stray } = decodeBody(b));
-      kind = sniff(bytes);
-      repaired = r.fixed; openWhy = r.open; chose = r.chose;
-    }
-    const wideSettled = b.suspects.length - openWhy.filter(o => /a wider glyph/.test(o[2])).length;
-    // every check the file carries, whether a site pointed at it or not: a
-    // stream that fails outside the listed damage holds a misread nothing found
-    const checked = streamsOf(kind.ext, bytes);
-    const failing = checked.filter(st => !damage.some(([b0, n]) => b0 < st.end && b0 + n > st.start) && !st.ok(bytes.subarray(st.start, st.end)));
-    for (const st of failing) damage.push([st.start, st.end - st.start, `${st.what}: fails, though no read pointed here`]);
-    const NN = String(k + 1).padStart(2, '0');
-    // a short base64 value with no MIME part around it is a HEADER's value —
-    // a DKIM signature (88 bytes), an Exchange diagnostics blob — not a file:
-    // listed, not written
-    if (!b.declared.encoding && !b.declared.type && !b.declared.name && bytes.length < 1024 && kind.ext === 'bin') {
-      manifest.files.push({ source: id, part: k + 1, file: null, status: 'header-value', kind: kind.label, bytes: bytes.length, sha256: sha(bytes),
-        pages: [b.first.pno, b.last.pno], lines: b.lines, note: 'a base64 header value (DKIM signature, Exchange diagnostics …), not an attachment' });
-      console.log(`${id} #${NN} header value ${bytes.length} B  p${b.first.pno}  (not a file)`);
-      continue;
-    }
-    let name = b.declared.name || `${id}-${NN}.${kind.ext}`;
-    if (!/\.[\w]{1,8}$/.test(name)) name += `.${kind.ext}`;
-    let file = `${NN}-${name}`;
-    while (used.has(file.toLowerCase())) file = file.replace(/(\.[\w]+)?$/, '_$1');
-    used.add(file.toLowerCase());
-    const path = join(dir, file);
-    writeFileSync(path, bytes);
-    const c = check(path, kind);
-    const damagedBytes = damage.reduce((s, d) => s + d[1], 0);
-    const status = damage.length ? 'damaged' : c.ok === false ? 'incomplete' : 'exact';
-    manifest.files.push({ source: id, part: k + 1, file: `${id}/${file}`, status,
-      declared: b.declared, kind: kind.label, ext: kind.ext, bytes: bytes.length, sha256: sha(bytes),
-      pages: [b.first.pno, b.last.pno], lines: b.lines, width: b.width, end: b.end, padded: !!b.padded, stray,
-      check: c, ...(checked.length ? { streams: { checked: checked.length, failing: failing.length, kinds: [...new Set(checked.map(st => st.what))] } } : {}),
-      damage: damage.length ? { ranges: damage.length, bytes: damagedBytes, first: damage.slice(0, 20),
-        ...(openWhy.length ? { unrepaired: [...new Set(openWhy.map(o => o[o.length - 1]))] } : {}) } : null,
-      ...(repaired.length ? { repaired: { ranges: repaired.length, how: [...new Set(repaired.map(r => r[2].replace(/ of \d+$/, '')))] } } : {}),
-      ...(reread[k].length ? { reread: { wide: reread[k].filter(r => r[3] === 'wide').length, lost: reread[k].filter(r => r[3] === 'lost').length,
-        tolerantLines: reread[k].filter(r => r[3] === 'tolerant').length,
-        how: 'read again on the page at tolerance 0 (glyphcheck.mjs): the one candidate whose raster matches exactly', changes: tally(reread[k]) } } : {}),
-      ...(b.suspects.length ? { wide: { glyphs: b.suspects.length, settled: wideSettled, chose } } : {}), pools });
-    console.log(`${id} #${NN} ${status.padEnd(10)} ${kind.label.padEnd(18)} ${String(bytes.length).padStart(9)} B  p${b.first.pno}-${b.last.pno}  ${b.declared.name ?? ''}` +
-      (reread[k].length ? `  (${reread[k].length} read again exactly: ${Object.entries(tally(reread[k])).map(([x, n]) => `${x} ${n}`).join(', ')})` : '') +
-      (repaired.length ? `  (${repaired.length} ranges repaired by checksum)` : '') +
-      (b.suspects.length ? `  (${wideSettled}/${b.suspects.length} wide glyphs settled: ${Object.entries(chose).map(([c, h]) => Object.entries(h).map(([d, n]) => `${c}→${d} ${n}`).join(', ')).join(', ')})` : '') +
-      (damage.length ? `  [${damage.length} damaged ranges, ${damagedBytes} B]` : '') + (c.ok === false ? `  check: ${c.note}` : ''));
-  }
+  for (const [k, b] of bodies.entries()) emit(id, b, { part: k + 1, NN: String(k + 1).padStart(2, '0'), pools, reread: reread[k], dir, used, depth: 0 });
+  if (bodies.length && !readdirSync(dir).length) rmdirSync(dir);       // nothing but values listed in the manifest
   if (!bodies.length) console.log(`${id}: no base64 body in the read (${lines.length} lines over ${pages.size} pages)`);
 }
 
@@ -193,13 +247,13 @@ for (const id of [...docs.keys()].sort()) {
 const bySha = new Map();
 for (const f of manifest.files) { if (!f.file) continue; if (!bySha.has(f.sha256)) bySha.set(f.sha256, []); bySha.get(f.sha256).push(f.file); }
 for (const f of manifest.files) { if (!f.file) continue; const same = bySha.get(f.sha256).filter(x => x !== f.file); if (same.length) f.sameAs = same; else delete f.sameAs; }
-manifest.files.sort((a, b) => a.source.localeCompare(b.source) || a.part - b.part);
+manifest.files.sort((a, b) => a.source.localeCompare(b.source) || a.part - b.part || String(a.inner ?? '').localeCompare(String(b.inner ?? ''), 'en', { numeric: true }));
 manifest.updated = new Date().toISOString();
-manifest.about = 'Attachments and message bodies printed as base64 in e-mails, read at tolerance 0 by tol0 and decoded (tools/b64/). status: exact | incomplete (every character certified, the file itself cut short) | damaged (byte ranges listed were not read).';
+manifest.about = 'Attachments and message bodies printed as base64 in e-mails and forms, read at tolerance 0 by tol0 and decoded (tools/b64/). status: exact (certified and known to be whole) | incomplete (every character certified, the file itself cut short) | unproven (every character certified, nothing says whether that is the whole file) | damaged (byte ranges listed were not read) | header-value, form-data (listed, not files).';
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 1));
-const cols = ['file', 'status', 'kind', 'bytes', 'sha256', 'source', 'pages', 'declared_name', 'declared_type', 'check', 'damaged_bytes', 'same_as'];
+const cols = ['file', 'status', 'kind', 'bytes', 'sha256', 'source', 'pages', 'declared_name', 'declared_type', 'check', 'damaged_bytes', 'same_as', 'parent', 'why'];
 writeFileSync(join(o.out, 'index.tsv'), [cols.join('\t'), ...manifest.files.filter(f => f.file).map(f => [f.file, f.status, f.kind, f.bytes, f.sha256, f.source, f.pages.join('-'),
-  f.declared.name ?? '', f.declared.type ?? '', f.check?.ok === null ? '' : `${f.check.ok ? 'ok' : 'FAIL'} ${f.check.tool}: ${f.check.note}`, f.damage?.bytes ?? 0, (f.sameAs ?? []).join(' ')]
+  f.declared.name ?? '', f.declared.type ?? '', f.check?.ok === null ? '' : `${f.check.ok ? 'ok' : 'FAIL'} ${f.check.tool}: ${f.check.note}`, f.damage?.bytes ?? 0, (f.sameAs ?? []).join(' '), f.parent ?? '', f.why ?? '']
   .map(v => String(v).replace(/[\t\n]/g, ' ')).join('\t'))].join('\n') + '\n');
 // README.md: what is here, what each status means, one row per source document
 {
@@ -211,7 +265,7 @@ writeFileSync(join(o.out, 'index.tsv'), [cols.join('\t'), ...manifest.files.filt
   const md = [
     '# Base64 attachments, decoded',
     '',
-    `${n.length} files, ${mb.toFixed(1)} MB, from ${byDoc.size} documents — ${count('exact')} exact, ${count('incomplete')} incomplete, ${count('damaged')} damaged. ` +
+    `${n.length} files, ${mb.toFixed(1)} MB, from ${byDoc.size} documents — ${count('exact')} exact, ${count('incomplete')} incomplete, ${count('unproven')} unproven, ${count('damaged')} damaged. ` +
       `Generated ${manifest.updated.slice(0, 10)} by \`tools/b64/decode.mjs\` (tol0); this file is rewritten on every run.`,
     '',
     'Every file here was printed in an e-mail as base64 text, read from the page images at tolerance 0 (each glyph matched byte-exactly ' +
@@ -219,8 +273,9 @@ writeFileSync(join(o.out, 'index.tsv'), [cols.join('\t'), ...manifest.files.filt
       'and checked with the format\'s own reader (Ghostscript, Pillow, ffmpeg, unzip).',
     '',
     '| status | meaning |', '|---|---|',
-    '| exact | every character of the base64 certified — read at tolerance 0, or put back on proof (below) — and every check the file carries passes; the file is the sender\'s, byte for byte |',
-    '| incomplete | every line certified, yet the format check fails: the printout itself is cut short |',
+    '| exact | every character of the base64 certified — read at tolerance 0, or put back on proof (below) — and the file is known to be whole: its format\'s reader accepts it and every check it carries passes, or both ends of the body are proven (a marker, MIME headers, the magic number; padding, a closing marker, a MIME boundary, a short last line, a declared size). The file is the sender\'s, byte for byte |',
+    '| incomplete | every line certified, yet the printout itself is cut short: the format check fails, it holds less than its declared size, it is a fragment, or its last base64 group is not whole |',
+    '| unproven | every character certified, but no reader can check the kind and nothing shows where the body starts or ends: `why` in the manifest says which. It may be whole, it may not |',
     '| damaged | some characters could not be read; `manifest.json` lists the affected byte ranges (`damage`), everything else is exact |',
     '',
     'Characters a read could not certify are put back two ways, and only on proof. **Read again**: the candidate glyph is placed on the ' +
@@ -230,7 +285,8 @@ writeFileSync(join(o.out, 'index.tsv'), [cols.join('\t'), ...manifest.files.filt
       '(`repaired`). A CCITT G4 page has no checksum; it only confirms, since a wrong character can still decode to a valid page.',
     'Every check a file carries is run on the result, whether a repair touched it or not (`streams` in the manifest): an exact PDF ' +
       'or Office file has every stream verified.',
-    'Base64 *header values* (DKIM signatures, Exchange diagnostics) are listed in `manifest.json` with status `header-value` and not written.',
+    'Base64 *header values* (DKIM signatures, Exchange diagnostics) and web forms\' hidden fields (VIEWSTATE, EVENTVALIDATION) are listed in `manifest.json` with status `header-value` and `form-data` and not written. ' +
+      'A file holding more base64 gives files of its own (`NN.M-…`, `parent` in the manifest). A CMS EnvelopedData file is exact as an envelope and is marked `encrypted`: its content cannot be read without the key.',
     '',
     '| source document | files |', '|---|---|',
     ...[...byDoc].map(([doc, fs]) => `| ${doc} | ${fs.map(f => `\`${esc(f.file.split('/').pop())}\` — ${esc(f.kind)}, ${f.bytes.toLocaleString('en')} B, **${f.status}**`).join('<br>')} |`),

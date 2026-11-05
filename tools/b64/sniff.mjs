@@ -1,21 +1,89 @@
 // sniff.mjs — what a decoded body IS, from its bytes (never from the name
 // the e-mail declares), and whether it holds together as that kind of file.
 //
-// sniff(bytes) → { ext, mime, label }   — magic numbers, then text kinds
+// sniff(bytes) → { ext, mime, label, encrypted? }   — magic numbers, then text kinds
 // check(path, kind) → { ok, tool, note } — the format's own reader, run on
 //   the file: gs for PDF, Pillow (fully decoded, truncation an error) for
 //   images, ffmpeg for audio and video, unzip -t for ZIP containers (Office
-//   files too), strict UTF-8/ASCII for text. `ok: null` where nothing here
-//   can tell. A tolerance-0 read with no damage decodes to the sender's exact
-//   bytes, so a failed check there means the BODY is incomplete (pages
-//   withheld, a part cut by the production), not that a character is wrong.
+//   files too), the nesting of its lengths for DER. Text has no reader here:
+//   `tool: 'text'` says nothing refuses it, not that it is whole. `ok: null`
+//   where nothing here can tell. A tolerance-0 read with no damage decodes to
+//   the sender's exact bytes, so a failed check there means the BODY is
+//   incomplete (pages withheld, a part cut by the production), not that a
+//   character is wrong.
+//
+// infoPath(bytes) → { offset, size, name } — an attachment in an InfoPath form:
+//   4-byte signature, then u32 header size, version, reserved, file size, name
+//   length in UTF-16 characters, the name, the file.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, unlinkSync } from 'node:fs';
+import { copyFileSync, readFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const str = (b, i, n) => b.subarray(i, i + n).toString('latin1');
 const at = (b, i, ...v) => v.every((x, k) => b[i + k] === x);
+
+export function infoPath(b) {
+  if (b.length < 24 || !at(b, 0, 0xC7, 0x49, 0x46, 0x41)) return null;
+  const headerSize = b.readUInt32LE(4), size = b.readUInt32LE(16), chars = b.readUInt32LE(20);
+  if (headerSize !== 20 || chars > 4096 || 24 + 2 * chars > b.length) return null;
+  return { offset: 24 + 2 * chars, size, name: b.subarray(24, 24 + 2 * chars).toString('utf16le').replace(/\0+$/, '') };
+}
+
+// ---- DER: tag, length, value, nested ----
+const CMS = { 1: ['Data', false], 2: ['SignedData', false], 3: ['EnvelopedData', true], 5: ['DigestedData', false], 6: ['EncryptedData', true] };
+
+/** a tag and length at i → { len (null: indefinite), value } or null */
+function tlv(b, i) {
+  if (i + 2 > b.length || (b[i] & 0x1F) === 0x1F) return null;            // no multi-byte tags in anything read here
+  const first = b[i + 1];
+  if (first < 0x80) return { len: first, value: i + 2 };
+  if (first === 0x80) return { len: null, value: i + 2 };
+  const n = first & 0x7F;
+  if (n > 4 || i + 2 + n > b.length) return null;
+  let len = 0;
+  for (let k = 0; k < n; k++) len = len * 256 + b[i + 2 + k];
+  return { len, value: i + 2 + n };
+}
+
+/** the outer object: what it says it is, and how long it says it is */
+export function derInfo(b) {
+  if (b.length < 16 || b[0] !== 0x30) return null;
+  const outer = tlv(b, 0);
+  if (!outer) return null;
+  const child = tlv(b, outer.value);
+  if (!child || child.len === null) return null;
+  const total = outer.len === null ? null : outer.value + outer.len;
+  if (b[outer.value] === 0x06 && child.len >= 3 && child.len <= 20) {
+    const oid = b.subarray(child.value, child.value + child.len);
+    const pkcs7 = Buffer.from([0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07]);        // 1.2.840.113549.1.7
+    if (oid.length === 9 && oid.subarray(0, 8).equals(pkcs7) && CMS[oid[8]]) {
+      const [name, encrypted] = CMS[oid[8]];
+      return { total, cms: name, encrypted };
+    }
+  }
+  // no name: a SEQUENCE of a SEQUENCE (a certificate, a key) only if its length is the whole file
+  return b[outer.value] === 0x30 && total === b.length ? { total, cms: null, encrypted: false } : null;
+}
+
+/** every length inside the object nests: → null, or what is wrong and where */
+function derWalk(b, start, end, depth = 0) {
+  let i = start;
+  while (i < end) {
+    if (b[i] === 0 && b[i + 1] === 0) return i + 2 === end || depth ? { eoc: i + 2 } : `stray end-of-contents at ${i}`;     // BER's end of an indefinite length
+    const h = tlv(b, i);
+    if (!h) return `no length at byte ${i}`;
+    const stop = h.len === null ? end : h.value + h.len;
+    if (stop > end) return `an object at byte ${i} runs past its parent`;
+    if ((b[i] & 0x20) && depth < 40) {
+      const r = derWalk(b, h.value, stop, depth + 1);
+      if (typeof r === 'string') return r;
+      if (h.len === null) { if (!r?.eoc) return `an open object at byte ${i} never ends`; i = r.eoc; continue; }
+    } else if (h.len === null) return `an open primitive at byte ${i}`;
+    i = stop;
+  }
+  return null;
+}
 
 export function textShare(bytes, limit = 4096) {
   const n = Math.min(bytes.length, limit);
@@ -87,6 +155,12 @@ export function sniff(b) {
   if (at(b, 0, 0x1F, 0x8B)) return t('gz', 'application/gzip', 'gzip');
   if (str(b, 0, 4) === 'Rar!') return t('rar', 'application/vnd.rar', 'RAR archive');
   if (at(b, 0, 0x37, 0x7A, 0xBC, 0xAF)) return t('7z', 'application/x-7z-compressed', '7-Zip archive');
+  const der = derInfo(b);
+  if (der) {
+    const k = der.cms ? t('p7m', 'application/pkcs7-mime', `CMS ${der.cms}${der.encrypted ? ', encrypted' : ''}`) : t('der', 'application/x-x509-ca-cert', 'DER data');
+    return der.encrypted ? { ...k, encrypted: true } : k;
+  }
+  if (at(b, 0, 0xFF, 0x01)) return t('viewstate', 'application/octet-stream', 'ASP.NET form state');
   if (textShare(b) > 0.9) {
     const head = str(b, 0, 1024).trimStart().toLowerCase();
     if (head.startsWith('<?xml')) return head.includes('<svg') ? t('svg', 'image/svg+xml', 'SVG image') : t('xml', 'application/xml', 'XML');
@@ -132,7 +206,18 @@ export function check(path, kind) {
     const pages = /Pages:\s+(\d+)/.exec(info.stdout)?.[1];
     return { ok: r.status === 0 && !err.length, tool: 'gs', note: [pages ? `${pages} pages` : 'pdfinfo: no page count', ...err.slice(0, 3)].join('; ') };
   }
+  if (ext === 'p7m' || ext === 'der') {
+    const b = readFileSync(path), d = derInfo(b);
+    const what = d?.cms ? `CMS ${d.cms}` : 'DER';
+    if (!d || d.total === null) return { ok: null, tool: 'der', note: `${what}: an open outer length says nothing about the end` };
+    if (d.total > b.length) return { ok: false, tool: 'der', note: `${what}: outer length says ${d.total} bytes, the body holds ${b.length}` };
+    if (d.total < b.length) return { ok: null, tool: 'der', note: `${what}: outer length says ${d.total} bytes, ${b.length - d.total} more follow` };
+    const wrong = derWalk(b, 0, b.length);
+    return wrong ? { ok: false, tool: 'der', note: `${what}: ${wrong}` } : { ok: true, tool: 'der', note: `${what}: outer length ${d.total} is the whole body, every inner length nests` };
+  }
   if (['jpg', 'png', 'gif', 'bmp', 'tif', 'webp'].includes(ext)) {
+    // no end-of-image anywhere: cut short, and nothing needs to decode it to say so
+    if (ext === 'jpg' && !readFileSync(path).includes(Buffer.from([0xFF, 0xD9]))) return { ok: false, tool: 'jpeg', note: 'no end marker' };
     const r = run('python3', ['-I', '-c', IMG, path]);
     let note = r.status === 0 ? r.stdout.trim() : (r.stderr.trim().split('\n').pop() || 'Pillow failed');
     let ok = r.status === 0;
