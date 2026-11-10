@@ -1,0 +1,206 @@
+{
+ "name": "shapes",
+ "about": "Which dark boxes are bars (barShapes), on a page of Nimbus Mono text: EFTA01987274's 39 × 7 bar beside its label, bars split by a separator, a bar touching a taller block, a bar drawn a row higher than the one beside it — and the dark things that are none: a triangle, a reversed-out wordmark, a disc, a label plate, a scan's band along the top, a thick rule under a heading, a signature line.",
+ "read": {
+  "pool": "nimbus791",
+  "sets": ["nimbus791"]
+ },
+ "mupdf": "1.28.0",
+ "faces": {
+  "mono": {
+   "file": "NimbusMonoPS-Regular.cff",
+   "sha256": "2e8380cc08f257fb"
+  }
+ },
+ "pdf": "75ea2f39c226c485",
+ "pages": [
+  {
+   "page": 1,
+   "w": 816,
+   "h": 1056,
+   "lines": [
+    {
+     "baseline": 60,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "From:"
+    },
+    {
+     "baseline": 80,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Sent: Friday, June 3, 2011 9:14 AM"
+    },
+    {
+     "baseline": 100,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "To: Celeste Marchbanks",
+     "text": "To:"
+    },
+    {
+     "baseline": 120,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "Cc: Ingram Feld; Odile Saranac",
+     "text": "Cc: ;"
+    },
+    {
+     "baseline": 140,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "Subject: Re: invoice 4471:2209 and the ledger",
+     "text": "Subject: Re: invoice : and the ledger"
+    },
+    {
+     "baseline": 200,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "Account: 4471-2209-8812",
+     "text": "Account:"
+    },
+    {
+     "baseline": 217,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Routing: 021000021"
+    },
+    {
+     "baseline": 250,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Names:"
+    },
+    {
+     "baseline": 400,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "QUARTERLY REVIEW OF THE HARBOUR ACCOUNTS"
+    },
+    {
+     "baseline": 450,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "The figures below were taken from the ledger on 3 June. Nothing in"
+    },
+    {
+     "baseline": 467,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "them has been checked against the bank's own statements yet."
+    },
+    {
+     "baseline": 501,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Signature:"
+    }
+   ],
+   "marks": [
+    {
+     "kind": "band",
+     "rect": [0, 0, 816, 18],
+     "expect": "page edge",
+     "note": "a scanner's band along the top edge"
+    },
+    {
+     "kind": "bar",
+     "rect": [96, 54, 135, 61],
+     "expect": "bar",
+     "note": "EFTA01987274: 39 × 7 over an 8-px name, 19 px right of its label"
+    },
+    {
+     "kind": "bar",
+     "rect": [69, 88, 204, 105],
+     "expect": "bar",
+     "over": ["Celeste Marchbanks"]
+    },
+    {
+     "kind": "bar",
+     "rect": [69, 108, 152, 125],
+     "expect": "bar",
+     "over": ["Ingram Feld"]
+    },
+    {
+     "kind": "bar",
+     "rect": [166, 108, 263, 125],
+     "expect": "bar",
+     "over": ["Odile Saranac"]
+    },
+    {
+     "kind": "bar",
+     "rect": [195, 128, 226, 145],
+     "expect": "bar",
+     "over": ["4471"],
+     "note": "[bar]:[bar] — two bars a separator apart"
+    },
+    {
+     "kind": "bar",
+     "rect": [232, 128, 263, 145],
+     "expect": "bar",
+     "over": ["2209"]
+    },
+    {
+     "kind": "bar",
+     "rect": [106, 188, 211, 205],
+     "expect": "bars",
+     "over": ["4471-2209-8812"]
+    },
+    {
+     "kind": "bar",
+     "rect": [210, 189, 330, 222],
+     "expect": "bars",
+     "note": "a block touching the bar to its left, taller than it: the two arrive as one run on the rows they share"
+    },
+    {
+     "kind": "bar",
+     "rect": [96, 239, 181, 255],
+     "expect": "bar"
+    },
+    {
+     "kind": "bar",
+     "rect": [184, 238, 262, 255],
+     "expect": "bar",
+     "note": "drawn a row higher than the bar beside it"
+    },
+    {
+     "kind": "poly",
+     "rect": [60, 300, 124, 356],
+     "expect": "dark shape",
+     "residue": true,
+     "note": "a triangle, a logo's: its point is too narrow for a box and stays unread"
+    },
+    {
+     "kind": "plate",
+     "rect": [160, 300, 420, 344],
+     "expect": "dark shape",
+     "note": "a reversed-out wordmark"
+    },
+    {
+     "kind": "disc",
+     "rect": [458, 300, 502, 344],
+     "expect": "dark shape",
+     "note": "a plain disc"
+    },
+    {
+     "kind": "plate",
+     "rect": [540, 310, 700, 336],
+     "expect": "dark shape",
+     "note": "a label plate: white lettering on black, arguably a redaction (barShapes calls it a dark shape)"
+    },
+    {
+     "kind": "rule",
+     "rect": [40, 414, 776, 421],
+     "expect": "lone rule",
+     "note": "a heading's thick rule"
+    },
+    {
+     "kind": "rule",
+     "rect": [130, 503, 400, 504],
+     "expect": "rule",
+     "note": "a signature line"
+    }
+   ]
+  }
+ ]
+}

@@ -8,6 +8,7 @@
 //   npm run gate                                    # run + certify vs gate-ref
 //   node tools/gate.mjs --out fixtures/gate-ref --ref none   # re-record, after
 //                                                   #   an INTENDED change
+//   node tools/gate.mjs --only synth_,v3             # the entries whose names start so
 //
 // Each run's summary (lines / glyphs / □ / frags / truth rows) is written next
 // to the transcript as <name>.summary and compared too.
@@ -16,14 +17,19 @@
 // they live in a gitignored fixtures/corpus/ and are not distributed, and most
 // pools need glyph sets whose faces are not redistributable either
 // (tools/glyph-sets.mjs --plan regenerates those). A fresh clone therefore
-// runs 0 of 7 and says exactly which fixture or which set it lacks. What it
-// must never do is print a green line for a document it did not read.
+// skips every corpus entry and says exactly which fixture or which set it
+// lacks. What it must never do is print a green line for a document it did
+// not read. What a fresh clone DOES read are the synth_ entries: pages drawn
+// by mupdf in the free faces (synth/), committed with their truth, read with
+// the committed free sets — after `node tools/export-glyphs.mjs` builds the
+// bundle from them; their raster cache is filled here.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 import { POOLS, SETS, poolSetNames } from './glyph-registry.mjs';
 import { corpusPdf } from './pdfs.mjs';
+import { cacheDoc } from './rasterize-mupdf.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // PDFs from the shared PDF folder (tools/pdfs.mjs), transcripts from fixtures/corpus
@@ -36,16 +42,18 @@ const LIN = POOLS.linear.glyphs;
 const COURIER = POOLS.courierDoc.glyphs;
 const NIMBUSROM = POOLS.nimbusrom.glyphs;
 
-// The nimbus791 block — 11 documents from one producer, read with ONE set,
-// every glyph of every one of them explained (0 □). It earns its place in the
-// gate twice over: it is the only block whose glyph set is fully FREE (the
-// .npz is committed and NimbusMonoPS-Regular.cff ships in fonts/), so a clone
-// that has the documents but none of the licence-encumbered system faces can
-// still run 11 of the 18 entries; and each document carries a truth file, so
-// the summary certifies transcribed ROWS, not just counts.
-const N791 = ['EFTA00751637', 'EFTA00751644', 'EFTA00751650', 'EFTA00751656',
-  'EFTA00754398', 'EFTA00754462', 'EFTA00754474', 'EFTA00756928',
-  'EFTA00756935', 'EFTA00756958', 'EFTA00756980'];
+// The nimbus791 block — documents from one producer, read with ONE set,
+// every glyph of every one of them explained (0 □), each with a truth file,
+// so the summary certifies transcribed ROWS, not just counts. It was 11
+// documents (2026-07-26); since 2026-11-10 it is one per batch of the
+// producer's numbering (7516xx, 7543xx with the most bars, 7569xx with the
+// most lines), and the free face's other duty — a read a clone without the
+// system faces can run — is synth_email's, which a clone without the
+// documents can run too: the same set on mupdf's own drawing of every one of
+// its glyphs at every pen phase, e-mail headers, base64 and bars, its truth
+// computed as it was drawn. The eight retired entries read 0 □ and every
+// truth row exactly on the day they left (fixtures/gate-ref/README.md).
+const N791 = ['EFTA00751637', 'EFTA00754474', 'EFTA00756980'];
 const n791 = f => f.endsWith('.pdf') ? corpusPdf(`nimbus791/${f}`) : join(REPO, 'fixtures', 'corpus', 'nimbus791', f);
 
 // `needs` lists every fixture the document requires; `sets` every glyph set.
@@ -82,15 +90,26 @@ const DOCS = [
     sets: POOLS.nimbus791.glyphs,
     args: ['--pdf', n791(`${id}.pdf`), '--all', '--pool', 'nimbus791', '--truth', n791(`${id}.txt`)],
   })),
+  // synth/: every example, read as its answer says, against its own truth
+  ...readdirSync(join(REPO, 'synth', 'out')).filter(f => f.endsWith('.answer.json')).sort().map(f => {
+    const n = f.slice(0, -'.answer.json'.length), at = e => join(REPO, 'synth', 'out', `${n}.${e}`);
+    const read = JSON.parse(readFileSync(at('answer.json'), 'utf8')).read;
+    return { name: `synth_${n}`, synth: true, needs: [at('pdf'), at('truth.txt')],
+      sets: read.pool ? POOLS[read.pool].glyphs : read.glyphs,
+      args: ['--pdf', at('pdf'), '--all', ...(read.pool ? ['--pool', read.pool] : ['--glyphs', read.glyphs, '--tol', String(read.tol ?? 0)]),
+        '--truth', at('truth.txt')] };
+  }),
 ];
 
-let outDir = join(REPO, 'gate-out'), refDir = null, refGiven = false;
+let outDir = join(REPO, 'gate-out'), refDir = null, refGiven = false, only = null;
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i], next = () => process.argv[++i];
   if (a === '--out') outDir = resolve(process.cwd(), next());
   else if (a === '--ref') { refGiven = true; const v = next(); refDir = v === 'none' ? null : resolve(process.cwd(), v); }
+  else if (a === '--only') only = next().split(',');
   else { console.error(`unknown arg ${a}`); process.exit(2); }
 }
+const RUN = only ? DOCS.filter(d => only.some(p => d.name.startsWith(p))) : DOCS;
 if (!refGiven && existsSync(join(REPO, 'fixtures', 'gate-ref'))) refDir = join(REPO, 'fixtures', 'gate-ref');
 mkdirSync(outDir, { recursive: true });
 
@@ -106,12 +125,13 @@ function missing(d) {
 
 let fail = 0, skip = 0, ran = 0;
 const t0 = Date.now();
-for (const d of DOCS) {
+for (const d of RUN) {
   const gone = missing(d);
   if (gone.length) {
     console.log(`SKIP  ${d.name.padEnd(10)} missing ${gone.join(', ')}`);
     skip++; continue;
   }
+  if (d.synth) cacheDoc(d.needs[0]);              // decodes the committed page images once
   const outTxt = join(outDir, `${d.name}.txt`);
   const t = Date.now();
   const r = spawnSync(process.execPath, [join(REPO, 'tools', 'blind-read.mjs'), ...d.args, '--out', outTxt],
@@ -138,6 +158,6 @@ for (const d of DOCS) {
   }
   console.log(`${d.name.padEnd(10)} ${summary.split('\n')[0]}  [${verdict}]`);
 }
-console.log(`\ngate: ${ran - fail}/${DOCS.length} ok` + (skip ? `, ${skip} SKIPPED (see above)` : '') +
+console.log(`\ngate: ${ran - fail}/${RUN.length} ok` + (skip ? `, ${skip} SKIPPED (see above)` : '') +
   `, ${((Date.now() - t0) / 1000).toFixed(0)}s total` + (refDir ? ` (vs ${refDir})` : ''));
 process.exit(fail ? 1 : 0);

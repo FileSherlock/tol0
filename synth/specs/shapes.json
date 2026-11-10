@@ -1,0 +1,51 @@
+{
+  "about": "Which dark boxes are bars (barShapes), on a page of Nimbus Mono text: EFTA01987274's 39 × 7 bar beside its label, bars split by a separator, a bar touching a taller block, a bar drawn a row higher than the one beside it — and the dark things that are none: a triangle, a reversed-out wordmark, a disc, a label plate, a scan's band along the top, a thick rule under a heading, a signature line.",
+  "read": { "pool": "nimbus791" },
+  "pages": [
+    { "items": [
+      { "band": "top", "size": 18, "note": "a scanner's band along the top edge" },
+
+      { "at": [40, 60], "face": "mono", "text": "From:" },
+      { "at": [100, 60], "face": "mono", "em64": 512, "read": false, "text": "nora" },
+      { "bar": [96, 54, 135, 61], "note": "EFTA01987274: 39 × 7 over an 8-px name, 19 px right of its label" },
+      { "at": [40, 80], "face": "mono", "leading": 20, "lines": [
+        "Sent: Friday, June 3, 2011 9:14 AM",
+        "To: Celeste Marchbanks",
+        "Cc: Ingram Feld; Odile Saranac",
+        "Subject: Re: invoice 4471:2209 and the ledger"
+      ] },
+      { "bar": "Celeste Marchbanks" },
+      { "bar": "Ingram Feld" },
+      { "bar": "Odile Saranac" },
+      { "bar": "4471", "note": "[bar]:[bar] — two bars a separator apart" },
+      { "bar": "2209" },
+
+      { "at": [40, 200], "face": "mono", "leading": 17, "lines": [
+        "Account: 4471-2209-8812",
+        "Routing: 021000021"
+      ] },
+      { "bar": "4471-2209-8812", "nth": 1, "expect": "bars" },
+      { "bar": [210, 189, 330, 222], "expect": "bars", "note": "a block touching the bar to its left, taller than it: the two arrive as one run on the rows they share" },
+
+      { "at": [40, 250], "face": "mono", "text": "Names:" },
+      { "bar": [96, 239, 181, 255] },
+      { "bar": [184, 238, 262, 255], "note": "drawn a row higher than the bar beside it" },
+
+      { "poly": [[60, 300], [124, 300], [92, 356]], "residue": true, "note": "a triangle, a logo's: its point is too narrow for a box and stays unread" },
+      { "plate": [160, 300, 420, 344], "label": "ACME HOLDINGS", "face": "sans-bold", "em64": 1536, "note": "a reversed-out wordmark" },
+      { "disc": [480, 322, 22], "note": "a plain disc" },
+      { "plate": [540, 310, 700, 336], "label": "EMPLOYEE 22", "face": "sans-bold", "em64": 1024,
+        "note": "a label plate: white lettering on black, arguably a redaction (barShapes calls it a dark shape)" },
+
+      { "at": [40, 400], "face": "mono", "text": "QUARTERLY REVIEW OF THE HARBOUR ACCOUNTS" },
+      { "rule": [40, 414, 776], "weight": 7, "note": "a heading's thick rule" },
+      { "at": [40, 450], "face": "mono", "leading": 17, "lines": [
+        "The figures below were taken from the ledger on 3 June. Nothing in",
+        "them has been checked against the bank's own statements yet.",
+        "",
+        "Signature:"
+      ] },
+      { "rule": [130, 503, 400], "weight": 1, "note": "a signature line" }
+    ] }
+  ]
+}

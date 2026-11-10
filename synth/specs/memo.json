@@ -1,0 +1,61 @@
+{
+  "about": "A memo in Nimbus Roman 12 pt — regular, bold and italic on one line — under a letterhead: a seal (a disc with white initials), a 6-px rule, a 2-px rule under the address block, bars over names on two lines running, a table whose header row is a black plate of white headings with one cell barred, and a black band of white lettering along the foot of the page.",
+  "read": { "glyphs": "nimbusrom1024+nimbusrombd1024+nimbusromi1024", "tol": 0 },
+  "pages": [
+    { "items": [
+      { "disc": [92, 80, 36], "residue": true, "note": "the seal: the object masks cut it into pieces round its letters, and its round caps stay unread" },
+      { "at": [72, 89], "face": "roman-bold", "em64": 1536, "gray": 255, "text": "CC" },
+      { "at": [148, 74], "face": "roman-bold", "text": "OFFICE OF THE COUNTY CLERK" },
+      { "at": [148, 98], "face": "roman-italic", "text": "Records and Archives Division" },
+      { "rule": [40, 128, 776], "weight": 6, "note": "the letterhead's thick rule" },
+
+      { "at": [40, 172], "face": "roman-bold", "text": "MEMORANDUM" },
+      { "at": [40, 208], "face": "roman", "leading": 24, "lines": [
+        [{ "t": "TO:", "face": "roman-bold" }, " Records Division, Room 114"],
+        [{ "t": "FROM:", "face": "roman-bold" }, " Jonathan Pryce-Whitley, Deputy Clerk"],
+        [{ "t": "DATE:", "face": "roman-bold" }, " March 3, 2011"],
+        [{ "t": "RE:", "face": "roman-bold" }, " Retention of the ", { "t": "Harbour Road", "face": "roman-italic" }, " case files"]
+      ] },
+      { "rule": [40, 296, 776], "weight": 2 },
+
+      { "at": [40, 336], "face": "roman", "leading": 22, "lines": [
+        "The files listed below are to be kept in the basement archive until the dates shown. Each",
+        "box carries a red label with its number; boxes without a label go to Room 114 for review",
+        "by Margaret Okonkwo before anything is moved or destroyed.",
+        "",
+        ["Questions about the schedule should go to the records office, ", { "t": "not", "face": "roman-italic" }, " to the courtroom staff."],
+        ["The retention periods follow the order of 14 January 2009 (", { "t": "In re Harbour Road", "face": "roman-italic" }, "), which"],
+        "supersedes every earlier instruction on the subject.",
+        "",
+        "The following persons may sign for a box: Theodora Lindqvist and",
+        "Abernathy Coleman-Reyes, both of the clerk's office, or anyone they name in writing."
+      ] },
+      { "bar": "Jonathan Pryce-Whitley" },
+      { "bar": "Margaret Okonkwo" },
+      { "bar": "Theodora Lindqvist", "note": "two bars on lines running" },
+      { "bar": "Abernathy Coleman-Reyes" },
+
+      { "rect": [40, 600, 776, 628], "expect": "dark shape", "residue": true, "note": "a table's header row: white headings on black" },
+      { "at": [52, 619], "face": "roman-bold", "gray": 255, "text": "Box" },
+      { "at": [150, 619], "face": "roman-bold", "gray": 255, "text": "Contents" },
+      { "at": [640, 619], "face": "roman-bold", "gray": 255, "text": "Retain until" },
+      { "at": [52, 654], "face": "roman", "leading": 24, "lines": ["A-17", "A-18", "B-02", "B-03"] },
+      { "at": [150, 654], "face": "roman", "leading": 24, "lines": ["Docket books, 1998-2003", "Exhibit lists and receipts", "Sealed juvenile files", "Correspondence with the county attorney"] },
+      { "at": [640, 654], "face": "roman", "leading": 24, "lines": ["2018", "2020", "2031", "2016"] },
+      { "bar": "Sealed juvenile files", "note": "a table cell" },
+
+      { "at": [40, 790], "face": "roman", "leading": 22, "lines": [
+        "Nothing in this memo changes who may see a sealed file.",
+        [{ "t": "J. P.-W.", "face": "roman-italic" }]
+      ] },
+      { "band": "bottom", "size": 30, "note": "a footer band with white lettering" },
+      { "at": [330, 1047], "face": "sans-bold", "gray": 255, "text": "FOR OFFICIAL USE ONLY" }
+    ] },
+    { "items": [
+      { "at": [40, 60], "face": "roman-bold", "text": "Appendix: every glyph of the three faces, at each of the four pen phases" },
+      { "at": [40, 100], "face": "roman", "leading": 22, "every": true, "width": 736 },
+      { "at": [40, 380], "face": "roman-bold", "leading": 22, "every": true, "width": 736 },
+      { "at": [40, 660], "face": "roman-italic", "leading": 22, "every": true, "width": 736 }
+    ] }
+  ]
+}

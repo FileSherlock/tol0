@@ -23,6 +23,7 @@ tuple from pixels alone.
 | [docs/METHOD.md](docs/METHOD.md) | how this kind of problem is worked: eight rules that cost real time |
 | [docs/FONTS.md](docs/FONTS.md) | what ships, what you regenerate, and why a fresh clone has 13 of 77 glyph sets |
 | [fixtures/gate-ref/README.md](fixtures/gate-ref/README.md) | the gate's expected numbers, and every □ looked at one by one |
+| [synth/README.md](synth/README.md) | example PDFs whose every answer is known — and how to make your own when a document goes wrong |
 | [lab/README.md](lab/README.md) | the other half — finding the producer of a document nobody has read yet |
 
 ## What runs with nothing installed
@@ -31,7 +32,8 @@ tuple from pixels alone.
 npm install
 npm run certify:ftclone   # the rasterizer clone vs the real mupdf
 npm run certify:render    # the forward renderer (lattice + blend, whole lines) vs the real mupdf
-npm test                  # engine primitives + render round trip on synthetic pages
+npm test                  # engine primitives, render round trip, and the example PDFs in synth/ held to their answers
+npm run synth:check       # those PDFs are still what mupdf draws from their specs
 npm run rust:build && npm run rust:certify   # the lab's fast engine (needs cargo)
 ```
 
@@ -42,11 +44,13 @@ CERTIFIED TTF y-phase  0/64 — 0 diffs over 1128 renders
 CERTIFIED CFF y-phase  0/64 — 0 diffs over 1128 renders
 ```
 
-None of those needs a PDF, a corpus document, or a system font — a deliberate
-constraint, not a convenience. `ftclone/` is a JS port of the glyph pipeline
-inside **mupdf 1.28 wasm** (FreeType 2.13 smooth rasterizer, integer 26.6
-throughout); everything else depends on it, so it certifies itself against the
-real thing, in two pipelines that share almost no code below the outline. The
+None of those needs a corpus document or a system font — a deliberate
+constraint, not a convenience; the PDFs `npm test` reads are drawn here by
+mupdf from the free faces this repo ships, every answer known (`synth/`).
+`ftclone/` is a JS port of the glyph pipeline inside **mupdf 1.28 wasm**
+(FreeType 2.13 smooth rasterizer, integer 26.6 throughout); everything else
+depends on it, so it certifies itself against the real thing, in two
+pipelines that share almost no code below the outline. The
 third line holds the same line one level further out: `lab/rust/` is a port of
 *that* port, and it proves itself against it over 3,000 seeded tuples and two
 whole control sweeps drawn from the faces this repo ships.
@@ -87,6 +91,20 @@ places pens on a ¼-px lattice; it fell out of the search, and it is
 spacing is measured the same way: the space advance here is **7.4077 px**,
 self-calibrated from the gap histogram rather than assumed, which is how narrow
 styled spaces become measurements instead of errors.
+
+No corpus on this machine? The same read runs on a page drawn here with the
+same set, whose truth was computed as it was drawn (the bundle first:
+`node tools/export-glyphs.mjs` builds it from the committed sets):
+
+```bash
+node tools/rasterize-mupdf.mjs --pdf synth/out/email.pdf
+node tools/blind-read.mjs --pdf synth/out/email.pdf --all --pool nimbus791 --truth synth/out/email.truth.txt
+```
+
+```
+71 lines, 4127 glyphs, 0 unreadable clusters (□), 0.5s
+vs truth: 71 rows letter-exact (71 also space-exact), 0 rows differ
+```
 
 Reading is not rendering: the rasterizer decodes the producer's own embedded
 page image, because rendering would invent pixels and leave nothing to certify
@@ -329,10 +347,22 @@ Ported from a larger private working repo, one certified layer at a time.
       right or bottom edge was never closed, and vertical rules merged with a
       block's columns masked whole page regions. On 2,617 corpus pages about
       one box in ten is now told apart as no bar.
+- [x] **13. pages whose every answer is known** — `synth/` draws example
+      PDFs with mupdf in the free faces, the way the corpus producers drew
+      theirs: text at float pens, bars over words, logos, plates of white
+      lettering, rules, bands — and computes what the reader must make of
+      them, row for row and box by box. `npm test` reads them on a fresh
+      clone; the gate carries them as `synth_*`, and they took over eight of
+      the eleven `nimbus791` documents (same set, every glyph at every pen
+      phase). A spec is a JSON file: copy a case that went wrong onto a page
+      and it is a test. The first three found two engine bugs — a Times `=`
+      masked as a short underline, a seal's piece called a bar — both fixed.
 
-Open, and known: the **reader's** gate still needs documents that cannot be
-shipped, so a stranger can run `certify:ftclone`, `test` and `rust:certify` but
-0 of 18 gate documents; the synthetic half of that problem is solved for the
-rasterizer and the lab, not yet for a whole page whose transcript is known.
+Open, and known: most of the **reader's** gate still needs documents that
+cannot be shipped, so a stranger runs 3 of its 14 entries — the `synth_*`
+pages, whose transcripts are known because they were drawn here (`synth/`).
+What those cannot stand in for yet is a producer's post-law: mupdf draws the
+plain blend law only, so the linear and palette families (`fbimemo`,
+`nimbusrom`, `report`) still need their real documents.
 Also unsettled: whether `ftclone` still certifies against a *different* mupdf
 build — i.e. what exactly the compatibility claim is.

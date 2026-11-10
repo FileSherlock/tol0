@@ -72,7 +72,8 @@ certifies itself against the real thing:
 ```
 ftclone   vs mupdf fillText          npm run certify:ftclone   0 diffs / 1128 renders
 engine    vs synthetic pages          npm test                  49 tests, ~40 ms
-reader    vs committed transcripts    npm run gate              19/19 byte-identical
+reader    vs known-answer pages       npm test (synth/)         every row and bar, no corpus
+reader    vs committed transcripts    npm run gate              14/14 byte-identical
 Recto     vs this repo's files        npm run sync:recto:check  cmp-identical
 ```
 

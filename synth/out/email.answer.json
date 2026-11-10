@@ -1,0 +1,537 @@
+{
+ "name": "email",
+ "about": "An e-mail printed in Nimbus Mono PS at em64 791, the shape of the gate's nimbus791 block: wrapped Received headers, a DKIM signature, bars over an address, a name and a three-line paragraph, a quoted reply; page 2 is a base64 attachment with one bar in it.",
+ "read": {
+  "pool": "nimbus791",
+  "sets": ["nimbus791"]
+ },
+ "mupdf": "1.28.0",
+ "faces": {
+  "mono": {
+   "file": "NimbusMonoPS-Regular.cff",
+   "sha256": "2e8380cc08f257fb"
+  }
+ },
+ "pdf": "95e9ca7731a2bc2d",
+ "pages": [
+  {
+   "page": 1,
+   "w": 816,
+   "h": 1056,
+   "lines": [
+    {
+     "baseline": 60,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Delivered-To: archive@example.org"
+    },
+    {
+     "baseline": 77,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Received: by 10.90.144.9 with SMTP id r9cs574118agd;"
+    },
+    {
+     "baseline": 94,
+     "x": 99.25,
+     "runs": ["mono@791"],
+     "text": "Tue, 30 Nov 2010 17:12:14 -0800 (PST)"
+    },
+    {
+     "baseline": 111,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Received: by 10.229.235.4 with SMTP id ke4mr6853629qcb.201.1291165934346;"
+    },
+    {
+     "baseline": 128,
+     "x": 99.25,
+     "runs": ["mono@791"],
+     "text": "Tue, 30 Nov 2010 17:12:14 -0800 (PST)"
+    },
+    {
+     "baseline": 145,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "Return-Path: <r.ashdown@example.net>",
+     "text": "Return-Path: < >"
+    },
+    {
+     "baseline": 162,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Received: from smtp113.example.net (smtp113.example.net [192.0.2.52])"
+    },
+    {
+     "baseline": 179,
+     "x": 99.25,
+     "runs": ["mono@791"],
+     "text": "by mx.example.org with SMTP id m20si16745987qck.72.2010.11.30.17.12.13;"
+    },
+    {
+     "baseline": 196,
+     "x": 99.25,
+     "runs": ["mono@791"],
+     "text": "Tue, 30 Nov 2010 17:12:13 -0800 (PST)"
+    },
+    {
+     "baseline": 213,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "Received-SPF: pass (example.org: best guess record for domain of r.ashdown@example.net",
+     "text": "Received-SPF: pass (example.org: best guess record for domain of"
+    },
+    {
+     "baseline": 230,
+     "x": 99.25,
+     "runs": ["mono@791"],
+     "text": "designates 192.0.2.52 as permitted sender) client-ip=192.0.2.52;"
+    },
+    {
+     "baseline": 247,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=example.net; s=s1024; t=1291165932;"
+    },
+    {
+     "baseline": 264,
+     "x": 99.25,
+     "runs": ["mono@791"],
+     "text": "bh=vTMmnfRyVlQjM6b1SW9sAfduDatg+XBJzDvq14l5LoA=; h=Received:Message-ID:Date:From:To;"
+    },
+    {
+     "baseline": 281,
+     "x": 99.25,
+     "runs": ["mono@791"],
+     "text": "b=Vp08u4VyTSuZAR6x1LJ5EP+7ZxBt2S+8janDTPOnilw0FvB+IA5YnnNhLfBuk6nJoDK2rdBPoC0Z"
+    },
+    {
+     "baseline": 298,
+     "x": 99.25,
+     "runs": ["mono@791"],
+     "text": "dIf0QXM6MH1oRPx6yHYsYtenL5kcu0c5twB5ewmIshPyy4bAYvi9V5B8RkSlaZrbut5i/br1SuPS6SbC="
+    },
+    {
+     "baseline": 315,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Message-ID: <291165932.5521.qm@smtp113.example.net>"
+    },
+    {
+     "baseline": 332,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Date: Tue, 30 Nov 2010 20:12:09 -0500"
+    },
+    {
+     "baseline": 349,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "From: Rowan Ashdown <r.ashdown@example.net>",
+     "text": "From: < >"
+    },
+    {
+     "baseline": 366,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "To: \"Dana Whitfield\" <dana.whitfield@example.org>"
+    },
+    {
+     "baseline": 383,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Subject: Re: the schedule for Thursday"
+    },
+    {
+     "baseline": 400,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "MIME-Version: 1.0"
+    },
+    {
+     "baseline": 417,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Content-Type: multipart/mixed; boundary=\"0-1871923412-1291165929=:5521\""
+    },
+    {
+     "baseline": 451,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Dana,"
+    },
+    {
+     "baseline": 485,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Please confirm the 10:30 call. The car will be at the north entrance;"
+    },
+    {
+     "baseline": 502,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "ask for Rowan Ashdown at the desk and bring the two folders.",
+     "text": "ask for at the desk and bring the two folders."
+    },
+    {
+     "baseline": 604,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Thanks,"
+    },
+    {
+     "baseline": 655,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "> On Nov 30, 2010, at 4:51 PM, Marcus Ellery <m.ellery@example.com> wrote:"
+    },
+    {
+     "baseline": 672,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": ">"
+    },
+    {
+     "baseline": 689,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "> Thursday works. Send the list of attendees, the room number and"
+    },
+    {
+     "baseline": 706,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "> the parking instructions for the visitors from Lexington Partners.",
+     "text": "> the parking instructions for the visitors from ."
+    },
+    {
+     "baseline": 740,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "--0-1871923412-1291165929=:5521"
+    }
+   ],
+   "marks": [
+    {
+     "kind": "bar",
+     "rect": [143, 133, 300, 150],
+     "expect": "bar",
+     "over": ["r.ashdown@example.net"]
+    },
+    {
+     "kind": "bar",
+     "rect": [522, 201, 678, 218],
+     "expect": "bar",
+     "over": ["r.ashdown@example.net"]
+    },
+    {
+     "kind": "bar",
+     "rect": [84, 337, 181, 354],
+     "expect": "bar",
+     "over": ["Rowan Ashdown"]
+    },
+    {
+     "kind": "bar",
+     "rect": [195, 337, 352, 354],
+     "expect": "bar",
+     "over": ["r.ashdown@example.net"]
+    },
+    {
+     "kind": "bar",
+     "rect": [99, 490, 196, 507],
+     "expect": "bar",
+     "over": ["Rowan Ashdown"]
+    },
+    {
+     "kind": "bar",
+     "rect": [40, 524, 530, 575],
+     "expect": "bar",
+     "over": ["The second meeting is with the people from the harbour office, who", "asked that their names and the address of the yard stay off every", "list that leaves this building before the hearing in January."],
+     "note": "a whole paragraph under one block"
+    },
+    {
+     "kind": "bar",
+     "rect": [40, 609, 137, 626],
+     "expect": "bar",
+     "over": ["Rowan Ashdown"],
+     "note": "a line that is nothing but a bar"
+    },
+    {
+     "kind": "bar",
+     "rect": [403, 694, 537, 711],
+     "expect": "bar",
+     "over": ["Lexington Partners"]
+    }
+   ]
+  },
+  {
+   "page": 2,
+   "w": 816,
+   "h": 1056,
+   "lines": [
+    {
+     "baseline": 60,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "--0-1871923412-1291165929=:5521"
+    },
+    {
+     "baseline": 77,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Content-Type: application/pdf; name=\"attendees.pdf\""
+    },
+    {
+     "baseline": 94,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Content-Transfer-Encoding: base64"
+    },
+    {
+     "baseline": 111,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Content-Disposition: attachment; filename=\"attendees.pdf\""
+    },
+    {
+     "baseline": 145,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "UvImZaYMEtKJGF2VDuiBNgkWb2sRPReNbA/TkB/yOaGglfIPk5VlDPk4C47bIkprJIoekk6P0K4u"
+    },
+    {
+     "baseline": 162,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "GpSSozBfGIy2EJAPnjR/rohtxlB3lex0XEw/yy6yxz4Uk0yGfuBXunJJm/oSHoNrKsFXJu59awr2"
+    },
+    {
+     "baseline": 179,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "qxPDjpLK4NFQV7FZmH+UzHQR1xfxRXmyqhAPu7NPpZP+rtJySLdi46tYBfB2WiucHX4PN8RJIb0/"
+    },
+    {
+     "baseline": 196,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "ZWTq338UKnJmjEfiI9Fu3YxHtGr8W67iYfU7JhUtJjuoOwN81JYuQ0gBJWuIXpyQUfMgsNuD856n"
+    },
+    {
+     "baseline": 213,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "rb0NdObex/PfrsyPZGVmZBp7omYPMBH8NXApHFeZDRoAkSaJGfJdnQYS3zWdYCaiQPRYml15Hx3Z"
+    },
+    {
+     "baseline": 230,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "fP76d3p7TxUkGr9XvUN61LEphAU08/OHXCWwi+oGwodM+qTdF7LYQoRd6CpbxTmIiseAVKI5nM/J"
+    },
+    {
+     "baseline": 247,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "/MLaMc490Wa9zTozhH5buwf9B8pHeEIxsZr0WHLO77n8WfT5XRQ4Gjp4MlY0e5/85pzXAHrop1jM",
+     "text": "/MLaMc490Wa9zTozhH5buwf9B8pHeEIxsZr0 /85pzXAHrop1jM"
+    },
+    {
+     "baseline": 264,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "pBXVqR7oY8i2wDN64y1vyqJVFs3y+Lhldma+8hW5KCv+IAcml+d3zqclnNOY+nmo71knjIwhBQPM"
+    },
+    {
+     "baseline": 281,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "+LmmGoa/7yNv/N8x0982B0A2SoA9w5ZTQotr1SEP6L1a5XWpldDnhGvT6uCAIYgmhoIE33DGLpsB"
+    },
+    {
+     "baseline": 298,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "xswmLCR5nrkejg9TroSHjnvIxhvijw4/MEYKxRmBc48HwuTpEHFTnPmBm4MzsUZzgojOeoHxP7KF"
+    },
+    {
+     "baseline": 315,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "4ODx7ULsj+TxM9dyI2ofZHFQEqs9bRI2q03IH+XGJ/C3pKldJEDiI/d3OL/zGGXifCn9qtU5KbRu"
+    },
+    {
+     "baseline": 332,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "/oNnVmsyW1EXuF0EVo11cLQEYlSEn0uD9RAc/OvJOvjgGhVDRQrnxy5FwSHRbNnprdHyQmcmieuD"
+    },
+    {
+     "baseline": 349,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "kn6zUxZHDsywLmzlEkTwBKIWzUIVm9s4EUPcH3QCVv6Nau3qRJ8hC4a1PfAc+ClDDC4z7k+gTofC"
+    },
+    {
+     "baseline": 366,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "NEpygKwtRVjNBP5ACQMEu4GN+jCDeT7vchuo0aZuqH6L1eNk+IFOsDf7Olcy1eG0uqIjZ/1Y+w3W"
+    },
+    {
+     "baseline": 383,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "IQMSoL3hQW4pDhWq12Hegav4SJk+sUsLdS8oRHIAQ132VPj8jFI+CPfhTzdbLgBVYRV5R4CnMz+B"
+    },
+    {
+     "baseline": 400,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "xgEXQ9EWJGaWCmQFTE2hOxWV9YfawCeo5LfI4Zhjw1O4/H4mSLmepCUL09W35IOgbbuzz4Ej6IbA"
+    },
+    {
+     "baseline": 417,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "gZHV0M0E06+VzOS2rvSxpDoVBwoio1z1GmDVc44MoASgiK4+fUMAdMwRv+6A5YkXqIYQvrx5QM8T"
+    },
+    {
+     "baseline": 434,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "2EM8usE0O72m+XV+2GETeumvScQLnaGkMhOZJVRBpr6xTZ+RIgN7D3xE+KwZsTesfUq1hEl2d3fE"
+    },
+    {
+     "baseline": 451,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Hv7kjDNP+hXveQRKdRPRgff+c/5EYzXq8u41E5QXJL+GQ/NcIZrRoYJH4xy0XTt/5eB8ZAYoAPN9"
+    },
+    {
+     "baseline": 468,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "rnNnTbokalhgUB7XVABTwFbWZR7w7TK2A+a9SkBfEGRj/96WE1zsbcFG2gxHGg3VqUmi7yY/+ERv"
+    },
+    {
+     "baseline": 485,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "glAwxV/I9G3iB8/CoWbp4PCNjDS4FAzuu2lzncAjpN5JfAzp7YwgK3hqV0hMQb29+adCZ6c9TXuO"
+    },
+    {
+     "baseline": 502,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "q2QeKqQpEzWA589/jDhz6FX/wnNtI4wxPhcsV44XUT1eQs+RM+MFv95pYmm+hjVgRVbAD39Hk/dc"
+    },
+    {
+     "baseline": 519,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "IK+Ah6HK3Nk3F0XlP2JmpXJu9E/Z0N/3BSAIbLXD5c1595Z9ABJk7u3t04fad/hyP8gbOScmhfiu"
+    },
+    {
+     "baseline": 536,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "G/HTuLOl2MPldRWNxgoAyCA7kesJpbdN9iCgQIeib7LDHBkSTIbxlTFjQjnKmQACiU3/dUf1UKXW"
+    },
+    {
+     "baseline": 570,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "--0-1871923412-1291165929=:5521--"
+    },
+    {
+     "baseline": 1016,
+     "x": 656,
+     "runs": ["mono@791"],
+     "text": "SYNTH-000002"
+    }
+   ],
+   "marks": [
+    {
+     "kind": "bar",
+     "rect": [306, 235, 500, 252],
+     "expect": "bar",
+     "over": ["WHLO77n8WfT5XRQ4Gjp4MlY0e5"],
+     "note": "a bar inside a base64 line"
+    }
+   ]
+  },
+  {
+   "page": 3,
+   "w": 816,
+   "h": 1056,
+   "lines": [
+    {
+     "baseline": 60,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "Every glyph of nimbus791, at each of the four pen phases:"
+    },
+    {
+     "baseline": 94,
+     "x": 40,
+     "runs": ["mono@791"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop qrstuvwxyz"
+    },
+    {
+     "baseline": 114,
+     "x": 40,
+     "runs": ["mono@791"],
+     "drawn": "{|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥",
+     "text": "{|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 134,
+     "x": 40.25,
+     "runs": ["mono@791"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop qrstuvwxyz"
+    },
+    {
+     "baseline": 154,
+     "x": 40.25,
+     "runs": ["mono@791"],
+     "drawn": "{|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥",
+     "text": "{|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 174,
+     "x": 40.5,
+     "runs": ["mono@791"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop qrstuvwxyz"
+    },
+    {
+     "baseline": 194,
+     "x": 40.5,
+     "runs": ["mono@791"],
+     "drawn": "{|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥",
+     "text": "{|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 214,
+     "x": 40.75,
+     "runs": ["mono@791"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop qrstuvwxyz"
+    },
+    {
+     "baseline": 234,
+     "x": 40.75,
+     "runs": ["mono@791"],
+     "drawn": "{|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥",
+     "text": "{|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 1016,
+     "x": 656,
+     "runs": ["mono@791"],
+     "text": "SYNTH-000003"
+    }
+   ],
+   "marks": []
+  }
+ ]
+}

@@ -8,7 +8,9 @@ tune and no threshold to argue about: any change in any number is the signal.
 Recorded 2026-07-26 (step 4 of the port), 18 documents (`email` re-recorded
 2026-09-21, `nimbusrom` 2026-09-23 — see below; `fbimemo`, added 2026-09-23,
 is a regression guard for a family read, not a certified document — see the
-end of this file):
+end of this file). Since 2026-11-10 the `nimbus791` block is 3 documents, not
+11, and three synthetic pages (`synth_*`) stand beside them — the one block a
+fresh clone can read (also at the end):
 
 | | lines | glyphs | □ |
 |---|---:|---:|---:|
@@ -19,14 +21,20 @@ end of this file):
 | courier_1 | 1,552 | 114,817 | 0 |
 | courier_2 | 4,899 | 374,462 | 0 |
 | nimbusrom | 223 | 13,034 | 155 (135 coloured) |
-| nimbus791 block (11 docs) | 5,028 | 356,579 | 0 |
+| nimbus791 block (3 docs) | 1,449 | 103,263 | 0 |
 | fbimemo | 1,071 | 48,206 | 2,994 (415 coloured) |
-| **total (the 18 certified)** | **33,736** | **2,436,390** | **161 (139 coloured)** |
+| **total (the 10 certified)** | **30,157** | **2,183,074** | **161 (139 coloured)** |
+| synth_email | 71 | 4,127 | 0 |
+| synth_memo | 58 | 2,886 | 7 (inside its seal and its table's black header row) |
+| synth_shapes | 12 | 252 | 1 (the point of its triangle) |
 
 ~55 s — the one number here that is *not* compared, because it is the machine's,
-not the reader's. The 11 `nimbus791` documents also carry truth transcripts, and every one
-of them matches **every row, including spacing** — 5,028 of 5,028 rows
-letter-exact and space-exact, 0 rows differing.
+not the reader's. The `nimbus791` documents also carry truth transcripts, and every one
+of them matches **every row, including spacing** — 1,449 of 1,449 rows
+letter-exact and space-exact, 0 rows differing (all 11 did, 5,028 of 5,028,
+when the block was 11). The `synth_*` pages are held to a truth too, one that
+was computed as they were drawn: every row of all three, letter- and
+space-exact.
 
 ## The □, one by one
 
@@ -306,3 +314,23 @@ page's right or bottom edge (the sentinel was one blank, a run closed on two),
 and makes stacks and overhangs into the boxes they are (`barShapes`, LAWS
 §8). The other 18 documents are byte-identical, summaries included.
 
+**Synthetic pages, and eight documents retired (2026-11-10).** `synth/`
+draws pages with mupdf in the free faces — text at float pens, bars over
+words, logos, plates of white lettering, rules, bands — and computes the
+transcript the reader must write and what each dark mark must be called
+(synth/README.md). They are committed, so `synth_email`, `synth_memo` and
+`synth_shapes` are the gate's first entries a fresh clone can read; their
+truths are their own, so the summaries certify rows (`vs truth: 71 rows
+letter-exact (71 also space-exact)`). `synth_email` is the `nimbus791` set on
+mupdf's own drawing: e-mail headers, base64, bars, and every glyph of the set
+at each of its four pen phases. With that in the gate, the `nimbus791` block
+keeps one document per batch of its producer's numbering — EFTA00751637
+(7516xx), EFTA00754474 (7543xx, the most bars: 15 box fragments) and
+EFTA00756980 (7569xx, the most lines) — and retires EFTA00751644, 751650,
+751656, 754398, 754462, 756928, 756935 and 756958. All eight read 0 □ and
+every truth row exactly on the day they left; their references are in git
+history (2c79d9a), and `blind-read --pool nimbus791 --truth` still checks any
+of them in two seconds. The same day's engine changes — the short-underline
+rule no longer takes an `=` sign's lower bar for an underline under its upper
+one, a thin slice of a stack takes the stack's `barShapes` verdict — leave
+every other transcript and summary byte-identical.

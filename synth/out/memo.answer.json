@@ -1,0 +1,475 @@
+{
+ "name": "memo",
+ "about": "A memo in Nimbus Roman 12 pt — regular, bold and italic on one line — under a letterhead: a seal (a disc with white initials), a 6-px rule, a 2-px rule under the address block, bars over names on two lines running, a table whose header row is a black plate of white headings with one cell barred, and a black band of white lettering along the foot of the page.",
+ "read": {
+  "glyphs": "nimbusrom1024+nimbusrombd1024+nimbusromi1024",
+  "tol": 0,
+  "sets": ["nimbusrom1024", "nimbusrombd1024", "nimbusromi1024"]
+ },
+ "mupdf": "1.28.0",
+ "faces": {
+  "roman-bold": {
+   "file": "NimbusRoman-Bold.cff",
+   "sha256": "219011281845fd50"
+  },
+  "roman-italic": {
+   "file": "NimbusRoman-Italic.cff",
+   "sha256": "9deed810d473df0b"
+  },
+  "roman": {
+   "file": "NimbusRoman-Regular-1.12.0.cff",
+   "sha256": "c9a46328023be620"
+  }
+ },
+ "pdf": "110b01f501b258db",
+ "pages": [
+  {
+   "page": 1,
+   "w": 816,
+   "h": 1056,
+   "lines": [
+    {
+     "baseline": 74,
+     "x": 148,
+     "runs": ["roman-bold@1024"],
+     "text": "OFFICE OF THE COUNTY CLERK"
+    },
+    {
+     "baseline": 98,
+     "x": 148,
+     "runs": ["roman-italic@1024"],
+     "text": "Records and Archives Division"
+    },
+    {
+     "baseline": 172,
+     "x": 40,
+     "runs": ["roman-bold@1024"],
+     "text": "MEMORANDUM"
+    },
+    {
+     "baseline": 208,
+     "x": 40,
+     "runs": ["roman-bold@1024", "roman@1024"],
+     "text": "TO: Records Division, Room 114"
+    },
+    {
+     "baseline": 232,
+     "x": 40,
+     "runs": ["roman-bold@1024", "roman@1024"],
+     "drawn": "FROM: Jonathan Pryce-Whitley, Deputy Clerk",
+     "text": "FROM: , Deputy Clerk"
+    },
+    {
+     "baseline": 256,
+     "x": 40,
+     "runs": ["roman-bold@1024", "roman@1024"],
+     "text": "DATE: March 3, 2011"
+    },
+    {
+     "baseline": 280,
+     "x": 40,
+     "runs": ["roman-bold@1024", "roman@1024", "roman-italic@1024"],
+     "text": "RE: Retention of the Harbour Road case files"
+    },
+    {
+     "baseline": 336,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "text": "The files listed below are to be kept in the basement archive until the dates shown. Each"
+    },
+    {
+     "baseline": 358,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "text": "box carries a red label with its number; boxes without a label go to Room 114 for review"
+    },
+    {
+     "baseline": 380,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "drawn": "by Margaret Okonkwo before anything is moved or destroyed.",
+     "text": "by before anything is moved or destroyed."
+    },
+    {
+     "baseline": 424,
+     "x": 40,
+     "runs": ["roman@1024", "roman-italic@1024"],
+     "text": "Questions about the schedule should go to the records office, not to the courtroom staff."
+    },
+    {
+     "baseline": 446,
+     "x": 40,
+     "runs": ["roman@1024", "roman-italic@1024"],
+     "text": "The retention periods follow the order of 14 January 2009 (In re Harbour Road), which"
+    },
+    {
+     "baseline": 468,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "text": "supersedes every earlier instruction on the subject."
+    },
+    {
+     "baseline": 512,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "drawn": "The following persons may sign for a box: Theodora Lindqvist and",
+     "text": "The following persons may sign for a box: and"
+    },
+    {
+     "baseline": 534,
+     "x": 213.75,
+     "runs": ["roman@1024"],
+     "drawn": "Abernathy Coleman-Reyes, both of the clerk's office, or anyone they name in writing.",
+     "text": ", both of the clerk's office, or anyone they name in writing."
+    },
+    {
+     "baseline": 654,
+     "x": 52,
+     "runs": ["roman@1024"],
+     "drawn": "A-17Docket books, 1998-20032018",
+     "text": "A-17                Docket books, 1998-2003                                                                                 2018"
+    },
+    {
+     "baseline": 678,
+     "x": 52,
+     "runs": ["roman@1024"],
+     "drawn": "A-18Exhibit lists and receipts2020",
+     "text": "A-18                Exhibit lists and receipts                                                                                   2020"
+    },
+    {
+     "baseline": 702,
+     "x": 52,
+     "runs": ["roman@1024"],
+     "drawn": "B-02Sealed juvenile files2031",
+     "text": "B-02 2031"
+    },
+    {
+     "baseline": 726,
+     "x": 52,
+     "runs": ["roman@1024"],
+     "drawn": "B-03Correspondence with the county attorney2016",
+     "text": "B-03                 Correspondence with the county attorney                                                         2016"
+    },
+    {
+     "baseline": 790,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "text": "Nothing in this memo changes who may see a sealed file."
+    },
+    {
+     "baseline": 812,
+     "x": 40,
+     "runs": ["roman-italic@1024"],
+     "text": "J. P.-W."
+    }
+   ],
+   "marks": [
+    {
+     "kind": "disc",
+     "rect": [56, 44, 128, 116],
+     "expect": "dark shape",
+     "residue": true,
+     "note": "the seal: the object masks cut it into pieces round its letters, and its round caps stay unread"
+    },
+    {
+     "kind": "rule",
+     "rect": [40, 128, 776, 134],
+     "expect": "lone rule",
+     "note": "the letterhead's thick rule"
+    },
+    {
+     "kind": "rule",
+     "rect": [40, 296, 776, 298],
+     "expect": "rule"
+    },
+    {
+     "kind": "bar",
+     "rect": [98, 219, 253, 237],
+     "expect": "bar",
+     "over": ["Jonathan Pryce-Whitley"]
+    },
+    {
+     "kind": "bar",
+     "rect": [60, 367, 186, 385],
+     "expect": "bar",
+     "over": ["Margaret Okonkwo"]
+    },
+    {
+     "kind": "bar",
+     "rect": [316, 499, 444, 517],
+     "expect": "bar",
+     "over": ["Theodora Lindqvist"],
+     "note": "two bars on lines running"
+    },
+    {
+     "kind": "bar",
+     "rect": [40, 521, 214, 539],
+     "expect": "bar",
+     "over": ["Abernathy Coleman-Reyes"]
+    },
+    {
+     "kind": "rect",
+     "rect": [40, 600, 776, 628],
+     "expect": "dark shape",
+     "residue": true,
+     "note": "a table's header row: white headings on black"
+    },
+    {
+     "kind": "bar",
+     "rect": [150, 689, 280, 707],
+     "expect": "bar",
+     "over": ["Sealed juvenile files"],
+     "note": "a table cell"
+    },
+    {
+     "kind": "band",
+     "rect": [0, 1026, 816, 1056],
+     "expect": "page edge",
+     "note": "a footer band with white lettering"
+    }
+   ]
+  },
+  {
+   "page": 2,
+   "w": 816,
+   "h": 1056,
+   "lines": [
+    {
+     "baseline": 60,
+     "x": 40,
+     "runs": ["roman-bold@1024"],
+     "text": "Appendix: every glyph of the three faces, at each of the four pen phases"
+    },
+    {
+     "baseline": 100,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 122,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ"
+    },
+    {
+     "baseline": 144,
+     "x": 40,
+     "runs": ["roman@1024"],
+     "text": "ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 166,
+     "x": 40.25,
+     "runs": ["roman@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 188,
+     "x": 40.25,
+     "runs": ["roman@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ"
+    },
+    {
+     "baseline": 210,
+     "x": 40.25,
+     "runs": ["roman@1024"],
+     "text": "ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 232,
+     "x": 40.5,
+     "runs": ["roman@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 254,
+     "x": 40.5,
+     "runs": ["roman@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ"
+    },
+    {
+     "baseline": 276,
+     "x": 40.5,
+     "runs": ["roman@1024"],
+     "text": "ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 298,
+     "x": 40.75,
+     "runs": ["roman@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 320,
+     "x": 40.75,
+     "runs": ["roman@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ"
+    },
+    {
+     "baseline": 342,
+     "x": 40.75,
+     "runs": ["roman@1024"],
+     "text": "ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 380,
+     "x": 40,
+     "runs": ["roman-bold@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 402,
+     "x": 40,
+     "runs": ["roman-bold@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ"
+    },
+    {
+     "baseline": 424,
+     "x": 40,
+     "runs": ["roman-bold@1024"],
+     "text": "áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 446,
+     "x": 40.25,
+     "runs": ["roman-bold@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 468,
+     "x": 40.25,
+     "runs": ["roman-bold@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ"
+    },
+    {
+     "baseline": 490,
+     "x": 40.25,
+     "runs": ["roman-bold@1024"],
+     "text": "áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 512,
+     "x": 40.5,
+     "runs": ["roman-bold@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 534,
+     "x": 40.5,
+     "runs": ["roman-bold@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ"
+    },
+    {
+     "baseline": 556,
+     "x": 40.5,
+     "runs": ["roman-bold@1024"],
+     "text": "áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 578,
+     "x": 40.75,
+     "runs": ["roman-bold@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 600,
+     "x": 40.75,
+     "runs": ["roman-bold@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ"
+    },
+    {
+     "baseline": 622,
+     "x": 40.75,
+     "runs": ["roman-bold@1024"],
+     "text": "áíóúýÁÍÓÚÝ ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 660,
+     "x": 40,
+     "runs": ["roman-italic@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 682,
+     "x": 40,
+     "runs": ["roman-italic@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ"
+    },
+    {
+     "baseline": 704,
+     "x": 40,
+     "runs": ["roman-italic@1024"],
+     "text": "ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 726,
+     "x": 40.25,
+     "runs": ["roman-italic@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 748,
+     "x": 40.25,
+     "runs": ["roman-italic@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ"
+    },
+    {
+     "baseline": 770,
+     "x": 40.25,
+     "runs": ["roman-italic@1024"],
+     "text": "ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 792,
+     "x": 40.5,
+     "runs": ["roman-italic@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 814,
+     "x": 40.5,
+     "runs": ["roman-italic@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ"
+    },
+    {
+     "baseline": 836,
+     "x": 40.5,
+     "runs": ["roman-italic@1024"],
+     "text": "ßãõÃÕ°±²³€ £¥"
+    },
+    {
+     "baseline": 858,
+     "x": 40.75,
+     "runs": ["roman-italic@1024"],
+     "text": "!\"#$%&'()* +,-./01234 56789:;<=> ?@ABCDEFGH IJKLMNOPQR STUVWXYZ[\\ ]^_`abcdef ghijklmnop"
+    },
+    {
+     "baseline": 880,
+     "x": 40.75,
+     "runs": ["roman-italic@1024"],
+     "drawn": "qrstuvwxyz {|}~‘’“”–  —…•§¶©ﬁﬂàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ",
+     "text": "qrstuvwxyz {|}~‘’“”–  —…•§¶©fiflàâ äçèéêëìîïò ôöùûüÿñæœÀ ÂÄÇÈÉÊËÌÎÏ ÒÔÖÙÛÜŸÑÆŒ áíóúýÁÍÓÚÝ"
+    },
+    {
+     "baseline": 902,
+     "x": 40.75,
+     "runs": ["roman-italic@1024"],
+     "text": "ßãõÃÕ°±²³€ £¥"
+    }
+   ],
+   "marks": []
+  }
+ ]
+}

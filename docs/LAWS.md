@@ -356,6 +356,13 @@ runs on past the box or slides along a curve; a plate's closes round its
 white lettering; a lone thick rule (5–8 rows) has no text at it, where a
 bar that thin shows the text it covers — the glyphs cut at its edge, the
 words of its line beside it (EFTA01987274's 39 × 7 bar over an 8-pt name).
+A thin box resting on a taller one is a slice of a stack and takes the
+stack's verdict (2026-11-10): the black between a seal's two white letters,
+cut off from the seal's core by the letters themselves, rested on a taller
+piece of the seal and was a bar of its own (`synth/specs/memo.json`). On
+2,617 corpus pages that turns 25 boxes from bar to dark shape — slices of
+white-lettered plates, of grey panels of small text, of a photograph, the
+feet of a bold headline — and no bar.
 The verdict is for consumers asking where the redactions are; the reader's
 mask is unchanged by it.
 
@@ -486,7 +493,14 @@ rows: masking the `htt` of an underlined `http://` moved that line's
 baseline decomposition from 915/0 to 914/½, exact as read either way). Eight
 rows up instead of two took the top bar of `=` signs under a redaction bar.
 On recto-eval's corpus it finds fbimemo's form-field underlines (16 pages)
-and nothing else real; gate byte-identical.
+and nothing else real; gate byte-identical. Two rows were not enough either
+(2026-11-10): a Times 12 pt `=` at pen phase 0 is two bars three rows apart,
+so its top bar lies in exactly the rows a word's feet would, and the sign
+went under the mask (`synth/specs/memo.json`: `56789:; ?@`). The word
+must also rise from its feet — ink 5–6 rows over the stroke on a fifth of
+its columns, where an `=` has paper. On 2,617 corpus pages that removes 22
+short "rules" on 6 pages — pieces of a QR code and a barcode, an `ff`'s
+crossbar, a table line's fragment — and leaves every read but one □ as it was.
 
 **A pad hides no glyph.** The pad stays don't-care for reading, but not for
 the certificate. A glyph mostly inside a lone rule's pad that no candidate

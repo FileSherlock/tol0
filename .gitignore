@@ -3,6 +3,9 @@ node_modules/
 # --- the corpus: real documents. Never committed, in any form. -------------
 fixtures/corpus/
 *.pdf
+# ...but not the synthetic examples: mupdf's drawing of the free faces and of
+# invented text, no corpus pixel in them (synth/README.md)
+!synth/out/*.pdf
 
 # --- derived caches --------------------------------------------------------
 **/raster-cache/
