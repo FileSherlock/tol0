@@ -316,6 +316,19 @@ Ported from a larger private working repo, one certified layer at a time.
       **range** rather than a byte, so the reader compares in colour space and
       the links read: `email`'s 37 coloured □ became 14, and 137 glyphs of
       URLs and addresses came back.
+- [x] **12. which dark boxes are bars** — `detectObjects` types by height
+      alone, so logos, plates of white lettering, bullets, thick rules and
+      page borders arrived as boxes beside the redactions; `barShapes`
+      ([law §8](docs/LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph))
+      judges each by its shape — a filled rectangle on paper, at the text it
+      covers — and says why when it is not (`sliver`, `page edge`, `dark
+      shape`, `lone rule`). The detector found too little as well: a bar
+      over 8-pt text (39 × 7) was under both of its size rules, a bar fused
+      to a taller one beside it was absorbed, a glyph peeking out of a bar
+      made a box that cut the bar in three, a dark run reaching the page's
+      right or bottom edge was never closed, and vertical rules merged with a
+      block's columns masked whole page regions. On 2,617 corpus pages about
+      one box in ten is now told apart as no bar.
 
 Open, and known: the **reader's** gate still needs documents that cannot be
 shipped, so a stranger can run `certify:ftclone`, `test` and `rust:certify` but

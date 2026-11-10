@@ -1192,3 +1192,140 @@ test('readPage: neighbour ascender tip glued to the band above is retracted, not
     assert.deepStrictEqual(L.fails, []);
   }
 });
+
+// ---- bars: what detectObjects finds, what barShapes calls a redaction ----
+
+const fillRect = (page, x0, y0, x1, y1, v) => {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) page.gray[y * page.w + x] = v;
+};
+const boxesOf = objects => objects.filter(o => o.type === 'box').map(o => [o.x0, o.y0, o.x1, o.y1]);
+
+test('detectObjects: a run that reaches the right or bottom page edge is closed — a full-width separator is a rule', () => {
+  // the sentinel column (row) is one blank, and a dark run closed only on
+  // its second (EFTA01987274 y218: the separator under the first header)
+  const page = makePage(100, 80);
+  fillRect(page, 10, 20, 100, 21, 0);
+  fillRect(page, 50, 30, 51, 80, 0);
+  const { objects } = E.detectObjects(page);
+  assert.ok(objects.some(o => o.type === 'rule' && o.y0 === 20 && o.x0 === 10 && o.x1 === 100), 'the rule to the right edge');
+  assert.ok(objects.some(o => o.type === 'vrule' && o.x0 === 50 && o.y0 === 30 && o.y1 === 80), 'the vertical rule to the bottom');
+});
+
+test('detectObjects: a drawn bar over 8-pt text, 39 × 7, is a box; a block that size with ragged sides is not', () => {
+  // EFTA01987274 y115 `From: ███`, transcribed: a 38-px black body on 6 rows,
+  // its top row 101, its soft sides 135 (left) and 165 (right) — under the
+  // 40-px run rule and under the 8-row stack floor, it had no object at all
+  const page = makePage(120, 40);
+  fillRect(page, 41, 15, 79, 16, 101);
+  fillRect(page, 41, 16, 79, 22, 0);
+  fillRect(page, 40, 15, 41, 16, 183); fillRect(page, 40, 16, 41, 22, 135);
+  fillRect(page, 79, 15, 80, 16, 201); fillRect(page, 79, 16, 80, 22, 165);
+  assert.deepStrictEqual(boxesOf(E.detectObjects(page).objects), [[40, 15, 79, 22]]);
+  // the same block where the column beside it follows a shape (a big
+  // letter's stroke, white letters on a plate, bold scanned text fused solid)
+  const p2 = makePage(120, 40);
+  fillRect(p2, 40, 15, 79, 22, 0);
+  for (let y = 15; y < 22; y++) p2.gray[y * 120 + 39] = y % 2 ? 255 : 200;
+  assert.deepStrictEqual(boxesOf(E.detectObjects(p2).objects), []);
+});
+
+test("detectObjects: a glyph's top peeking out of a long bar is no box of its own", () => {
+  // EFTA01987274 y250: the top of a letter under `To: ███` makes a 9-px run on
+  // the row over the bar, and the bar's own wide rows carried that stack down
+  // — a 9 × 9 "box" inside the bar, around which a consumer cut the bar in three
+  const page = makePage(300, 40);
+  fillRect(page, 20, 11, 250, 19, 0);
+  [158, 62, 82, 96, 46, 95, 78, 93, 33].forEach((v, k) => { page.gray[10 * 300 + 100 + k] = v; });   // the glyph's top, as it was
+  assert.deepStrictEqual(boxesOf(E.detectObjects(page).objects), [[20, 11, 250, 19]]);
+});
+
+test('detectObjects: a short bar resting on a longer one keeps its box', () => {
+  // EFTA00402844 p1: a 37-px bar on the `To:` line sits on a long bar of the
+  // next line — the box it is must not go with the rows the long bar adds
+  const page = makePage(300, 60);
+  fillRect(page, 20, 10, 57, 27, 0);       // the short bar, 37 × 17
+  fillRect(page, 10, 27, 250, 44, 0);      // the long bar under it
+  const boxes = boxesOf(E.detectObjects(page).objects);
+  assert.ok(boxes.some(b => b[0] === 20 && b[2] === 57 && b[1] === 10), JSON.stringify(boxes));
+  assert.ok(boxes.some(b => b[0] === 10 && b[2] === 250), 'and the long bar its own');
+});
+
+test('detectObjects: a bar drawn a row above the bars it overlaps keeps its box', () => {
+  // EFTA00162435 p1 y75: its top row, flat, is all that is its own; below it
+  // fuses with two longer bars — and that box masks the dark row the `(`
+  // of the line above sits on
+  const page = makePage(300, 60);
+  fillRect(page, 140, 10, 168, 11, 120);   // its soft top row, one byte
+  fillRect(page, 140, 11, 168, 30, 0);
+  fillRect(page, 90, 11, 182, 20, 0);      // the bars it overlaps
+  fillRect(page, 73, 20, 177, 30, 0);
+  assert.ok(boxesOf(E.detectObjects(page).objects).some(b => b[0] === 140 && b[2] === 168 && b[1] === 10));
+});
+
+test('detectObjects: a bar touching a taller block on its line keeps a box of its own', () => {
+  // EFTA00360919 p1 y75: a one-line bar fused to a two-line block was taken
+  // for a glyph kerned against the block and absorbed — no object at all
+  const page = makePage(260, 60);
+  fillRect(page, 20, 10, 120, 40, 0);      // the block
+  fillRect(page, 120, 18, 200, 32, 0);     // the bar beside it
+  const boxes = boxesOf(E.detectObjects(page).objects);
+  assert.ok(boxes.some(b => b[0] === 20 && b[2] === 120), 'the block');
+  assert.ok(boxes.some(b => b[0] === 120 && b[2] === 200 && b[1] === 18 && b[3] === 32), JSON.stringify(boxes));
+});
+
+test("detectObjects: a block's columns do not merge with a frame border into a page-wide rule", () => {
+  // EFTA00403318 p1: one "vertical rule" 754 px wide masked 87 % of the page
+  const page = makePage(160, 200);
+  fillRect(page, 5, 5, 6, 195, 0);         // the frame's left border
+  fillRect(page, 6, 60, 150, 100, 0);      // a block against it
+  const { objects } = E.detectObjects(page);
+  assert.ok(!objects.some(o => o.type === 'vrule' && o.x1 - o.x0 > 2), JSON.stringify(objects));
+  assert.ok(objects.some(o => o.type === 'vrule' && o.x0 === 5 && o.y0 === 5 && o.y1 === 195), 'the border stays a rule');
+});
+
+test('barShapes: bars on paper are bars; slivers, page bands and lone thick rules are not', () => {
+  const page = makePage(400, 200), set = abcSet();
+  fillRect(page, 60, 20, 160, 38, 0);                   // a bar…
+  drawWord(page, set, 'AB', [40, 46], 36);              // …with words before it
+  fillRect(page, 60, 80, 63, 98, 0);                    // a 3-px sliver
+  fillRect(page, 0, 0, 400, 6, 0);                      // a band along the top edge
+  fillRect(page, 50, 140, 350, 146, 0);                 // a 6-row rule, nothing at it
+  fillRect(page, 200, 170, 260, 177, 0);                // a 7-row bar…
+  drawWord(page, set, 'C', [180], 176);                 // …a word 14 px to its left
+  const objects = [[60, 20, 160, 38], [60, 80, 63, 98], [0, 0, 400, 6], [50, 140, 350, 146], [200, 170, 260, 177]]
+    .map(([x0, y0, x1, y1]) => ({ type: 'box', x0, y0, x1, y1 }));
+  assert.deepStrictEqual(E.barShapes(page, objects).map(v => v.why), [null, 'sliver', 'page edge', 'lone rule', null]);
+});
+
+test('barShapes: white letters on a black plate, a bullet and a big stroke are dark shapes', () => {
+  const page = makePage(500, 200);
+  // a plate 30 rows tall with a "word" of white letters across it — strokes
+  // 2 px wide, letters 10 rows tall, as a banner's heading
+  fillRect(page, 20, 20, 300, 50, 0);
+  for (let k = 0; k < 8; k++) {
+    const x = 60 + 18 * k;
+    fillRect(page, x, 30, x + 2, 40, 255); fillRect(page, x, 30, x + 8, 32, 255);
+    fillRect(page, x + 6, 32, x + 8, 40, 255); fillRect(page, x + 2, 38, x + 5, 40, 255);
+  }
+  // a filled disc, r 11, and a box on its middle rows
+  for (let y = 100; y < 124; y++) for (let x = 340; x < 364; x++)
+    if ((x - 351.5) ** 2 + (y - 111.5) ** 2 <= 121) page.gray[y * 500 + x] = 0;
+  // a T: its bar a box, its stem 8 px thick and 40 tall, no object
+  fillRect(page, 380, 140, 460, 150, 0); fillRect(page, 416, 150, 424, 190, 0);
+  const objects = [[20, 20, 300, 26], [344, 106, 360, 118], [380, 140, 460, 150]]
+    .map(([x0, y0, x1, y1]) => ({ type: 'box', x0, y0, x1, y1 }));
+  assert.deepStrictEqual(E.barShapes(page, objects).map(v => v.why), ['dark shape', 'dark shape', 'dark shape']);
+});
+
+test('barShapes: a block of header bars is bars — separators are slots, line seams no lettering', () => {
+  // three lines of bars that touch, their separators (`<`, `>,`) open on paper
+  // between bars of a line and closed by the bars above and below
+  const page = makePage(400, 120);
+  fillRect(page, 40, 20, 180, 38, 0); fillRect(page, 196, 20, 330, 38, 0);
+  fillRect(page, 30, 38, 150, 55, 0); fillRect(page, 168, 38, 300, 55, 0);
+  fillRect(page, 60, 55, 320, 72, 0);
+  for (let x = 30; x < 330; x++) page.gray[38 * 400 + x] = page.gray[38 * 400 + x] ? 255 : 170;   // a soft seam row
+  const objects = [[40, 20, 180, 38], [196, 20, 330, 38], [30, 39, 150, 55], [168, 39, 300, 55], [60, 55, 320, 72]]
+    .map(([x0, y0, x1, y1]) => ({ type: 'box', x0, y0, x1, y1 }));
+  assert.deepStrictEqual(E.barShapes(page, objects).map(v => v.bar), [true, true, true, true, true]);
+});

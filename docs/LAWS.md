@@ -343,6 +343,22 @@ the page did not contradict (Sarah Kellen on the first memo: 9 of 9 others
 contradicted, by the first column and the width). That is what the pixels
 say on a bar drawn to the advance box.
 
+**Which dark boxes are bars** (`barShapes`, 2026-11-09). `detectObjects`
+types by height alone, so a logo's strokes, the black plate of a banner or a
+table heading, a bullet, a thick rule and a page's border all arrive as
+boxes beside the redactions — about one box in ten on a random corpus
+sample. The shape tells them apart before any line is read: a bar is a
+filled rectangle on paper, bounded by paper, by the text it did not cover,
+or by another bar. Its solid core — what stays dark 2 px in from every side,
+where glyph strokes and soft rims fall away — is a rectangle, or rectangles
+stacked where bars of consecutive lines touch. A logo's or a letter's core
+runs on past the box or slides along a curve; a plate's closes round its
+white lettering; a lone thick rule (5–8 rows) has no text at it, where a
+bar that thin shows the text it covers — the glyphs cut at its edge, the
+words of its line beside it (EFTA01987274's 39 × 7 bar over an 8-pt name).
+The verdict is for consumers asking where the redactions are; the reader's
+mask is unchanged by it.
+
 ## 9. Coloured ink is coverage
 
 mupdf composites a coloured pen over white per channel, in the same integer

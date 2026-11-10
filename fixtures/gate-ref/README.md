@@ -20,7 +20,7 @@ end of this file):
 | courier_2 | 4,899 | 374,462 | 0 |
 | nimbusrom | 223 | 13,034 | 155 (135 coloured) |
 | nimbus791 block (11 docs) | 5,028 | 356,579 | 0 |
-| fbimemo | 1,071 | 47,537 | 3,030 (415 coloured) |
+| fbimemo | 1,071 | 48,206 | 2,994 (415 coloured) |
 | **total (the 18 certified)** | **33,736** | **2,436,390** | **161 (139 coloured)** |
 
 ~55 s — the one number here that is *not* compared, because it is the machine's,
@@ -253,7 +253,8 @@ Roman, the linear law, a palette per page — `lab/families.mjs`
 side lines for table cells on their own baselines and the table's borders
 kept as rules where they cross a redacted column, 3,014; then 3,030 with the
 ±2-row guard the corpus A/B asked for: black-text □ 1,105 → ~450; then
-2026-10-19 48,115 / 3,047 — see "capitals on the cap line" below)
+2026-10-19 48,115 / 3,047 — see "capitals on the cap line" below; then
+2026-11-09 48,206 / 2,994 — see "vertical rules that swallowed a column")
 — it is far from clean, and the entry exists so that number cannot drift
 unnoticed: 415 of the
 □ are the 8 pt red warning blocks (Nimbus at em64 685; they read at ±2 and not
@@ -285,3 +286,23 @@ span used to hide, now honestly unread. The other 18 documents are
 byte-identical, summaries included; a 291-document corpus A/B (seed 2026) is
 line-for-line identical (CPU ×1.03). On EFTA01150379's 2,427 pages of base64
 it is the difference between 232 corrupted lines and none.
+
+**Vertical rules that swallowed a column (2026-11-09).** `detectObjects`
+joined a column's dark run to the rule beside it when they shared 80 % of
+the SHORTER run, so the columns of a black block or of a table's shaded
+header joined the 1-px border running past them, column after column — one
+"vertical rule" as wide as the block and as tall as the border, masking
+everything under it (EFTA00403318 p1: 754 × 987 px, 87 % of the page).
+Now they must share 80 % of the LONGER run; the block's own columns merge
+among themselves and are dropped as living inside it. And that drop counts
+the rows its boxes cover once: two boxes over the same rows of a shaded
+header were counted twice, and the table's column line, 155 rows, went as
+"inside a box" (`fbimemo` p25: 96 rows, in truth 56) — its □ in every row
+below. `fbimemo`: the margins and cell edges those rules hid read —
+`etails:` → `Details:`, `FinCEN BS` → `FinCEN BSA ID`, `3100004059` →
+`310000405940`, `eutsche Bank Tru` → `Deutsche Bank Trust`; 48,115 →
+48,206 glyphs, □ 3,047 → 2,994. The same change closes a dark run at the
+page's right or bottom edge (the sentinel was one blank, a run closed on two),
+and makes stacks and overhangs into the boxes they are (`barShapes`, LAWS
+§8). The other 18 documents are byte-identical, summaries included.
+

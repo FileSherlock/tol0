@@ -696,19 +696,17 @@ ID
 
 
 
-05/06/2014                 Charles de Gualle Int.                    JFK Int.                           006/Air France
+05/06/2014                Charles de Gualle Int.                    JFK Int.                           006/Air France
 04/29/2014                            JFK Int.                    Charles de Gualle Int.                011/Air France
 02/19/2014                 Charles de Gualle Int.                    JFK Int.                           022/Air France
 02/09/2014                            JFK Int.                    Charles de Gualle Int.                009/Air France
 
 
 LLC
-EN BS
-
-Number:
-Active
-Signor
-t Thomas, Virgi                                                                                            Accountant                       urin
+FinCEN BSA ID
+Qtrs. Ste B3 Active             Signor ,         31000031627861;
+St Thomas, Virgin                                                                                         Accountant                Accurint
+Num     :
 Islands, U.S.
 00802
 SENSITIVE BUT UNCLASSIFIED
@@ -719,33 +717,33 @@ OFC-TP-15-12392
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
-etails: FinCEN indicates EPSTEIN and LLC.
+Details: FinCEN indicates EPSTEIN and LLC.
 
-usiness consists o  one 2001 Bell 430 aircra t (S/N: 49078) which was registered on 09/06/2013.
+business consists o  one 2001 Bell 430 aircra t (S/N: 49078) which was registered on 09/06/2013.
 SLK DESIGNS
 LLC
-.                                                                                                                       FinCEN BS
-New York, NY                                                                                                                      3100005317
+.                                                                                                                       FinCEN BSA ID
+New York, NY                                                                                                                      31000053179085
 Not Listed
 Active
 Association
 Not Listed
 10065
-etails: EPSTEIN and SLK DESIGNS LLC are listed as subjects together in a 2014 USAR. FinCE
-ndicates EPSTEIN sent SLK DESIGNS LLC $20,000 from an external bank account in 2014.
+Details: EPSTEIN and SLK DESIGNS LLC are listed as subjects together in a 2014 USAR. FinCEN
+indicates EPSTEIN sent SLK DESIGNS LLC $20,000 from an external bank account in 2014.
 
 
 
-1-11-004         12/17/2010
+C1-11-0049       12/17/2010
 Pending
 New    ork, N                                                                     Judicial
-etails:
+Details:
 EPSTEIN,
 FBI/                   31E MM                                                                      JEFFREY
 07/25/2006             Active
 Miami, FL                108062
-etails: FBI reporting indicates Jeffrey EPSTEIN and Ghislaine MAXWELL are companions (FBI FD
-02, 31E-MM-108062, 07/08/2013).
+Details: FBI reporting indicates Jeffrey EPSTEIN and Ghislaine MAXWELL are companions (FBI FD-
+302, 31E-MM-108062, 07/08/2013).
 OPERATION
 ANGEL
 ICE/                PA07QK13P                                     Closed/           WATCH/RCSO
@@ -753,16 +751,16 @@ Paris, France              A0002                                       10/03/201
 06/0  /2013
 TRANSITING
 INFO SHARING
-etails: ICE reporting indicates Jeffrey EPSTEIN was convicted in 2008 of procuring a person under a
+Details: ICE reporting indicates Jeffrey EPSTEIN was convicted in 2008 of procuring a person under age
 18 for p: rostitution in Florida (ICE ROI, PA07QK13PA0002-003).
 
 ICE/                LV15HT09L                                    Pending/
 Las Vegas, NV             V0009                                       01/27/2010
 02/02/2009
 
-etails: ICE reporting indicates Jeffrey EPSTEIN pled guilty on 06/30/2008 on charges relating to
-olicitation of prostitution and procurement of minors to engage in prostitution  (ICE ROI,
-V15HT09LV0009-003)
+Details: ICE reporting indicates Jeffrey EPSTEIN pled guilty on 06/30/2008 on charges relating to
+solicitation of prostitution and procurement of minors to engage in prostitution  (ICE ROI,
+LV15HT09LV0009-003)
 SENSITIVE BUT UNCLASSIFIED
 Page 16 of 63
 SENSITIVE BUT UNCLASSIFIED
@@ -780,9 +778,9 @@ West Palm Beach,                                 07/28/2006
 Jeffre
 STEI
 
-etails: ICE reporting indicates Jeffery EPSTEIN pled guilty on 06/30/2008 to state offences relating t
-olicitation of prostitution and procurement of minors to engage in prostitution (ICE Subject Record
-8529715900CWP).
+Details: ICE reporting indicates Jeffery EPSTEIN pled guilty on 06/30/2008 to state offences relating to
+solicitation of prostitution and procurement of minors to engage in prostitution (ICE Subject Record
+P8529715900CWP).
 
 
 
@@ -959,18 +957,18 @@ FBI CJIS DIVISION                              3            05/14/2013       05/
 
 
 
-1ILL'
 
-eutsche Bank Tru
-ompany Americas
-3100004059
+Deutsche Bank Trust
+Company Americas/
+310000405940
 01/31/2014
 $0
-3100003832                12/19/2013           $0         $21,150 .
-ew York, NY 101
-frey EPS
-OC:
-3100003662
+$60,  75
+31000038320027       12/19/2013           $0         $21,150 .
+New York, NY 10154
+Jeffrey EPS   EIN
+POC:
+31000036626342
 11/15/2013
 $0
 $20,  23
@@ -1062,10 +1060,9 @@ Details: FinCEN indicates is an additional signor for this account.
 
 
 
-
 FinCEN BSA ID
 31000048471995
-
+)
 Details: and Jeffrey EPSTEIN are subjects together in a 2014 USAR. FinCEN indicates
 
 illicit activities.
