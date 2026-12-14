@@ -1,7 +1,7 @@
 // pdfs.mjs — where a corpus document's PDF is.
 //
 // The project's PDFs live once, under their EFTA numbers, in one folder beside
-// this repository (~/Desktop/pdfs, its README and manifest.json), shared with
+// this repository (~/code/pdfs, its README and manifest.json), shared with
 // Recto and recto-eval; PDFS=<path> points elsewhere. fixtures/corpus keeps the
 // truth transcripts, and is still where a PDF is looked for when that folder
 // is absent or lacks it (a fresh clone), so a missing document is reported
