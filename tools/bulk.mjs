@@ -2,6 +2,7 @@
 //
 //   node tools/bulk.mjs inventory --in <dir> --out <run dir>
 //   node tools/bulk.mjs read      --in <dir> --out <run dir> --roster app --ladder tol0
+//   node tools/bulk.mjs read      --in <dir> --out <run dir> --roster bulk --ladder tol0   (or wide)
 //   node tools/bulk.mjs read      --in <dir> --out <run dir> --pool nimbus791
 //   node tools/bulk.mjs read      --list names.txt --out <run dir> --glyphs cour13,times16+timesbd16
 //   node tools/bulk.mjs b64scan   --in <dir> --out <run dir>
@@ -72,6 +73,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 const JOBS = { inventory: join(HERE, 'bulk', 'job-inventory.mjs'), read: join(HERE, 'bulk', 'job-read.mjs'),
   b64scan: join(HERE, 'bulk', 'job-b64scan.mjs') };
+// --roster → the glyph-registry list it names: app = the browser app's sets,
+// bulk = those + every stock face at the sizes the corpus uses, wide = bulk +
+// the rarer sizes (a second pass over what bulk left unread)
+const ROSTERS = { app: 'APP_ROSTER', bulk: 'BULK_ROSTER', wide: 'BULK_WIDE_ROSTER' };
 
 const [cmd, ...argv] = process.argv.slice(2);
 const o = { in: null, list: null, out: null, recursive: false, sample: 0, seed: 1, limit: 0, shard: null,
@@ -96,7 +101,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--cap-gb') o.capGB = +next();
   else if (a === '--glyphs') o.glyphs = next().split(',');
   else if (a === '--tol') o.tol = +next();
-  else if (a === '--roster') { const r = next(); if (r !== 'app') die(`unknown roster ${r}; have: app`); o.roster = r; }
+  else if (a === '--roster') { const r = next(); if (!ROSTERS[r]) die(`unknown roster ${r}; have: ${Object.keys(ROSTERS).join(', ')}`); o.roster = r; }
   else if (a === '--pool') o.pool = next();
   else if (a === '--shadow') o.shadow = true;
   else if (a === '--quant') o.quant = true;
@@ -161,8 +166,8 @@ if (cmd === 'read') {
     const pool = reg.POOLS[o.pool]; if (!pool) die(`unknown pool; have: ${Object.keys(reg.POOLS).join(' ')}`);
     config.glyphs = pool.glyphs.split(','); config.tol = pool.tol ?? o.tol; config.palette = !!pool.palette || o.palette; config.quant = !!pool.quant || o.quant;
   } else {
-    config.glyphs = o.glyphs ?? (o.roster === 'app' ? reg.APP_ROSTER : null);
-    if (!config.glyphs) die('read needs --roster app, --pool <name> or --glyphs a,b+c');
+    config.glyphs = o.glyphs ?? (o.roster ? reg[ROSTERS[o.roster]] : null);
+    if (!config.glyphs) die('read needs --roster app|bulk|wide, --pool <name> or --glyphs a,b+c');
     config.tol = o.tol; config.palette = o.palette; config.quant = o.quant;
   }
   config.shadow = o.shadow; config.ladder = o.ladder;

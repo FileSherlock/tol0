@@ -30,7 +30,7 @@
 // **pageLaw** — no per-glyph render: a page-level transform, or a producer the
 // ¼-px engine cannot match. Carries the fingerprint that identifies it and
 // what to do about it.
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { delimiter } from 'node:path';
 
 // ---------------------------------------------------------------- font paths
@@ -50,12 +50,23 @@ import { delimiter } from 'node:path';
 // distribution's core-fonts package is another build, and must not pass for
 // the system's. Without any of them a Linux machine knows the nine faces in
 // ../fonts and nothing else, and says "no m matched" to every document.
+//
+// lab/.fontstage/ (gitignored) is a local copy of all of it, so a hunt needs no
+// mounted partition: windows/ and winuser/ stand in for the two Windows
+// folders, and every other folder in it (winxp/, win2000/, win7/, win81/, …)
+// is an older build, rostered after them by name order as x1:, x2:, …
 const envDir = k => (process.env[k] ?? '').replace(/\\/g, '/');
+const here = p => new URL(p, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const STAGE = here('./.fontstage/');
+const staged = d => (existsSync(STAGE + d) ? STAGE + d : '');
+const builds = existsSync(STAGE)
+  ? readdirSync(STAGE).filter(d => d !== 'windows' && d !== 'winuser').sort().map(d => STAGE + d) : [];
 export const FONT_DIRS = [
-  envDir('TOL0_WINDOWS_FONTS') || 'C:/Windows/Fonts',
-  envDir('TOL0_USER_FONTS') || `${envDir('LOCALAPPDATA')}/Microsoft/Windows/Fonts`,
-  new URL('../fonts/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'),
+  envDir('TOL0_WINDOWS_FONTS') || staged('windows') || 'C:/Windows/Fonts',
+  envDir('TOL0_USER_FONTS') || staged('winuser') || `${envDir('LOCALAPPDATA')}/Microsoft/Windows/Fonts`,
+  here('../fonts/'),
   ...envDir('TOL0_FONT_DIRS').split(delimiter).filter(Boolean),
+  ...builds,
 ];
 
 /** Resolve a bare font file name against every roster directory. Returns null

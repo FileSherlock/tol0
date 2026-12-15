@@ -115,32 +115,45 @@ hunt got 92–106×) is the investment that changes this.
      breaks. `scanLine` judges a recorded fail again at line end by its dead
      survivors. Documents right 18.3 % → 33.0 % on 300 documents.
    - still open inside links: `/` and a few letters (`email`'s last 4 □).
-2. **The sans-serif e-mail body — the next big lever, and a real hunt.** Of
-   ~4,000 pages read, **358 have unread bands as their ONLY defect**, 206 of
-   them just one or two: a Times header that reads (`From: … Sent: …`) over a
-   body nobody reads. Cropped, the body is a sans face of the Arial/Helvetica
-   kind with ~13 px lines (EFTA00432247 p1 y207, EFTA00414609 p1 y185,
-   EFTA00841850 p1). What is known:
-   - not `arial.ttf` at em64 832, 853 or 896 (sets generated to scratch and
-     handed to `blind-read` as `.npz` paths: nothing reads);
-   - `lab/mbank.mjs scan`, bank of 380 + 19 Windows faces × 23 sizes × 4
-     phases: **no `m` matches, exact or `--tol1`**, on 5 of 6 such documents
-     (the 6th names the Times header);
-   - `hunt harvest` on one page gives 16 targets but merged components among
-     them (an `o` 16 px wide — sans glyphs touch, and the text layer's labels
-     are loose), so `hunt sweep`'s dimension probe rejects every face,
-     including Times. A proper hunt needs targets from MANY pages of the
-     family, and probably the anisotropic probe (`hunt probe --ex --ey`): no
-     isotropic size of any face has these dimensions, which smells like text
-     scaled after rendering — check against the old page-downscale work
-     (branches `downscale-repro-08-04` / `page-downscale-payload` live only on
-     the retired JaguarM remote and in `~/Desktop/tol0-old-git-history-2026-09-20`).
-   The lab now runs under Linux: `TOL0_WINDOWS_FONTS` / `TOL0_USER_FONTS` stand
-   in for the two Windows font folders (same positions, same bank names):
+2. **The sans-serif e-mail body — SOLVED (2026-12-15) for most of it: stock
+   Arial / Calibri / Verdana at sizes no roster carried, under the page's
+   palette.** The 2026-09 hunt below said "not `arial.ttf` at em64 832, 853 or
+   896": it compared `law(coverage)` to the page, and these pages are
+   palettized (`Q(law(coverage))`, see the EFTA00173953 section). Compared
+   through the page's own palette, whole `m` letters of 1,898 of the 5,605
+   sample documents with unread text byte-match a stock face at a size of its
+   own — by documents calibri@938 495, arial@853 294, calibri@1024 178,
+   arial@832 136, arialbd@1024 124, arial@768 53, arial@896 37, arial@1194 36,
+   nimbus791 21, verdana@853 19. Those sets are registered (`glyph-registry.mjs`,
+   "Bulk-reading sets") and read through `tools/bulk.mjs --roster bulk`.
+   Measured on `--sample 300 --seed 2026 --ladder tol0`, 12 workers:
+
+   | roster | documents right | pages clean | lines clean | worker-hours |
+   |---|---|---|---|---|
+   | `app` (24 sets) | 102 (34.0 %) | 176 | 8,364 | 2.26 |
+   | `bulk` (+26 sets) | 115 (38.3 %) | 198 | 8,913 | 3.66 |
+   | `wide` (+12 more) | 114 (38.1 %, 1 timeout) | 202 | 9,649 | 4.67 |
+
+   `wide` reads 736 more lines than `bulk` (615 of them one 24 px Times
+   document) but no more whole documents, at 1.3× the time: it is the second
+   pass over what `bulk` left, not the first. Still open: 2,658 of the 5,605
+   documents have ten or more `m` shapes and no face matches any of them —
+   fonts nobody has a set for yet. Older Windows builds (XP, 2000, 7, 8.1 in
+   `lab/.fontstage/`) add nothing as judged by `m`: Times XP/2000 differ from
+   the current build only in `k`, `<`, `~`; Calibri, Arial and Verdana regular
+   are identical across builds.
+
+   The 2026-09 notes, kept for the method: the hunt found 358 of ~4,000 pages
+   whose only defect was unread bands (a Times header over a body nobody
+   reads: EFTA00432247 p1 y207, EFTA00414609 p1 y185, EFTA00841850 p1);
+   `hunt harvest` on one page gave merged components (sans glyphs touch), so
+   `hunt sweep`'s dimension probe rejected every face, Times included — a
+   page's palette also changes the dimensions a probe sees.
+   The lab reads its fonts from `lab/.fontstage/` (gitignored: `windows/`,
+   `winuser/` and the older builds); `TOL0_WINDOWS_FONTS` / `TOL0_USER_FONTS` /
+   `TOL0_FONT_DIRS` still win when set:
    ```bash
-   export TOL0_WINDOWS_FONTS=/run/media/jaguarm/System2/Windows/Fonts
-   export TOL0_USER_FONTS=/run/media/jaguarm/System2/Users/yanni/AppData/Local/Microsoft/Windows/Fonts
-   node lab/mbank.mjs build        # 11 s, 38,548 templates
+   node lab/mbank.mjs build        # 1,008 faces, 92,736 templates
    ```
 3. **Slow pages**: the 8 slowest documents are ~30 % of all read time; unread
    bands are the most expensive thing the reader does (every set × phase ×
@@ -178,7 +191,7 @@ and a method:
   62 % of the corpus is palettized. `lab/palettesweep.mjs` applies the page's
   own palette before comparing (lab/README.md, METHOD rule 9). **Re-run the
   item-2 hunt (the sans e-mail body) through it before believing its "no `m`
-  matches".**
+  matches".** (Done 2026-12-15 — that was the whole reason; item 2.)
 - **The law-free fit** (isotonic residual of coverage → byte, each target at its
   own ¼-px phase) named Nimbus Roman out of 792 faces at 0.0–0.1 bytes; the
   nearest impostor was at 3. Refuted on the way, with the numbers in the

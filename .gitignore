@@ -83,4 +83,7 @@ lab/m-bank.json
 # because this is the exact shape of the mistake that put 431 MB of Microsoft
 # CJK binaries into the old repo's history.
 lab/.fontcache/
+# The machine's own Windows fonts and older builds of them, staged for the lab
+# (lab/families.mjs FONT_DIRS). Named because *.ttf above misses *.TTF.
+lab/.fontstage/
 *.png

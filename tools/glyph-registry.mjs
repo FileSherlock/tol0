@@ -175,6 +175,42 @@ export const SETS = [
   ['tnr8lin16', 'tnr8lin_16.npz'],
   ['verdana16', 'verdana_16.npz'],
   ['verdanab16', 'verdanab_16.npz'],
+  // Bulk-reading sets (2026-12-15): stock Windows faces at the em64 sizes a
+  // palette-aware 'm' scan of 5,605 unread sample documents found byte-matching
+  // (Arial/Calibri/Verdana e-mail bodies — 1,898 documents had whole letters of
+  // one of these). Plain FZ blend, ¼-px x pens, integer y; read with --palette.
+  // Measured on the 300-document benchmark (--sample 300 --seed 2026 --ladder
+  // tol0): BULK_ROSTER 102 → 115 documents right, 1.6× the time. Not in
+  // APP_ROSTER — the app's per-band cost is paid on every page it opens.
+  ['arial768', 'arial_768.npz'],
+  ['arialbd768', 'arialbd_768.npz'],
+  ['arial832', 'arial_832.npz'],
+  ['arialbd832', 'arialbd_832.npz'],
+  ['ariali832', 'ariali_832.npz'],
+  ['arial853', 'arial_853.npz'],
+  ['arialbd853', 'arialbd_853.npz'],
+  ['ariali853', 'ariali_853.npz'],
+  ['arial896', 'arial_896.npz'],
+  ['arialbd896', 'arialbd_896.npz'],
+  ['ariali896', 'ariali_896.npz'],
+  ['calibri938', 'calibri_938.npz'],
+  ['calibrib938', 'calibrib_938.npz'],
+  ['calibrii938', 'calibrii_938.npz'],
+  ['verdana853', 'verdana_853.npz'],
+  ['verdanab853', 'verdanab_853.npz'],
+  // …and the ones only BULK_WIDE_ROSTER carries: each read one to four
+  // documents of the 300 (times1536 alone 615 lines of one document) — a second
+  // pass over what BULK_ROSTER left unread, not worth its time on every page.
+  ['arial640', 'arial_640.npz'],
+  ['arial938', 'arial_938.npz'],
+  ['calibri853', 'calibri_853.npz'],
+  ['calibri896', 'calibri_896.npz'],
+  ['times1152', 'times_1152.npz'],
+  ['times1536', 'times_1536.npz'],
+  ['timesi1194', 'timesi_1194.npz'],
+  ['verdana768', 'verdana_768.npz'],
+  ['verdana832', 'verdana_832.npz'],
+  ['cambriailin1024', 'cambriailin_1024.npz'],
 ];
 
 // Certified family read commands. `glyphs` uses blind-read's --glyphs
@@ -281,6 +317,20 @@ export const APP_ROSTER = ['times16', 'timesbd16', 'timesi16', 'tnr8_16',
   // …and the transport-law build of it, which reads that document at tol 0
   // (see its SETS comment); both ride, the stock set still names the face
   'dejavuserif786law'];
+
+// The bulk reader's rosters (tools/bulk.mjs --roster bulk | wide). Free of the
+// APP_ROSTER = DEFAULT_SETS rule: they serve corpus runs, not the browser app.
+// BULK_ROSTER = the app's sets + every registered stock face at the sizes the
+// corpus uses; BULK_WIDE_ROSTER adds the rarer sizes for a second pass.
+export const BULK_ROSTER = [...APP_ROSTER,
+  'arialbd16', 'arial1194', 'arialbd1194', 'ariali1194',
+  'calibri16', 'calibrib16', 'calibrii16', 'verdana16', 'verdanab16', 'nimbus791',
+  'arial768', 'arialbd768', 'arial832', 'arialbd832', 'ariali832', 'arial853',
+  'arialbd853', 'ariali853', 'arial896', 'arialbd896', 'ariali896',
+  'calibri938', 'calibrib938', 'calibrii938', 'verdana853', 'verdanab853'];
+export const BULK_WIDE_ROSTER = [...BULK_ROSTER, 'cour16', 'segoeui16',
+  'arial640', 'arial938', 'calibri853', 'calibri896', 'times1152', 'times1536',
+  'timesi1194', 'verdana768', 'verdana832', 'cambriailin1024'];
 
 
 // ---------------------------------------------------------------------------
@@ -439,6 +489,32 @@ export const PROVENANCE = {
   tnr8lin16: { src: 'build', font: 'TimesNewRoman8_Clean.ttf', em64: 1024, phasesY: '0,0.5', linear: true, chars: '!"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~‘’“”–—…•§¶©ﬁﬂ' },
   verdana16: { src: 'system', font: 'verdana.ttf', em64: 1024, phasesY: '0,0.5', chars: '!"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~' },
   verdanab16: { src: 'system', font: 'verdanab.ttf', em64: 1024, phasesY: '0,0.5', chars: '!"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~‘’“”–—…•§¶©ﬁﬂ' },
+  arial768: { src: 'system', font: 'arial.ttf', em64: 768, phasesY: '0' },
+  arialbd768: { src: 'system', font: 'arialbd.ttf', em64: 768, phasesY: '0' },
+  arial832: { src: 'system', font: 'arial.ttf', em64: 832, phasesY: '0' },
+  arialbd832: { src: 'system', font: 'arialbd.ttf', em64: 832, phasesY: '0' },
+  ariali832: { src: 'system', font: 'ariali.ttf', em64: 832, phasesY: '0' },
+  arial853: { src: 'system', font: 'arial.ttf', em64: 853, phasesY: '0' },
+  arialbd853: { src: 'system', font: 'arialbd.ttf', em64: 853, phasesY: '0' },
+  ariali853: { src: 'system', font: 'ariali.ttf', em64: 853, phasesY: '0' },
+  arial896: { src: 'system', font: 'arial.ttf', em64: 896, phasesY: '0' },
+  arialbd896: { src: 'system', font: 'arialbd.ttf', em64: 896, phasesY: '0' },
+  ariali896: { src: 'system', font: 'ariali.ttf', em64: 896, phasesY: '0' },
+  calibri938: { src: 'system', font: 'calibri.ttf', em64: 938, phasesY: '0' },
+  calibrib938: { src: 'system', font: 'calibrib.ttf', em64: 938, phasesY: '0' },
+  calibrii938: { src: 'system', font: 'calibrii.ttf', em64: 938, phasesY: '0' },
+  verdana853: { src: 'system', font: 'verdana.ttf', em64: 853, phasesY: '0' },
+  verdanab853: { src: 'system', font: 'verdanab.ttf', em64: 853, phasesY: '0' },
+  arial640: { src: 'system', font: 'arial.ttf', em64: 640, phasesY: '0' },
+  arial938: { src: 'system', font: 'arial.ttf', em64: 938, phasesY: '0' },
+  calibri853: { src: 'system', font: 'calibri.ttf', em64: 853, phasesY: '0' },
+  calibri896: { src: 'system', font: 'calibri.ttf', em64: 896, phasesY: '0' },
+  times1152: { src: 'system', font: 'times.ttf', em64: 1152, phasesY: '0' },
+  times1536: { src: 'system', font: 'times.ttf', em64: 1536, phasesY: '0' },
+  timesi1194: { src: 'system', font: 'timesi.ttf', em64: 1194, phasesY: '0' },
+  verdana768: { src: 'system', font: 'verdana.ttf', em64: 768, phasesY: '0' },
+  verdana832: { src: 'system', font: 'verdana.ttf', em64: 832, phasesY: '0' },
+  cambriailin1024: { src: 'system', font: 'cambriai.ttf', em64: 1024, phasesY: '0', linear: true },
 };
 
 // every set name a pool references (for existence checks)

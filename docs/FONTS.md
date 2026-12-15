@@ -2,7 +2,7 @@
 
 Short version: **this repo ships every font and glyph set it is allowed to ship,
 and tells you exactly how to rebuild the rest from your own machine.** A fresh
-clone has 20 of 84 glyph sets. That is not an oversight.
+clone has 21 of 112 glyph sets. That is not an oversight.
 
 ## Why a glyph set is a licence question
 
@@ -35,12 +35,12 @@ Every set's origin is in `PROVENANCE` in
 ```bash
 node tools/glyph-sets.mjs            # what you have and what you don't
 node tools/glyph-sets.mjs --plan     # the exact command for each missing set
-node tools/glyph-sets.mjs --verify   # prove the shipped 20 rebuild byte-exactly
+node tools/glyph-sets.mjs --verify   # prove the shipped 21 rebuild byte-exactly
 ```
 
 ### free — and provably so
 
-The 20 shipped sets derive from URW Nimbus (Roman, Sans, Mono — the base-35
+The 21 shipped sets derive from URW Nimbus (Roman, Sans, Mono — the base-35
 faces Ghostscript and mupdf embed) and DejaVu Serif. Both are redistributable
 and both faces are in [`fonts/`](../fonts), so `--verify` re-renders each set
 through `fontgen` and byte-compares the bundle payload — the bytes the engine
@@ -52,12 +52,17 @@ entirely free, so they work on a fresh clone.
 
 ### system — regenerate from your own fonts
 
-48 sets come from stock Windows fonts: Arial, Times New Roman, Courier New,
+75 sets come from stock Windows fonts: Arial, Times New Roman, Courier New,
 Tahoma, Segoe UI, Calibri, Cambria, Georgia, Verdana, Century Schoolbook.
 
 ```bash
 node tools/fontgen.mjs --set cour13 --font C:/Windows/Fonts/cour.ttf
 ```
+
+On Linux, copy the Windows font folders into `lab/.fontstage/windows/` and
+`lab/.fontstage/winuser/` (gitignored — `*.TTF` in capitals would slip past a
+`*.ttf` rule) and pass `--font lab/.fontstage/windows/cour.ttf`; the lab reads
+the same folders, and any other folder there as an older build.
 
 Pass `--set` and everything else — em64, pen phases, blend law, character list —
 comes from the registry. That matters more than it looks: **26 sets were
@@ -142,7 +147,7 @@ something wrong. Only the `calibri` pool needs them.
   document, skipping **loudly** and never printing a green line for something it
   did not read.
 - `npm test` asserts every `free` set is present and makes **no** assertion about
-  the others — a fresh clone is *expected* to be missing 62 sets, and that must
+  the others — a fresh clone is *expected* to be missing 91 sets, and that must
   not read as a failure.
 
 ## The honest caveat
