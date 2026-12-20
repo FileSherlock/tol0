@@ -647,17 +647,30 @@ for the affidavit as measured then. Two things are known since:
 - The eight pages of the linear sets among those 1,341 are laid **exactly** —
   the font's advances unrounded, a justified line by its own space: 122 of
   their 128 stretches come back so, 66 under any rounded rule.
-- The user's Word 365 "Save as PDF" of a document typed again, read from its
-  content stream (`../recto-eval/tools/word-export.mjs`), is another producer
-  again: every **advance** is the font's rounded to 1/600 in (1/100 em at
-  12 pt: `e` 0.44, `t` 0.28, `m` 0.78 em), a justified line's spaces are all
-  the same whole number of 1/600 in with one more for some, spread evenly, and
-  the PDF's 1/1000-em widths are put right by a `TJ` number wherever the two
-  differ — which is why the same word gets different adjustments at different
-  starts. Solved from the 675 places where the stream corrects its pen: 329 of
-  427 runs inside words to the unit, the rest one unit off. There is no grid in
-  the positions, and no twips. No rule is built for this kind yet: it needs
-  rasters of such pages (print the export, read it, lay it again).
+- Word 365's "Save as PDF" is another producer again, and its rule is known
+  exactly since 2026-12-20 (`../recto-eval/probes/word/FINDINGS.md`; as pure
+  functions in `engine/word-layout.mjs`, tests `test/word-layout.test.mjs`).
+  Word lays a line twice. The reference layout is exact. The device layout is
+  in whole units of 1/600 in: each glyph has the width Windows gives it at the
+  size *written* (DirectWrite's GDI-compatible natural advance; 10 pt is
+  written as 9.96), and it follows the reference lazily — a glyph moves one
+  unit only when its end would stand more than 1½ units off, and every 1024
+  units the two meet again. A justified line's slack is shared on a grid of
+  1/4096 pt (older modes give the remainder to the first spaces, mode 15
+  truncates the running share), and mode 15 takes one more word where the
+  spaces shrink by no more than a quarter and by less than half the stretch
+  that leaving it out would cost. The PDF's 1/1000-em widths are put right by
+  a `TJ` number once 3/1000 em is owed, cut towards zero — which is why the
+  same word gets different adjustments at different starts, and why the file's
+  pen lags the layout by up to a pixel at a line's end. Every advance and
+  every break of Word's exports of the probes, and of a set made after the
+  rules were fixed (78,620 of 78,620 advances; 360 of 360 paragraphs).
+  An earlier line here ("every advance rounded to 1/600 in") was wrong.
+- **That is not the corpus's rule.** Laid by it, 22 of the 128 stretches on
+  the eight linear pages come back (90 with exact advances), and no setting of
+  Word 365 gives the affidavit's `m` of 0.773 em. Which producer laid those
+  pages is open; the mechanism — device widths following an exact layout — is
+  the thing to try with other widths and resolutions.
 
 **Re-measure:** `node lab/write-test.mjs lab/out/<doc>.read.json` in Recto —
 the `engine` row is this learner; `stock` is the set's hmtx. The rule:
