@@ -1,7 +1,9 @@
 // Optional Word Save-as-PDF model. Pure functions, no PDF reader, font files
 // or Windows APIs. A device unit is 1/600 inch. See recto-eval's Word probes.
-// The scale is empirical. Always validate against the target page.
-export const referenceScale = 1.00008;
+// Hypothesis from threshold probes: convert points with nine fractional
+// bits. The bounds support this arithmetic, not a particular implementation.
+export const unitsPerPoint = Math.round(512 * 600 / 72) / 512;
+export const referenceScale = unitsPerPoint * 0.12;
 
 export function layoutUnits(glyphs, { limit = 1024, tolerance = 1.5, scale = referenceScale, deviceCuts = false } = {}) {
   const s = [], cuts = [];
@@ -9,9 +11,9 @@ export function layoutUnits(glyphs, { limit = 1024, tolerance = 1.5, scale = ref
     let j = i, width = 0, reference = 0, pen = 0;
     while (j < glyphs.length) {
       const { a, b, cut } = glyphs[j];
-      // Reference width predicts the boundary better on independent lines.
-      // Keep the earlier device-width rule available as a control.
-      if (j > i && (deviceCuts ? width + b : reference + a * scale) > limit) break;
+      // A rounded width of 1024 already starts another chunk.
+      const full = deviceCuts ? width + b > limit : Math.round(reference + a * scale) >= limit;
+      if (j > i && full) break;
       width += b;
       reference += a * scale;
       if (j > i) {
@@ -29,6 +31,29 @@ export function layoutUnits(glyphs, { limit = 1024, tolerance = 1.5, scale = ref
     i = j;
   }
   return { s, cuts };
+}
+
+// A plain, justified run ending at the column edge. Spaces keep their own
+// device widths and gain the nearest whole number of units of extra space.
+// This is a prediction, including when the space shrinks in mode 15.
+export function justifyUnits(glyphs, column, options = {}) {
+  const scale = options.scale ?? referenceScale;
+  let end = glyphs.length;
+  while (end && glyphs[end - 1].c === ' ') end--;
+  const body = glyphs.slice(0, end);
+  const spaces = body.filter(g => g.c === ' ').length;
+  if (!spaces || !(column > 0)) throw Error('Justification needs a column and internal spaces');
+  const extra = (column - body.reduce((sum, g) => sum + g.a, 0)) / spaces;
+  const adjusted = body.map(g => g.c === ' '
+    ? { ...g, a: g.a + extra, b: g.b + Math.round(extra * scale) } : g);
+  const { s, cuts } = layoutUnits(adjusted, options);
+  // Reconcile independently rounded chunks with the end of the column.
+  // A large discrepancy may move the final glyph one more unit.
+  const delta = Math.round(column) - s.reduce((a, b) => a + b, 0);
+  const shift = Math.abs(s[end - 1] + delta - body[end - 1].b) > 1 ? Math.sign(delta) : 0;
+  s[end - 2] += shift;
+  s[end - 1] += delta - shift;
+  return { s, cuts, extra, delta };
 }
 
 // Model a single TJ array with zero character spacing. Accumulate the
