@@ -605,8 +605,63 @@ is the deterministic part; the rest is Word's rounding, ≤ one lattice step on
 through mupdf at 96 dpi (which the reader certifies 28/33 lines of, so the
 corpus pipeline is that one).
 
+**How the pens come about: `engine/producer-rule.js`** (2026-12-19/20). The law
+above says what a producer's advances are. It does not say where the rounding
+goes, and laid as one run with rounded pairs a page comes back for 92.5 % of
+its stretches and 43 % of the pages whole (1,341 pages this reader reads
+perfectly, laid again from their text: `../recto-eval`, `recreate.mjs`). The
+pages hold more:
+
+- **Two layers** (the corpus's e-mail pages, a browser printing to PDF by the
+  look of it: layout in 1/64 px, a new text position wherever a glyph does not
+  stand where the widths put it). The *layout* is exact — the font's advances
+  and kern pairs in font units, pairs with a space included. The *pen* moves by
+  the PDF's whole-number widths and is put back at the exact place, unrounded,
+  at every kerned pair. A new *run* — a link (an address, a URL), the text
+  after one, another face — starts where the run before it started plus that
+  run's exact width, to 1/64 px. So the rounding adds up only between two such
+  places. Rules `pairs` and `links`; `plain`, `words`, `rounded` are the
+  one-run ways above.
+- **A pen that is not rounded** (`exact`, `kerned`): a word processor writing
+  every glyph where its layout has it — the pages read in the linear sets.
+- **A justified line has a space of its own**: every space of the line as wide
+  as every other, and nothing else about the line changes. It comes back with
+  one start *and one space* (`back`, `spaceFit`).
+- A page **votes** for the rule that lays most of its stretches with the face's
+  space (`choose`); stretches laid by a space of their own only part a tie, for
+  a free space takes up what a wrong rule's rounding adds along a line.
+
+With the rule each page votes for, 99.5 % of the stretches and 95.4 % of the
+pages come back whole; a stretch the vote has not seen, 99.4 %. What it is for:
+a text that is NOT on the page — under a redaction bar — is laid into its line
+by the page's rule (`hole`), and it fits when one start puts every visible
+letter on both sides of the bar on its pen. The rule's tests are
+`test/producer-rule.test.mjs`; Recto's seams (`hypothesis-view.js`) and its
+guide (`guide/plugins/ocr-tool/README.md`) hold the rest. `render.js
+layoutLine` still lays one run with rounded pairs: writing a line back by the
+page's rule is the next step there.
+
+**"Word pages have no per-word law", read again.** What was said above stands
+for the affidavit as measured then. Two things are known since:
+
+- The eight pages of the linear sets among those 1,341 are laid **exactly** —
+  the font's advances unrounded, a justified line by its own space: 122 of
+  their 128 stretches come back so, 66 under any rounded rule.
+- The user's Word 365 "Save as PDF" of a document typed again, read from its
+  content stream (`../recto-eval/tools/word-export.mjs`), is another producer
+  again: every **advance** is the font's rounded to 1/600 in (1/100 em at
+  12 pt: `e` 0.44, `t` 0.28, `m` 0.78 em), a justified line's spaces are all
+  the same whole number of 1/600 in with one more for some, spread evenly, and
+  the PDF's 1/1000-em widths are put right by a `TJ` number wherever the two
+  differ — which is why the same word gets different adjustments at different
+  starts. Solved from the 675 places where the stream corrects its pen: 329 of
+  427 runs inside words to the unit, the rest one unit off. There is no grid in
+  the positions, and no twips. No rule is built for this kind yet: it needs
+  rasters of such pages (print the export, read it, lay it again).
+
 **Re-measure:** `node lab/write-test.mjs lab/out/<doc>.read.json` in Recto —
-the `engine` row is this learner; `stock` is the set's hmtx.
+the `engine` row is this learner; `stock` is the set's hmtx. The rule:
+`node recreate.mjs` in `../recto-eval` (seconds, from kept reads).
 
 ## 11. Filled rectangles are another rasterizer
 

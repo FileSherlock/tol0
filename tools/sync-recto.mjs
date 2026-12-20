@@ -11,7 +11,7 @@
 //
 // What syncs (the ocr_tool plugin: web/plugins/ocr_tool/ in the static Recto,
 // ocr_tool/static/ocr_tool/ in the Django one — tools/recto-layout.mjs):
-//   engine/{core,ocr,ocr-engine,blindocr,render,set-fonts,hypothesis,ftraster}.js -> <plugin>/engine/
+//   engine/{core,ocr,ocr-engine,blindocr,render,set-fonts,hypothesis,ftraster,producer-rule}.js -> <plugin>/engine/
 //   assets/glyphs/glyphs.bin (THE dictionary) -> <plugin>/glyphs/
 //     (+ index.json listing it — Recto's adapter passes the listed files to
 //      BlindOCR.loadSets; a bare .bin entry loads every set in the bundle)
@@ -55,7 +55,7 @@ if (!layout) {
 }
 console.log(`Recto (${layout.kind}) — ${layout.plugin}`);
 
-const ENGINE_FILES = ['core.js', 'ocr.js', 'ocr-engine.js', 'blindocr.js', 'render.js', 'set-fonts.js', 'hypothesis.js', 'ftraster.js'];
+const ENGINE_FILES = ['core.js', 'ocr.js', 'ocr-engine.js', 'blindocr.js', 'render.js', 'set-fonts.js', 'hypothesis.js', 'ftraster.js', 'producer-rule.js'];
 const { engineDir, glyphDir } = layout;
 
 const hash8 = buf => createHash('sha256').update(buf).digest('hex').slice(0, 8);

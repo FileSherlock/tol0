@@ -252,6 +252,9 @@ engine/     the DOM-free matcher: ink bands, baseline pin, the composite-aware
             set-fonts.js (generated from the registry) names every set's face
             ftraster.js is the certified rasterizer + font parsers (bytes in, so a
             browser runs what is certified) and makes glyph sets on demand
+            producer-rule.js: how a page's producer arrived at its pens
+            (two layers, an unrounded pen, a justified line's own
+            space; a text laid into its line as a hole) — LAWS §10
 tools/      fontgen · glyph registry/bundle · rasterizer · reader CLI · gate · sync ·
             b64 (tools/b64/: base64 attachments — read, decode, repair, archive) ·
             bulk (tools/bulk/: the corpus runner — pool, sink, inventory and read jobs) ·
