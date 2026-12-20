@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutUnits, justifyUnits, pdfPens, plainLine, unitsPerPoint } from '../engine/word-layout.mjs';
+import { layoutUnits, justifyUnits, pdfPens, plainLine, unitsPerPoint, wrapWords } from '../engine/word-layout.mjs';
 
 test('a correction changes the advance before the displaced glyph', () => {
   const g = Array(5).fill({ a: 49.5, b: 50 });
@@ -31,4 +31,31 @@ test('stretch and shrink the internal space, excluding a trailing blank', () => 
   assert.deepEqual(justifyUnits(glyphs, 35).s, [10, 15, 10]);
   assert.deepEqual(justifyUnits(glyphs, 28).s, [10, 8, 10]);
   assert.throws(() => justifyUnits(glyphs.slice(0, 2), 20));
+  assert.throws(() => justifyUnits(glyphs, 10));
+});
+
+test('mode 15 distributes the remainder cumulatively, earlier modes give it to the first blanks', () => {
+  const line = [...'a a a a '].map(c => ({ c, a: c === ' ' ? 25 : 50, b: c === ' ' ? 25 : 50 }));
+  for (const mode of [11, 12, 14])
+    assert.deepEqual(justifyUnits(line, 282.5, { mode }).s, [50, 28, 50, 28, 50, 27, 49]);
+  assert.deepEqual(justifyUnits(line, 282.5).s, [50, 27, 50, 28, 50, 28, 49]);
+  assert.equal(line[1].b, 25);
+});
+
+test('a three-unit residual changes the final three advances separately', () => {
+  const g = [...'aa aa aaa'].map(c => ({ c, a: 49.6, b: 50 }));
+  const { s, delta } = justifyUnits(g, 439, { limit: 55 });
+  assert.equal(delta, -3);
+  assert.deepEqual(s, [50, 50, 46, 50, 50, 46, 49, 49, 49]);
+});
+
+test('the shrink limit and cost of leaving a word out both affect mode 15 breaks', () => {
+  const line = (width, mode) => wrapWords([40, 40, 40, 4], 12, width, { mode }).lines[0];
+  assert.deepEqual(line(151, 15), { start: 0, end: 3, compressed: false });
+  assert.deepEqual(line(154, 15), { start: 0, end: 4, compressed: true });
+  assert.equal(line(154, 14).end, 3);
+  assert.equal(wrapWords([40, 40, 40, 40], 12, 186).lines[0].end, 3);
+  assert.equal(wrapWords([40, 40, 40, 40], 12, 187).lines[0].end, 4);
+  assert.equal(wrapWords([50, 99], 12, 60).status, 'unsupported');
+  assert.throws(() => wrapWords([NaN], 4, 20));
 });

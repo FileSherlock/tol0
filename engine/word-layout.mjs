@@ -33,27 +33,70 @@ export function layoutUnits(glyphs, { limit = 1024, tolerance = 1.5, scale = ref
   return { s, cuts };
 }
 
-// A plain, justified run ending at the column edge. Spaces keep their own
-// device widths and gain the nearest whole number of units of extra space.
-// This is a prediction, including when the space shrinks in mode 15.
+// A half-point size times an advance in 2048ths of an em is an integer
+// number of 1/4096 points. Older modes give the remainder to the first
+// spaces. Mode 15 truncates each cumulative share (even when shrinking).
+// Inputs are unscaled 1/600 inch units. Include the trailing blank if present.
+// The returned advances end at the last printable glyph.
 export function justifyUnits(glyphs, column, options = {}) {
   const scale = options.scale ?? referenceScale;
   let end = glyphs.length;
   while (end && glyphs[end - 1].c === ' ') end--;
   const body = glyphs.slice(0, end);
   const spaces = body.filter(g => g.c === ' ').length;
-  if (!spaces || !(column > 0)) throw Error('Justification needs a column and internal spaces');
-  const extra = (column - body.reduce((sum, g) => sum + g.a, 0)) / spaces;
-  const adjusted = body.map(g => g.c === ' '
-    ? { ...g, a: g.a + extra, b: g.b + Math.round(extra * scale) } : g);
+  if (!spaces || !(column > 0) || !Number.isFinite(column)) throw Error('Justification needs a column and internal spaces');
+  const grid = 4096 * 0.12;
+  const width = Math.round(column * grid);
+  const slack = width - Math.round(body.reduce((sum, g) => sum + g.a, 0) * grid);
+  const share = Math.trunc(slack / spaces), remainder = slack % spaces;
+  let index = 0, distributed = 0;
+  const adjusted = glyphs.map((g, i) => {
+    if (i >= end || g.c !== ' ') return g;
+    index++;
+    const increment = (options.mode ?? 15) >= 15
+      ? Math.trunc(slack * index / spaces) - distributed
+      : share + (index <= Math.abs(remainder) ? Math.sign(remainder) : 0);
+    distributed += increment;
+    const extra = increment / grid;
+    return { ...g, a: g.a + extra, b: g.b + Math.round(extra * scale) };
+  });
+  // The trailing blank can still move the last letter. Only the visible
+  // text ends at the column edge, so leave the blank out of the correction.
+  if (adjusted.some(g => !(g.a >= 0) || !Number.isInteger(g.b) || g.b < 0))
+    throw Error('Invalid advance or column too narrow');
   const { s, cuts } = layoutUnits(adjusted, options);
-  // Reconcile independently rounded chunks with the end of the column.
-  // A large discrepancy may move the final glyph one more unit.
-  const delta = Math.round(column) - s.reduce((a, b) => a + b, 0);
-  const shift = Math.abs(s[end - 1] + delta - body[end - 1].b) > 1 ? Math.sign(delta) : 0;
-  s[end - 2] += shift;
-  s[end - 1] += delta - shift;
-  return { s, cuts, extra, delta };
+  s.length = end;
+  const delta = Math.round(width / grid) - s.reduce((a, b) => a + b, 0);
+  if (Math.abs(delta) > end) throw Error('Unresolved column correction');
+  for (let k = 0; k < Math.abs(delta); k++) s[end - 1 - k] += Math.sign(delta);
+  return { s, cuts: cuts.filter(i => i <= end), extra: slack / spaces / grid, delta };
+}
+
+// Break an unkerned, single-style justified paragraph. All widths are
+// design widths in the same units (no device conversion or TJ lag).
+// Mode 15 can take the next word when each blank shrinks by at most
+// one quarter, and that costs less than half the stretch per blank
+// needed to leave the word out. Cross products avoid a
+// division at the decision. A long unbreakable word is outside the model.
+export function wrapWords(widths, space, column, { mode = 15 } = {}) {
+  if (![column, space, ...widths].every(v => Number.isFinite(v) && v > 0))
+    throw Error('Expected positive finite widths');
+  const lines = [];
+  for (let start = 0; start < widths.length;) {
+    let end = start + 1, used = widths[start];
+    if (used > column) return { status: 'unsupported', word: start };
+    while (end < widths.length && used + space + widths[end] <= column)
+      used += space + widths[end++];
+    const blanks = end - start - 1;
+    if (mode >= 15 && end < widths.length) {
+      const spare = column - used, need = space + widths[end] - spare;
+      if (4 * need <= space * (blanks + 1) && 2 * need * blanks < spare * (blanks + 1))
+        used += space + widths[end++];
+    }
+    lines.push({ start, end, compressed: used > column });
+    start = end;
+  }
+  return { status: 'predicted', lines };
 }
 
 // Model a single TJ array with zero character spacing. Accumulate the
