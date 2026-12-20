@@ -64,7 +64,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { availableParallelism, hostname, totalmem } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runPool } from './bulk/pool.mjs';
 import { openSink, streamRecords } from './bulk/sink.mjs';
 import { classOf } from './bulk/classify.mjs';
@@ -208,7 +208,7 @@ sink.logRun({ job: cmd, started: new Date().toISOString(), host: hostname(), nod
     ...(cmd === 'read' && existsSync(bundle) ? { bundle: sha(bundle) } : {}) } });
 
 console.error(`${cmd}: ${paths.length} documents${skipped ? `, ${skipped} already done` : ''}, ${items.length} to go · ${o.workers} workers → ${o.out}`);
-const { brief } = await import(JOBS[cmd]);
+const { brief } = await import(pathToFileURL(JOBS[cmd]).href);
 const errFd = openSync(join(o.out, 'workers.log'), 'a');
 let pages = 0, lastPrint = 0;
 const fmt = s => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : s >= 60 ? `${(s / 60).toFixed(1)} min` : `${s.toFixed(0)} s`);

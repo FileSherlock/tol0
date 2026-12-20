@@ -45,8 +45,8 @@ test('TrueType: DejaVu Serif on demand is the generated dejavuserif786 set', { s
 
 // the URW faces ship here as bare .cff (gids from mupdf); Recto serves them as
 // .otf — an sfnt around the same CFF table — which is what a browser loads
-const otf = join(REPO, '..', 'Recto', 'assets', 'fonts', 'NimbusMonoPS-Regular.otf');
-test('OpenType CFF: Nimbus Mono PS .otf on demand is the generated nimbus791 set', { skip: !bundle || !existsSync(otf) }, () => {
+const otf = ['web', ''].map(dir => join(REPO, '..', 'Recto', dir, 'assets', 'fonts', 'NimbusMonoPS-Regular.otf')).find(p => existsSync(p));
+test('OpenType CFF: Nimbus Mono PS .otf on demand is the generated nimbus791 set', { skip: !bundle || !otf }, () => {
   const n = sameAsBundle('nimbus791', otf, 791);
   assert.ok(n > 300, `${n} records compared`);
 });

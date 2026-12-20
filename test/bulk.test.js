@@ -9,6 +9,7 @@ const { execFileSync } = require('node:child_process');
 const { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const REPO = join(__dirname, '..');
 const tmp = () => mkdtempSync(join(tmpdir(), 'tol0-bulk-'));
@@ -83,14 +84,17 @@ test('pool: a worker over its memory ceiling is replaced, its answer kept; a cha
   await assert.rejects(runPool({ jobPath, items: [{ name: 'a' }], workers: 1, guard: [{ path: jobPath, sha: '0000' }] }), /changed since this run started/);
   // orphans: kill a coordinator mid-run, its workers must not outlive it
   const script = join(dir, 'coord.mjs');
-  writeFileSync(script, `import { runPool } from ${JSON.stringify(join(REPO, 'tools', 'bulk', 'pool.mjs'))};
+  writeFileSync(script, `import { runPool } from ${JSON.stringify(pathToFileURL(join(REPO, 'tools', 'bulk', 'pool.mjs')).href)};
     runPool({ jobPath: ${JSON.stringify(jobPath)}, items: [{ name: 'hang-forever' }], workers: 2, timeoutMs: 600000 });
     setTimeout(() => process.exit(0), 600000);`);
   const { spawn } = require('node:child_process');
   const coord = spawn(process.execPath, [script], { stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 1500));
-  const kids = () => execFileSync('pgrep', ['-P', String(coord.pid)], { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
-  const workers = kids();
+  const children = process.platform === 'win32'
+    ? execFileSync('powershell.exe', ['-NoProfile', '-Command',
+      `(Get-CimInstance Win32_Process -Filter "ParentProcessId = ${coord.pid}").ProcessId`], { encoding: 'utf8' })
+    : execFileSync('pgrep', ['-P', String(coord.pid)], { encoding: 'utf8' });
+  const workers = children.trim().split(/\s+/).filter(Boolean);
   assert.ok(workers.length >= 1, 'the coordinator forked workers');
   coord.kill('SIGKILL');
   await new Promise(r => setTimeout(r, 1500));
