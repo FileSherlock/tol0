@@ -689,7 +689,21 @@ for the affidavit as measured then. Two things are known since:
   the widths Windows gave then (also in `word-tables.mjs`). So a page of Word's
   has a law after all, and new text can be laid by it, line breaks included.
   Of the archive's own Word pages two are laid that way back whole, a third by an
-  older Word for the most part; the affidavit still is not.
+  older Word for the most part.
+- **What Word printed has the same layout and another writer** (2026-12-22,
+  `../recto-eval/probes/word/PRINTED.md`). The affidavit EFTA00018586, which no
+  rule here laid until now, is Word at 1200 dpi with Windows' classic widths, put into the PDF
+  by Adobe's Distiller with a two-byte font: 63 letters at a time (127 bytes),
+  and a blank is a letter like any other. 205 of its 223 lines come back; before,
+  none did. Asked of 15,000 random documents: nine are of this kind, nine more
+  were printed through a driver that puts every letter on the printer's grid
+  (300, 600 or 1200 dpi, either width table). `word-line.mjs` has them all as
+  `WRITERS`, `word-source.mjs` tells them apart. One page's lines say it: with 62
+  letters for 63, or 1194 dpi for 1200, they are gone.
+- **A page may have been scaled or moved after it was laid.** The affidavit is
+  1.0001 times itself: its letters drift by 0.06 px along every line. A
+  document of 53 pages stands a sixth of a pixel to the left. `whoPrinted`
+  reads both off the lines.
 
 **Re-measure:** `node lab/write-test.mjs lab/out/<doc>.read.json` in Recto —
 the `engine` row is this learner; `stock` is the set's hmtx. The rule:

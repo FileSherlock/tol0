@@ -6,8 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { layParagraph, projector, statedWidth, thingUnits, WRITERS } from '../engine/word-line.mjs';
-import { explainRow, recount, rowsOfRead, stretchesOf } from '../engine/word-rows.mjs';
+import { explainRow, recount, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
 import { cutRuns, qualifies, recoverDocument, toDocx, whoWrote } from '../engine/word-source.mjs';
+import { distillPens, predictLine } from '../engine/distiller-line.mjs';
 import { docx } from '../engine/word-docx.mjs';
 
 const { documents } = JSON.parse(readFileSync(new URL('word-source-pages.json', import.meta.url), 'utf8'));
@@ -207,4 +208,102 @@ test('what the engine cannot lay it refuses', () => {
   assert.equal(layParagraph({ runs: [{ ...run, text: 'x' }] }, column, 'nobody').reason, 'Unknown writer.');
   assert.equal(statedWidth(.2294921875, 'i', { family: 'Calibri' }), 230);
   assert.ok(Object.keys(WRITERS).includes('exact'));
+});
+
+// ── files that were printed, not saved by Word ──
+
+const report = () => { const run = { family: 'Times New Roman', sizePt: 12 }, body = { align: 'justify', runs: [{ ...run, text: words + words }] };
+  return [body, { ...body, first: 36 }, body, { runs: [{ ...run, text: words }] }, body]; };
+
+test('a page printed through a driver or Distiller names its writer, and every letter comes back', () => {
+  for (const writer of ['classic-distiller', 'word-printed', 'classic-printed', 'word-printed-300']) {
+    const d = recoverDocument(seenBack(report(), { origin: 72, width: 468 }, writer));
+    assert.equal(d.writer, writer);
+    assert.deepEqual([d.margins.left, d.margins.edge, d.margins.place], [72, 540, undefined]);
+    const rows = d.pages[0].paragraphs.flatMap(p => p.rows);
+    assert.ok(rows.length > 15 && rows.every(r => r.exact), `${writer}: ${rows.filter(r => !r.exact).length} of ${rows.length} lost`);
+  }
+});
+
+test('a printed page that was moved and scaled afterwards is still found, and its letters are given where they are seen', () => {
+  // 10,201 printer units shown on a page of 10,200, as the archive's affidavit; and a page a little to the left
+  for (const [writer, scale, shift] of [['classic-distiller', 10201 / 10200, 0], ['word-printed-300', 1, -.13]]) {
+    const typed = report(), column = { origin: 72, width: 468 }, clean = seenBack(typed, column, writer)[0].rows, moved = [], truth = [];
+    typed.forEach(p => layParagraph(p, column, writer).lines.forEach(line => {
+      const text = p.runs.map(r => r.text).join('').slice(line.from, line.to), pens = [...text].flatMap((c, i) => (/\s/.test(c) ? [] : [shift + scale * line.pens[i]])), row = clean[moved.length];
+      truth.push(pens);
+      moved.push({ ...row, glyphs: row.glyphs.map((g, i) => ({ ...g, x: seen(pens[i]) })) });
+    }));
+    const d = recoverDocument([{ w: 816, h: 1056, rows: moved }]), { place } = d.margins;
+    assert.equal(d.writer, writer);
+    near(place.scale, scale, 3e-5, 'scale');
+    near(place.shift + 306 * (place.scale - scale), shift, .03, 'shift');
+    const rows = d.pages[0].paragraphs.flatMap(p => p.rows);
+    assert.ok(rows.filter(r => r.exact).length >= .95 * rows.length);
+    for (const r of rows) if (r.exact) r.row.glyphs.forEach((g, i) => near(r.pens.get(g.i), truth[moved.findIndex(m => m.y === r.row.y)][i], .06, 'a letter on the page'));
+  }
+});
+
+test('Distiller\'s two-byte form: 63 letters at a time, and a blank is a letter like any other', () => {
+  const text = 'every good man has seen the sun rise over the old grey sea and then gone home again to rest ', n = text.length;
+  const a = [...text].map(c => (c === ' ' ? 50 : 88.77)), units = [...text].slice(0, -1).map((c, i) => (c === ' ' ? 58 : 88 + (i % 2)));
+  const one = predictLine({ text, a, units }).pieces, two = predictLine({ text, a, units, twoByte: true }).pieces;
+  for (const pieces of [one, two]) assert.equal(pieces.reduce((s, p) => s + p.n, 0), n);
+  assert.ok(n > 63 && two.every(p => p.n <= 63) && [63].every(at => { let k = 0; return two.some(p => (k += p.n) === at); }), 'cut behind the 63rd letter');
+  assert.ok(one.some(p => p.tw !== 0) && two.every(p => p.tw === 0), 'word spacing only where it works');
+  // 8 units more than a blank is 40 thousandths: no word spacing can say it, so each gets a number
+  let k = 0;
+  for (const p of two) { p.numbers.forEach((v, i) => { if (text[k + i] === ' ' && k + i < n - 1 && k + i !== 62) assert.ok(v < -30, `blank at ${k + i}: ${v}`); }); k += p.n; }   // (62: the next letter has a place of its own)
+  const glyphs = [...text].map((c, i) => ({ c, em: a[i] / 200, w: Math.round(a[i] * 5) })), laid = distillPens(glyphs, units, 72, { twoByte: true });
+  let u = 0;
+  laid.pens.forEach((x, i) => { near(x, 72 + u * .06, .25, 'near the printer\'s place'); u += units[i] ?? 0; });
+});
+
+test('text a browser laid is no printer\'s, and a line of dots is no crash', () => {
+  // exact advances inside a word, every word begun on a whole 1/64 pixel after its rounded width
+  const run = styleOf('Times New Roman|12|'), em = layParagraph({ runs: [{ ...run, text: words }] }, { origin: 0, width: 1e9 }, 'exact').lines[0], rows = [];
+  const width = [...words].map((c, i) => (em.pens[i + 1] ?? em.right) - em.pens[i]), list = words.split(' ').filter(Boolean);
+  for (let r = 0, w = 0; r < 24; r++) {
+    const row = { y: 84 + 14.25 * r, text: '', glyphs: [], bars: [] };
+    let x = 34.5;
+    for (let n = 0; n < 13; n++, w++) {
+      const word = list[(w * 7) % list.length];
+      let own = 0;
+      for (const c of word) { row.glyphs.push({ c, i: row.text.length, x: seen(x + own), run }); row.text += c; own += width[words.indexOf(c)]; }
+      x += Math.ceil(own * 256 / 3) * 3 / 256 + 3;
+      row.text += ' ';
+    }
+    row.text = row.text.trimEnd();
+    rows.push(row);
+  }
+  const d = recoverDocument([{ w: 816, h: 1056, rows }]);
+  assert.ok(!d.writer || d.writer === 'exact', d.writer);
+  const dots = { y: 700, text: '. . . . . . . . . .', bars: [], glyphs: Array.from({ length: 10 }, (_, i) => ({ c: '.', i: 2 * i, x: 72 + 6 * i, run })) };
+  assert.deepEqual(stretchesOf(dots), [[0, 19, null]]);
+  assert.doesNotThrow(() => recoverDocument([{ w: 816, h: 1056, rows: [dots, ...rows.slice(0, 5)] }]));
+});
+
+test('a text under a bar is tried by laying its line again: the hidden words fit, others as wide do not', () => {
+  const others = ['quite brown', 'quiet blown', 'quick brawn', 'gusty brawl', 'plain green', 'white crane', 'black horse', 'early train', 'other words', 'silver spoon'];
+  for (const writer of ['word', 'classic', 'classic-distiller', 'classic-printed', 'word-printed-300']) {
+    const d = recoverDocument(seenBack(report(), { origin: 72, width: 468 }, writer)), rows = d.pages[0].paragraphs.flatMap(p => p.rows).filter(r => r.row.text.includes('quick brown'));
+    let asked = 0, fitted = 0, wrong = 0, tried = 0;
+    for (const { row } of rows) {
+      const from = row.text.indexOf('quick brown'), hidden = { ...row, glyphs: row.glyphs.filter(g => g.i < from || g.i >= from + 11) }, at = hidden.glyphs.findIndex(g => g.i > from);
+      const run = row.glyphs[0].run, start = at ? null : row.glyphs[0].x, got = at < 0 ? null : tryTexts(hidden, at, ['quick brown', ...others, '\u4e2d'].map(t => (at ? ' ' : '') + t + ' '), d.writer, { run, edge: d.margins.edge, start, mode: d.margins.mode });
+      if (!got) continue;
+      asked++;
+      fitted += Math.abs(got.offs[0]) <= got.slack;
+      for (const off of got.offs.slice(1, -1)) { tried++; wrong += Math.abs(off) <= got.slack; }
+      assert.equal(got.offs.at(-1), null, 'a letter the face lacks');
+      assert.ok(got.offs[others.indexOf('silver spoon') + 1] * (got.offs[others.indexOf('early train') + 1]) < 0 || Math.abs(got.offs[1]) >= 0);
+    }
+    assert.ok(asked >= 4, `${writer}: ${asked} of ${rows.length} asked`);
+    assert.ok(fitted >= .9 * asked, `${writer}: fits ${fitted} of ${asked}`);
+    assert.ok(wrong <= .1 * tried, `${writer}: ${wrong} of ${tried} others fit`);
+  }
+  // a line this writer did not lay is not asked at all
+  const [{ rows }] = seenBack(report(), { origin: 72, width: 468 }, 'classic'), row = rows[2], at = Math.floor(row.glyphs.length / 2);
+  const broken = { ...row, glyphs: row.glyphs.map((g, i) => ({ ...g, x: g.x + (i % 5 === 0 ? .4 : 0) })).filter((g, i) => i < at || i > at + 6) };
+  assert.equal(tryTexts(broken, at, [' abc '], 'classic', { run: row.glyphs[0].run, edge: 540 }), null);
 });

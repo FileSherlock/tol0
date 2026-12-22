@@ -262,7 +262,10 @@ engine/     the DOM-free matcher: ink bands, baseline pin, the composite-aware
             text tool, old Word through Distiller included).
             word-source.mjs goes back: from the pens of a read page to
             the Word document behind it (word-rows.mjs one line of it),
-            word-docx.mjs writes that as a .docx — LAWS §10
+            word-docx.mjs writes that as a .docx — LAWS §10. A page that
+            was printed to a PDF instead (through a driver, or Adobe's
+            Distiller: distiller-line.mjs) is told apart from one Word
+            saved, and tryBar says which texts may stand under a bar
 tools/      fontgen · glyph registry/bundle · rasterizer · reader CLI · gate · sync ·
             b64 (tools/b64/: base64 attachments — read, decode, repair, archive) ·
             bulk (tools/bulk/: the corpus runner — pool, sink, inventory and read jobs) ·
