@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { layParagraph, projector, statedWidth, thingUnits, WRITERS } from '../engine/word-line.mjs';
 import { explainRow, recount, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
-import { cutRuns, qualifies, recoverDocument, toDocx, whoWrote } from '../engine/word-source.mjs';
+import { cutRuns, lineEnds, qualifies, recoverDocument, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
 import { distillPens, predictLine } from '../engine/distiller-line.mjs';
 import { docx } from '../engine/word-docx.mjs';
 
@@ -306,4 +306,72 @@ test('a text under a bar is tried by laying its line again: the hidden words fit
   const [{ rows }] = seenBack(report(), { origin: 72, width: 468 }, 'classic'), row = rows[2], at = Math.floor(row.glyphs.length / 2);
   const broken = { ...row, glyphs: row.glyphs.map((g, i) => ({ ...g, x: g.x + (i % 5 === 0 ? .4 : 0) })).filter((g, i) => i < at || i > at + 6) };
   assert.equal(tryTexts(broken, at, [' abc '], 'classic', { run: row.glyphs[0].run, edge: 540 }), null);
+});
+
+test('without a printer grid filled lines come back too, and one odd line takes no other with it', () => {
+  const pages = seenBack(report(), { origin: 72, width: 468 }, 'exact'), all = recoverDocument(pages);
+  assert.equal(all.writer, 'exact');
+  const lines = d => d.pages[0].paragraphs.flatMap(p => p.rows);
+  assert.ok(lines(all).every(r => r.exact));
+  // a letter misread wider or narrower: the paragraph breaks elsewhere for it, the lines stay where they are
+  const rows = pages[0].rows.map((row, k) => (k % 5 === 2 ? { ...row, text: row.text.replace(/[a-z]/, 'W'), glyphs: row.glyphs.map(g => (g.i === row.text.search(/[a-z]/) ? { ...g, c: 'W' } : g)) } : row));
+  const some = lines(recoverDocument([{ w: 816, h: 1056, rows }]));
+  assert.equal(some.length, rows.length);
+  assert.ok(some.filter(r => r.exact).length >= rows.length - Math.ceil(rows.length / 5), `${some.filter(r => !r.exact).length} of ${rows.length} lost`);
+});
+
+test('a bar at the end of a filled line, or at the start of one, is asked of its paragraph', () => {
+  const others = ['quite brown', 'gusty brawl', 'plain green', 'white crane', 'black horse', 'early train', 'other words', 'silver spoon', 'old man', 'a'];
+  const barred = (row, side) => {
+    // the bar covers the last or the first word, and is the only thing the page has there
+    const g = row.glyphs, words = [...row.text.matchAll(/\S+/g)], [text] = side === 'end' ? words.at(-1) : words[0], from = side === 'end' ? words.at(-1).index : 0, end = i => g[i].x + 6.5;
+    if (words.length < 5) return null;
+    return { text, row: { ...row, text: side === 'end' ? row.text.slice(0, from).trimEnd() : row.text, glyphs: g.filter(q => (side === 'end' ? q.i < from : q.i > text.length)),
+      bars: [side === 'end' ? [g.find(q => q.i === from).x - 1, end(g.length - 1)] : [g[0].x - 1, end(text.length - 1)]] } };
+  };
+  for (const writer of ['word', 'classic-distiller', 'word-printed-300', 'exact']) {
+    const [page] = seenBack(report(), { origin: 72, width: 468 }, writer), n = { end: 0, start: 0, last: 0, first: 0 }, right = { end: 0, start: 0 };
+    let wrong = 0, tried = 0;
+    for (const side of ['end', 'start']) for (const part of [0, 1]) {
+      const bars = new Map(page.rows.flatMap((row, k) => (k % 4 === 2 * part + 1 ? [[row.y, barred(row, side)]] : [])).filter(([, b]) => b));
+      const d = recoverDocument([{ ...page, rows: page.rows.map(r => bars.get(r.y)?.row ?? r) }]), list = d.pages[0].paragraphs;
+      assert.equal(d.writer, writer);
+      for (const p of list) for (const [i, r] of p.rows.entries()) {
+        const { text, row } = bars.get(r.row.y) ?? {};
+        if (!row) continue;
+        const ends = lineEnds(list, p, i, d.margins.left);
+        // the last line of a paragraph is not filled; no bar opens a line that has one at its end
+        if (i === p.rows.length - 1) { assert.equal(ends.edge, false); n.last++; }
+        if (i === 0 && side === 'end') { assert.equal(ends.start, null); n.first++; }
+        if (side === 'end' ? !ends.edge : ends.start == null) continue;
+        const got = tryBar(row, side === 'end' ? row.glyphs.length : 0, [text, ...others].map(t => (side === 'end' ? ` ${t}` : `${t} `)), d, { run: row.glyphs[0].run, right: p.right, start: side === 'end' ? null : ends.start, blanks: r.blanks });
+        if (!got) continue;
+        n[side]++;
+        right[side] += Math.abs(got.offs[0]) <= got.slack + .04;
+        others.forEach((t, j) => { if (t !== text) { tried++; wrong += Math.abs(got.offs[j + 1]) <= got.slack + .04; } });
+        // + is too wide at either end
+        assert.ok(got.offs[1 + others.indexOf('a')] < got.offs[1 + others.indexOf('silver spoon')], `${writer}: ${side}`);
+        if (text.length > 2 && text.length < 9) assert.ok(got.offs[1 + others.indexOf('a')] < 0 && got.offs[1 + others.indexOf('silver spoon')] > 0, `${writer}: ${side}`);
+      }
+    }
+    assert.ok(n.end >= 4 && n.start >= 4 && n.last && n.first, `${writer}: asked ${JSON.stringify(n)}`);
+    assert.ok(right.end >= .9 * n.end && right.start >= .9 * n.start, `${writer}: right ${JSON.stringify(right)} of ${JSON.stringify(n)}`);
+    assert.ok(wrong <= .08 * tried, `${writer}: ${wrong} of ${tried} others fit`);
+  }
+});
+
+test('an end nothing bears out is not one: a ragged paragraph, a lone filled line, blanks as the font has them', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, column = { origin: 72, width: 468 };
+  // ragged throughout: starts are known, ends never
+  const ragged = recoverDocument(seenBack([{ runs: [{ ...run, text: words + words }] }, { runs: [{ ...run, text: words }] }], column, 'word'));
+  const list = ragged.pages[0].paragraphs;
+  for (const p of list) p.rows.forEach((r, i) => { const e = lineEnds(list, p, i, ragged.margins.left); assert.equal(e.edge, false); assert.equal(e.start != null, i > 0); });
+  // one filled line has only itself to say so
+  const body = report()[0], many = recoverDocument(seenBack(report(), column, 'word')), [p] = many.pages[0].paragraphs.filter(q => q.align === 'justify' && q.rows.length > 3);
+  assert.equal(body.align, 'justify');
+  assert.equal(lineEnds([p], p, 1, 72).edge, true);
+  assert.equal(lineEnds([{ ...p, rows: [p.rows[0], p.rows.at(-1)] }], { ...p, rows: [p.rows[0], p.rows.at(-1)] }, 0, 72).edge, false);
+  // and a line that is not stretched is not filled, whatever its paragraph says
+  const { row } = list[0].rows[0], g = row.glyphs;
+  assert.equal(tryTexts({ ...row, glyphs: g.slice(0, -5) }, g.length - 5, [' abc'], 'word', { run, edge: 540 }), null);
 });

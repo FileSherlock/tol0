@@ -704,6 +704,19 @@ for the affidavit as measured then. Two things are known since:
   1.0001 times itself: its letters drift by 0.06 px along every line. A
   document of 53 pages stands a sixth of a pixel to the left. `whoPrinted`
   reads both off the lines.
+- **A paragraph is a second point for a bar at the end of its line**
+  (2026-12-22). A filled line of a justified paragraph ends at its edge, so the
+  stretch of its visible blanks measures a hidden text that has no letter behind
+  it; a line starts where its paragraph's lines do. `lineEnds` says when a
+  paragraph bears that out (several lines, two others of the document back letter
+  for letter at that edge or start), `tryBar` then lays the line: the hidden words
+  fit on 99.7 % of 378 filled lines and 99.2 % of 483 starts, about 1 % of names
+  do. A ragged line has no such edge, and asked all the same it is wrong more often
+  than right.
+- **A layout without a grid fills a line by the STATED widths.** Where every
+  letter stands by the font's own advance (`exact`), the blanks of a justified
+  line take what the widths in 1/1000 em leave, not the advances at the size:
+  2,614 of 3,559 justified lines come back so, 99 the other way.
 
 **Re-measure:** `node lab/write-test.mjs lab/out/<doc>.read.json` in Recto —
 the `engine` row is this learner; `stock` is the set's hmtx. The rule:
