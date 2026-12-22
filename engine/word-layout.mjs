@@ -45,7 +45,7 @@ export function justifyUnits(glyphs, column, options = {}) {
   const body = glyphs.slice(0, end);
   const spaces = body.filter(g => g.c === ' ').length;
   if (!spaces || !(column > 0) || !Number.isFinite(column)) throw Error('Justification needs a column and internal spaces');
-  const grid = 4096 * 0.12;
+  const grid = 4096 * (options.unitPt ?? 0.12);
   const width = Math.round(column * grid);
   const slack = width - Math.round(body.reduce((sum, g) => sum + g.a, 0) * grid);
   const share = Math.trunc(slack / spaces), remainder = slack % spaces;
@@ -78,11 +78,12 @@ export function justifyUnits(glyphs, column, options = {}) {
 // one quarter, and that costs less than half the stretch per blank
 // needed to leave the word out. Cross products avoid a
 // division at the decision. A long unbreakable word is outside the model.
-export function wrapWords(widths, space, column, { mode = 15 } = {}) {
-  if (![column, space, ...widths].every(v => Number.isFinite(v) && v > 0))
+export function wrapWords(widths, space, bodyColumn, { mode = 15, firstColumn = bodyColumn } = {}) {
+  if (![firstColumn, bodyColumn, space, ...widths].every(v => Number.isFinite(v) && v > 0))
     throw Error('Expected positive finite widths');
   const lines = [];
   for (let start = 0; start < widths.length;) {
+    const column = start ? bodyColumn : firstColumn;
     let end = start + 1, used = widths[start];
     if (used > column) return { status: 'unsupported', word: start };
     while (end < widths.length && used + space + widths[end] <= column)

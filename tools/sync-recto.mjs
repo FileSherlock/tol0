@@ -12,6 +12,7 @@
 // What syncs (the ocr_tool plugin: web/plugins/ocr_tool/ in the static Recto,
 // ocr_tool/static/ocr_tool/ in the Django one — tools/recto-layout.mjs):
 //   engine/{core,ocr,ocr-engine,blindocr,render,set-fonts,hypothesis,ftraster,producer-rule}.js -> <plugin>/engine/
+//   static Recto also gets the portable Word modules in text_tool/engine/
 //   assets/glyphs/glyphs.bin (THE dictionary) -> <plugin>/glyphs/
 //     (+ index.json listing it — Recto's adapter passes the listed files to
 //      BlindOCR.loadSets; a bare .bin entry loads every set in the bundle)
@@ -68,6 +69,16 @@ function place(src, dst) {
   stale++;
   if (!o.check) { writeFileSync(dst, want); synced++; }
   return true;
+}
+
+// Added text must also work in a static build with only baseline plugins.
+if (layout.kind === 'static') {
+  const dir = join(o.recto, 'web', 'plugins', 'text_tool', 'engine');
+  if (!o.check) mkdirSync(dir, { recursive: true });
+  for (const f of ['word-layout.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-text.mjs']) {
+    const changed = place(join(REPO, 'engine', f), join(dir, f));
+    console.log((changed ? (o.check ? 'STALE ' : 'sync  ') : 'same  ') + ' text_tool/engine/' + f);
+  }
 }
 
 // 1. engine files (verbatim)
@@ -143,4 +154,4 @@ if (o.check) {
   console.log(stale ? `\n${stale} file(s) stale — run: npm run sync:recto` : '\nRecto is in sync');
   process.exit(stale ? 1 : 0);
 }
-console.log(synced ? `\nsynced ${synced} file(s) -> ${layout.plugin}` : '\nnothing to do — Recto already in sync');
+console.log(synced ? `\nsynced ${synced} file(s) -> ${o.recto}` : '\nnothing to do — Recto already in sync');

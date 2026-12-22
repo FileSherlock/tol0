@@ -795,3 +795,51 @@ unexplained in the re-scan, which loses, and nothing changes. Measured
 9 lost lines → 0; `fbimemo` every banner reads to its end (+578 glyphs, and
 17 □ of red banner that the voided span used to hide); a 299-document corpus
 A/B 298 identical, 1 better, 0 worse, CPU ×1.02.
+
+## Word spacing for added text in Recto
+
+The portable entry point is `engine/word-text.mjs`. The caller supplies the
+loaded face's nominal advances in ems, the requested size, line start and
+frame width in points. It returns each line's text offsets, glyph origins
+and written size. Pass the previous Distiller state between paragraphs of
+one box. Text with combining marks or complex shaping belongs to the normal
+shaper. Recto retains the vertical layout.
+
+- Word's 600 dpi model uses measured DirectWrite widths where the supplied
+  font agrees, else estimates by rounding at the written size. The pens are
+  those of Word's Save as PDF, read off its exports: a line starts 0.024 pt
+  right of the layout, and an array after the line's first chunk of 1024
+  units another 0.024 pt per chunk; a hyphen or dash is an array of its own;
+  an array's start has five significant digits; an array whose glyphs owe
+  the same (Courier New, a row of one letter) carries that as letter
+  spacing; and a PDF width passes through one decimal (Calibri's i and l
+  are 230, not 229). `test/word-save-lines.json` holds 15 paragraphs of
+  Word's own positions, and the test holds the model to them.
+- At 1200 dpi the older model needs compatible Times New Roman at 12 pt.
+  Justification uses either the reference rule with classic widths or
+  `directUnits`. The latter is an empirical distribution for pre-broken
+  lines. Its wrapping is an estimate. The Distiller XI writer uses measured
+  position corrections at 72 and 108 pt. The evidence for this writer is
+  for the regular face.
+- The frozen numeric inputs in `word-tables.mjs` come from recto-eval's
+  `probes/word/{directwrite,device-widths-resolutions,distiller-x1200,distiller-x1800}.json`.
+  The extra GDI profiles are the four 200 ppem Times styles. No font file
+  or native runtime is included. The static Recto sync copies four modules
+  to the text tool. The default layout does not load them.
+
+In recto-eval, `test/word-text.test.mjs` checks the synced source, the
+measurements, both justification rules and the separate probe pipeline.
+The local XI recordings reproduce 1,040 of 1,040 printer advance arrays
+and 18,114 of 18,114 writer results given the original inputs. Checked
+again on 2026-12-22 against the programs themselves: the old mode on 1,118
+of 1,118 generated lines at the supported starts against Distiller XI
+(194 of 245 at a 90 pt margin, which the result flags), and the modern
+mode against Word 365's exports of the probe documents in four faces at
+8 to 14 pt: all 936 paragraphs break as Word breaks them, 1,350 of 1,440
+lines have every letter within 0.0006 pt, 96,647 of 99,792 letters. What
+is left is at most 0.12 pt: a number where what is owed is exactly 3
+thousandths goes either way in Word, and arrays where between a third and
+four fifths of the glyphs owe the same are not read yet. These
+figures do not measure paragraph recovery. The 14 gate transcripts were
+byte-identical and both the 26- and 43-document comparisons had zero
+changed verdicts when the modes were introduced.

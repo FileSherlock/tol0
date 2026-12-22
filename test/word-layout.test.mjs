@@ -59,3 +59,89 @@ test('the shrink limit and cost of leaving a word out both affect mode 15 breaks
   assert.equal(wrapWords([50, 99], 12, 60).status, 'unsupported');
   assert.throws(() => wrapWords([NaN], 4, 20));
 });
+
+import { readFileSync } from 'node:fs';
+import { wordParagraph, directUnits, pdfWidth } from '../engine/word-text.mjs';
+import { chars, directWrite } from '../engine/word-tables.mjs';
+
+const times = directWrite['Times New Roman'].regular;
+const paragraph = options => wordParagraph({
+  text: 'mA', mode: 'word', family: 'Times New Roman', sizePt: 12,
+  origin: 72, advance: c => times[0][chars.indexOf(c)] / times.em, ...options,
+});
+
+test('Word saves at the written size and Distiller uses classic widths', () => {
+  // 0.024 pt right of the origin; two glyphs that owe the same carry it as
+  // letter spacing, so the step is the device's 78 units and not 778/1000 em
+  assert.deepEqual(paragraph({}).lines[0].pens, [72.024, 81.384]);
+  assert.equal(paragraph({ sizePt: 10 }).lines[0].sizePt, 83 * .12);
+  const old = paragraph({ mode: 'distiller' });
+  assert.equal(old.uncalibrated, false);
+  assert.ok(Math.abs(old.lines[0].pens[1] - 81.306) < .00001);
+  assert.equal(paragraph({ mode: 'distiller', origin: 90 }).uncalibrated, true);
+  assert.equal(paragraph({ mode: 'distiller', sizePt: 11 }).status, 'unsupported');
+  assert.equal(paragraph({ mode: 'distiller', advance: () => .7 }).status, 'unsupported');
+  assert.equal(paragraph({ advance: () => .7 }).estimated, true);
+  assert.equal(paragraph({ text: 'a\tb' }).status, 'unsupported');
+});
+
+test('indented wrapping and justification preserve every text offset', () => {
+  const text = 'Some words appear in a paragraph with a first line indent.';
+  for (const mode of ['word', 'distiller']) {
+    const { lines } = paragraph({ text, mode, width: 126, firstIndent: 36, align: 'justify-left' });
+    assert.deepEqual(lines.map(l => l.text), ['Some words ', 'appear in a paragraph with ', 'a first line indent.']);
+    // Word writes a start with five significant digits, 0.024 pt in
+    assert.deepEqual(lines.map(l => l.pens[0]), mode === 'word' ? [108.02, 72.024, 72.024] : [108, 72, 72]);
+    for (const l of lines) {
+      assert.equal(l.text.length, l.pens.length);
+      assert.equal(text.slice(l.offset, l.offset + l.text.length), l.text);
+    }
+    for (const sample of [' lead', 'a  b ', '  ', '']) {
+      const result = paragraph({ text: sample, mode, width: 100 });
+      assert.equal(result.lines.map(l => l.text).join(''), sample);
+    }
+    assert.equal(paragraph({ text: 'oversize', mode, width: 1 }).status, 'unsupported');
+  }
+});
+
+test('old printer justification puts the remainder first, then compresses from the end', () => {
+  const glyphs = [...'a b c '].map(c => ({ c, b: 50 }));
+  assert.deepEqual(directUnits(glyphs, 253), [50, 52, 50, 51, 50]);
+  assert.deepEqual(directUnits(glyphs, 224), [50, 38, 50, 37, 49]);
+  const options = { text: 'minimum in summer', mode: 'distiller', width: 126, align: 'justify-all' };
+  const reference = paragraph(options), direct = paragraph({ ...options, printerJustification: true });
+  assert.equal(direct.status, 'predicted');
+  assert.notDeepEqual(direct.lines[0].pens, reference.lines[0].pens);
+});
+
+// Positions read from Word 365's own exports of probe texts (the hyphen
+// line, a row of one letter, Courier New, Calibri's i and l, justified
+// paragraphs over two lines). Sixteen paragraphs the model lays exactly.
+test('the Word mode puts every letter where Word saved it', () => {
+  const { paragraphs } = JSON.parse(readFileSync(new URL('./word-save-lines.json', import.meta.url), 'utf8'));
+  let pens = 0;
+  for (const p of paragraphs) {
+    const face = directWrite[p.family].regular;
+    const result = wordParagraph({ mode: 'word', text: p.text, family: p.family, sizePt: p.sizePt, origin: p.originPt,
+      width: p.widthPt, align: p.align, advance: c => face[0][chars.indexOf(c)] / face.em });
+    assert.equal(result.status, 'predicted');
+    assert.equal(result.estimated, false);
+    assert.deepEqual(result.lines.map(l => l.text.trimEnd()), p.lines.map(l => l.text), p.probe + ' breaks');
+    for (const [i, line] of p.lines.entries()) for (const [k, x] of line.pens.entries()) {
+      assert.ok(Math.abs(result.lines[i].pens[k] - x) < .0006, `${p.probe} ${p.sizePt} pt, line ${i + 1}, glyph ${k}: ${result.lines[i].pens[k]} against ${x}`);
+      pens++;
+    }
+  }
+  assert.equal(paragraphs.length, 15);
+  assert.equal(pens, 1313);
+});
+
+test('a PDF width passes through one decimal, and an array start through five digits', () => {
+  assert.equal(pdfWidth(470 / 2048), 230);          // Calibri's i and l: 229.49 in the font, 230 in Word's files
+  assert.equal(pdfWidth(1593 / 2048), 778);
+  assert.equal(pdfWidth(569 / 2048), 278);
+  // the hyphen starts its own array: 30 glyphs of the probe line, then '-' at 241.61 (241.56 + 0.048, past one chunk)
+  const line = paragraph({ text: "0123456789 .,;:!?()[]<>@&%$#*+-=/'\" 0123456789" }).lines[0];
+  assert.equal(line.pens[30], 241.61);
+  assert.equal(line.pens[31], 245.57);
+});
