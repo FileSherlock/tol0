@@ -256,6 +256,30 @@ the answer. Rules that came out of measuring it, all in the file:
   KELLEN hits 9 of 9 within a byte, the four other names of the width tie hit
   1 or 2 and leave 7–9 pixels unexplained. The evidence floor is 2 pixels for
   the same reason: the contradictions do the guarding.
+- **What flattening does to an edge** (2026-12-22). On 1,217 bars painted over
+  known text (recto-eval's school-1 pages; widths exact) the test contradicted
+  the *right* text on 151 of the 387 whose edges showed anything. Not one of
+  the causes was a letter:
+  - *Rounding.* A light edge had no slack; programs round where the law cuts
+    (182 for 181). Every edge has the byte now (`edgeRange`).
+  - *The palette.* A page saved with one shows the nearest grey it has, of the
+    composite **and** of the bar's own byte, so the edge's alpha is a range too.
+  - *Seams.* Where two bars meet, up to two rows lie under both and are darker
+    than either byte with nothing written there: destroyed (`underTwo`).
+  - *Whitened colour.* A cell lighter than the bar is no composite; it is
+    colour the reader took off the page (a link's underline) and neither
+    judges nor votes for the bar's byte (it used to win: 255).
+  - *Links.* An address under a bar is drawn underlined and blue more often
+    than not, and the candidate does not say so. For a text with an `@`, `://`
+    or `www.` ink in the underline's rows is not unexplained, a palette page
+    may show the mean of blue's channels (46 where black leaves 38), and white
+    beside the bar is no missing letter. Any other text is judged as before.
+  Now 16 of 304, addresses 0 (they were 75); on the half of the pages kept
+  apart while the causes were looked for 76 → 11. Where the old test had the
+  right text right, other texts of the width are contradicted as before
+  (34.8 → 32.2 %). What is left: the
+  letter after the bar cut by it and not read, so its ink has no owner (8), a
+  gap wider than a space taken for an overrun (3), and five single cases.
 - **Two clue pixels name a letter.** Strip the bar's own byte from an edge
   column and what is left is the compositor's rounding (a byte, the slack)
   or the hidden name's overhang: on the Calibri memos the only clues are
@@ -321,7 +345,7 @@ ties it within ¼ px. The gate is *truth contradicted = 0* (2026-09-05):
 | page | truth consistent · contradicted · no-evidence | decoys contradicted · ties |
 |---|---|---|
 | `EFTA00751637` p1, Courier 12.36 px, 22 words × 15 settings | 235 · **0** · 95 | 1,942 of 2,055 · 20 |
-| `v3` p2, Times 16 px, 42 words × 15 settings | 469 · **0** · 161 | 890 of 915 · 13 |
+| `v3` p2, Times 16 px, 42 words × 15 settings (2026-12-22: 595 · **0** · 35, decoys 898 · 13) | 469 · **0** · 161 | 890 of 915 · 13 |
 
 The ties are the premise measured: `-0800` against `-0000`, `01:13:54`
 against `01:12:12`, `Re:` against `To:` two columns in, `Departs:` against

@@ -53,9 +53,9 @@ function drawGlyph(page, g, pen, baseline) {
 }
 // the bar, drawn LAST over the page: black body from xe+1, an edge column of
 // byte E at xe (page byte × k, (255·k)>>8 = E), AA rows of 187 above and below
-function drawBar(page, xe, x1, y0, y1, E) {
+function drawBar(page, xe, x1, y0, y1, E, AA = 187) {
   const kOf = Ev => { for (let k = 1; k <= 256; k++) if (((255 * k) >> 8) === Ev) return k; throw new Error('k'); };
-  const k = kOf(E), kAA = kOf(187);
+  const k = kOf(E), kAA = kOf(AA);
   for (let y = y0; y < y1; y++)
     for (let x = xe; x < x1; x++) {
       const i = y * page.w + x;
@@ -83,7 +83,7 @@ function testSet() {
 // its edge column xe to the right B (a box needs ≥ 9 px of body to be
 // detected on the small-box path and a bar of 40 px takes the long-run path
 // the reader's real bars take, so the hidden strings below are six letters)
-function rowPage(set, hidden, E, xe, W = 160) {
+function rowPage(set, hidden, E, xe, W = 160, y1 = 29) {
   const page = makePage(W, 40);
   const g = ch => set.byPhy.get(0).find(r => r.ch === ch);
   const lay = R.layoutLine(set, hidden, 30, { spaceAdv: 4 });
@@ -91,7 +91,7 @@ function rowPage(set, hidden, E, xe, W = 160) {
   for (const gl of lay.glyphs) drawGlyph(page, g(gl.ch), gl.pen, 20);
   const penRight = 30 + lay.advanceW + 4;
   drawGlyph(page, g('B'), penRight, 20);
-  drawBar(page, xe, penRight - 1, 9, 29, E);                          // the bar stops short of the right B
+  drawBar(page, xe, penRight - 1, 9, y1, E);                          // the bar stops short of the right B
   const det = E_detect(page);
   const boxObj = det.objects.find(o => o.type === 'box');
   const line = { baseline: 20, phy: 0, tol: 0, spaceLine: 4, penLeft: 26, penRight, top: 15, bot: 20 };
@@ -176,4 +176,54 @@ test('edgePreds: white under a light edge predicts the edge byte; linear law kee
   assert.ok(Hy.edgePreds(49, 196, true).includes(38));
   assert.ok(Hy.edgePreds(0, 196, true).includes(0));
   assert.ok(Hy.edgePreds(231, 196, true).includes(177));
+});
+
+// ── what a flattener does to the byte under an edge (LAWS §8, 2026-12-22) ──
+const judgeOf = (set, P, text, more = {}) => Hy.testHypothesis(P.page, E_detect(P.page), set, P.line, P.boxObj, text, { explained: [P.neighbours], minInk: 4, ...more });
+
+test('a bar program that rounds instead of cutting is a byte off, on a light edge too', () => {
+  const set = testSet(), P = rowPage(set, 'ABABAB', 187, 32), open = rowPage(set, 'ABABAB', 255, 32).page;
+  let moved = 0;
+  for (let y = 10; y < 28; y++) { const i = y * P.page.w + 32, v = Math.round(open.gray[i] * 188 / 256); if (v !== P.page.gray[i]) moved++; P.page.gray[i] = v; }
+  assert.ok(moved > 0, 'the page is not the one the law draws');
+  assert.strictEqual(judgeOf(set, P, 'ABABAB').verdict, 'consistent');
+  assert.strictEqual(judgeOf(set, P, 'DBABAB').verdict, 'contradicted');
+});
+
+test('a palette page shows the nearest grey it has: of the letter and of the bar', () => {
+  const set = testSet(), P = rowPage(set, 'ABABAB', 187, 32), i0 = P.page.gray;
+  // the page has 184 for the edge's 187, and 89 and 93 around the letter's 92:
+  // the edge as read says 91, and the grey nearest to that is the wrong one
+  for (let y = 10; y < 28; y++) { const i = y * P.page.w + 32; i0[i] = { 187: 184, 92: 93 }[i0[i]] ?? i0[i]; }
+  i0[36 * P.page.w + 150] = 89;
+  const quant = E.quantMap(P.page);
+  assert.strictEqual(quant[91], 89);
+  assert.strictEqual(judgeOf(set, P, 'ABABAB', { quant }).verdict, 'consistent');
+  assert.strictEqual(judgeOf(set, P, 'DBABAB', { quant }).verdict, 'contradicted');
+});
+
+const Q8 = ['.++++.', '+....+', '+....+', '.+++++', '.....+', '.....+', '.....+', '.....+'];
+const deepSet = () => { const set = testSet(); set.byPhy.get(0).push(makeGlyph('q', Q8, { dy: -4, adv: 8 }), makeGlyph('@', A6, { dy: -5, adv: 8 })); set.maxDesc = 4; return set; };
+
+test('the seam of two bars has no byte of its own', () => {
+  const set = deepSet(), P = rowPage(set, 'ABABAB', 187, 32, 160, 23);
+  P.line.bot = 24;                                                  // the band reaches the seam
+  drawBar(P.page, 6, 150, 22, 38, 187, 71);                             // the next line's bar begins on this one's last row
+  assert.ok(E_detect(P.page).objects.filter(o => o.type === 'box').length >= 2);
+  assert.ok(P.page.gray[22 * 160 + 50] < 71, 'twice darkened');
+  const v = judgeOf(set, P, 'ABABAB');
+  assert.strictEqual(v.verdict, 'consistent', JSON.stringify([v.open, v.edge, v.dark, v.unexplained]));
+});
+
+test('an address may be a link: its underline and its blue speak against none, a word\'s would', () => {
+  const set = deepSet();
+  const page = text => { const P = rowPage(set, text, 187, 32); P.line.bot = 24; for (const y of [21, 22]) P.page.gray[y * P.page.w + 32] = 60; return P; };
+  assert.strictEqual(judgeOf(set, page('AB@BAB'), 'AB@BAB').verdict, 'consistent', 'underlined');
+  assert.strictEqual(judgeOf(set, page('ABABAB'), 'ABABAB').verdict, 'contradicted', 'ink a word does not draw');
+  // blue: under the bar the page keeps the mean of its channels, lighter than black ink's
+  const P = rowPage(set, 'AB@BAB', 187, 32), black = rowPage(set, 'AB@BAB', 255, 32).page;
+  for (let y = 10; y < 28; y++) { const i = y * P.page.w + 32, g = black.gray[i]; if (g < 255) P.page.gray[i] = (Math.round((2 * g + 255) / 3) * 188) >> 8; }
+  assert.strictEqual(judgeOf(set, P, 'AB@BAB').verdict, 'consistent');
+  assert.strictEqual(judgeOf(set, P, 'DB@BAB').verdict, 'contradicted', 'another letter is another shape, blue or not');
+  assert.strictEqual(judgeOf(set, P, 'ABABAB').verdict, 'contradicted', 'a word is black');
 });
