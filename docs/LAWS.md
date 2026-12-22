@@ -672,6 +672,25 @@ for the affidavit as measured then. Two things are known since:
   pages is open; the mechanism — device widths following an exact layout — is
   the thing to try with other widths and resolutions.
 
+- **What Word saved can be taken back to Word** (2026-12-22,
+  `../recto-eval/probes/word/SOURCE.md`). The rule above is complete now for
+  plain text: the line goes into the file in pieces, and each piece starts on
+  the device layout again. A piece starts where the style changes, at tabs and
+  hyphens, every 256 characters of a run, and wherever two editing sessions of
+  the document meet, a seam the page does not show. `engine/word-line.mjs`
+  lays whole paragraphs so, mixed styles, indents, tabs and pictures in the line
+  included: every letter of 57 generated documents to the file's last digit
+  (113,902 letters). `engine/word-rows.mjs` and `word-source.mjs` run it
+  backwards from the pens of a read page: a printer grid, a start and at most a
+  few seams have to explain seventy letters, and the wrong grid explains none.
+  Out come the writer, the margins, the paragraphs and every letter's place,
+  finer than the lattice shows it; `word-docx.mjs` writes them as a Word file,
+  from which Word saves the same page again. An older Word is the same rule with
+  the widths Windows gave then (also in `word-tables.mjs`). So a page of Word's
+  has a law after all, and new text can be laid by it, line breaks included.
+  Of the archive's own Word pages two are laid that way back whole, a third by an
+  older Word for the most part; the affidavit still is not.
+
 **Re-measure:** `node lab/write-test.mjs lab/out/<doc>.read.json` in Recto —
 the `engine` row is this learner; `stock` is the set's hmtx. The rule:
 `node recreate.mjs` in `../recto-eval` (seconds, from kept reads).

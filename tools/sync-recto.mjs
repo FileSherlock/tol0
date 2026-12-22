@@ -12,7 +12,7 @@
 // What syncs (the ocr_tool plugin: web/plugins/ocr_tool/ in the static Recto,
 // ocr_tool/static/ocr_tool/ in the Django one — tools/recto-layout.mjs):
 //   engine/{core,ocr,ocr-engine,blindocr,render,set-fonts,hypothesis,ftraster,producer-rule}.js -> <plugin>/engine/
-//   static Recto also gets the portable Word modules in text_tool/engine/
+//   static Recto also gets the portable Word modules, in text_tool/engine/ and word_source/engine/
 //   assets/glyphs/glyphs.bin (THE dictionary) -> <plugin>/glyphs/
 //     (+ index.json listing it — Recto's adapter passes the listed files to
 //      BlindOCR.loadSets; a bare .bin entry loads every set in the bundle)
@@ -71,13 +71,20 @@ function place(src, dst) {
   return true;
 }
 
-// Added text must also work in a static build with only baseline plugins.
-if (layout.kind === 'static') {
-  const dir = join(o.recto, 'web', 'plugins', 'text_tool', 'engine');
+// The portable Word modules. Added text must also work in a static build with
+// only baseline plugins, and an optional plugin must go with its folder, so
+// each has the files it needs; word_source is skipped where it is not there.
+const WORD = {
+  text_tool: ['word-layout.mjs', 'word-line.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-text.mjs'],
+  word_source: ['word-layout.mjs', 'word-line.mjs', 'word-tables.mjs', 'word-rows.mjs', 'word-source.mjs', 'word-docx.mjs'],
+};
+if (layout.kind === 'static') for (const [plugin, files] of Object.entries(WORD)) {
+  const home = join(o.recto, 'web', 'plugins', plugin), dir = join(home, 'engine');
+  if (!existsSync(home)) { console.log(`absent  ${plugin}`); continue; }
   if (!o.check) mkdirSync(dir, { recursive: true });
-  for (const f of ['word-layout.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-text.mjs']) {
+  for (const f of files) {
     const changed = place(join(REPO, 'engine', f), join(dir, f));
-    console.log((changed ? (o.check ? 'STALE ' : 'sync  ') : 'same  ') + ' text_tool/engine/' + f);
+    console.log((changed ? (o.check ? 'STALE ' : 'sync  ') : 'same  ') + ` ${plugin}/engine/` + f);
   }
 }
 

@@ -255,10 +255,14 @@ engine/     the DOM-free matcher: ink bands, baseline pin, the composite-aware
             producer-rule.js: how a page's producer arrived at its pens
             (two layers, an unrounded pen, a justified line's own
             space; a text laid into its line as a hole) — LAWS §10
-            word-layout.mjs is an optional ES module for Word 365 lines.
-            Supply measured advances to plainLine or justifyUnits. The
-            reader never loads it. Its predictions need a separate check
-            against the page, especially at TJ ties and justified endings.
+            word-*.mjs: optional ES modules, pure functions, never loaded by
+            the reader. word-line.mjs lays a paragraph as Word does, every
+            letter where its PDF has it (word-layout.mjs the arithmetic,
+            word-tables.mjs the widths; word-text.mjs the entrance for a
+            text tool, old Word through Distiller included).
+            word-source.mjs goes back: from the pens of a read page to
+            the Word document behind it (word-rows.mjs one line of it),
+            word-docx.mjs writes that as a .docx — LAWS §10
 tools/      fontgen · glyph registry/bundle · rasterizer · reader CLI · gate · sync ·
             b64 (tools/b64/: base64 attachments — read, decode, repair, archive) ·
             bulk (tools/bulk/: the corpus runner — pool, sink, inventory and read jobs) ·

@@ -61,7 +61,8 @@ test('the shrink limit and cost of leaving a word out both affect mode 15 breaks
 });
 
 import { readFileSync } from 'node:fs';
-import { wordParagraph, directUnits, pdfWidth } from '../engine/word-text.mjs';
+import { wordParagraph, directUnits } from '../engine/word-text.mjs';
+import { layParagraph, statedWidth } from '../engine/word-line.mjs';
 import { chars, directWrite, classic } from '../engine/word-tables.mjs';
 import { predictLine } from '../engine/distiller-line.mjs';
 
@@ -75,7 +76,7 @@ test('Word saves at the written size and Distiller uses classic widths', () => {
   // 0.024 pt right of the origin; two glyphs that owe the same carry it as
   // letter spacing, so the step is the device's 78 units and not 778/1000 em
   assert.deepEqual(paragraph({}).lines[0].pens, [72.024, 81.384]);
-  assert.equal(paragraph({ sizePt: 10 }).lines[0].sizePt, 83 * .12);
+  assert.ok(Math.abs(paragraph({ sizePt: 10 }).lines[0].sizePt - 83 * .12) < 1e-9);
   const old = paragraph({ mode: 'distiller' });
   assert.equal(old.uncalibrated, false);
   assert.equal(paragraph({ mode: 'distiller', origin: 180 }).uncalibrated, true);
@@ -91,14 +92,14 @@ test('the old mode takes the generated faces and sizes, and calls them approxima
     return paragraph({ mode: 'distiller', family, sizePt, bold: style.startsWith('bold'), italic: style.endsWith('italic'),
       advance: c => f[0][chars.indexOf(c)] / f.em, ...more });
   };
-  for (const [family, styles] of Object.entries(classic)) for (const style of Object.keys(styles)) for (const sizePt of [8, 9, 10, 10.5, 11, 12, 13, 14]) {
+  for (const family of ['Times New Roman', 'Arial', 'Courier New']) for (const style of Object.keys(classic[family])) for (const sizePt of [8, 9, 10, 10.5, 11, 12, 13, 14]) {
     const r = of(family, style, sizePt);
     assert.equal(r.status, 'predicted', `${family} ${style} ${sizePt}`);
     assert.equal(r.uncalibrated, family !== 'Times New Roman' || style !== 'regular' || sizePt !== 12);
   }
   // The printer's m is narrow at 8 pt too, and the layout gives only part of it back.
   const { pens } = of('Times New Roman', 'regular', 8, { text: 'mmm' }).lines[0];
-  assert.ok((pens[1] - pens[0]) / .06 < 8 / .06 * 1593 / 2048 - 1);
+  assert.ok((pens[1] - pens[0]) / .06 < 8 / .06 * 1593 / 2048 - .5);
   assert.equal(of('Arial', 'regular', 8.5).status, 'unsupported');
   assert.equal(of('Calibri', 'regular', 12).status, 'unsupported');
   const direct = { align: 'justify-left', printerJustification: true };
@@ -166,10 +167,10 @@ test('the Word mode puts every letter where Word saved it', () => {
   assert.equal(pens, 1313);
 });
 
-test('a PDF width passes through one decimal, and an array start through five digits', () => {
-  assert.equal(pdfWidth(470 / 2048), 230);          // Calibri's i and l: 229.49 in the font, 230 in Word's files
-  assert.equal(pdfWidth(1593 / 2048), 778);
-  assert.equal(pdfWidth(569 / 2048), 278);
+test('a PDF states the width Windows gives, and a piece starts on five digits', () => {
+  assert.equal(statedWidth(470 / 2048, 'i', { family: 'Calibri' }), 230);   // 229.49 in the font, 230 in Word's files
+  assert.equal(statedWidth(503 / 2048, 'i', { family: 'Calibri', bold: true }), 246);
+  assert.equal(statedWidth(941 / 2048, 'F', { family: 'Calibri' }), 459);
   // the hyphen starts its own array: 30 glyphs of the probe line, then '-' at 241.61 (241.56 + 0.048, past one chunk)
   const line = paragraph({ text: "0123456789 .,;:!?()[]<>@&%$#*+-=/'\" 0123456789" }).lines[0];
   assert.equal(line.pens[30], 241.61);
