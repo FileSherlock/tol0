@@ -227,3 +227,44 @@ test('an address may be a link: its underline and its blue speak against none, a
   assert.strictEqual(judgeOf(set, P, 'DB@BAB').verdict, 'contradicted', 'another letter is another shape, blue or not');
   assert.strictEqual(judgeOf(set, P, 'ABABAB').verdict, 'contradicted', 'a word is black');
 });
+
+// ── 2026-12-23: the archive's own bars end on the text (LAWS §8) ──
+test('a letter nobody read, cut by the bar\'s edge, is not the hidden text\'s', () => {
+  const set = testSet(), P = rowPage(set, 'ABABAB', 187, 27), w = P.page.w, end = P.penRight - 4;
+  // the bar ends on the text's last pen, softly; a mark stands against it, half under the edge
+  for (let y = 9; y < 29; y++) for (let x = end; x < P.penRight + 3; x++) P.page.gray[y * w + x] = 255;
+  for (let y = 9; y < 29; y++) P.page.gray[y * w + end] = 187;
+  for (const y of [17, 18]) { P.page.gray[y * w + end] = 163; P.page.gray[y * w + end + 1] = 140; }
+  P.line.penRight = null;
+  const v = judgeOf(set, P, 'ABABAB', { explained: [R.renderLine(set, [{ ch: 'B', pen: 20 }], 20, {})] });
+  const right = [...v.mism.keys()].filter(i => v.mism[i] && i % v.window.w + v.window.x0 === end);
+  assert.deepStrictEqual(right, [], 'the edge does not speak against the text');
+});
+
+test('where in a quarter the text starts decides which letters round up', () => {
+  // four letters with tails, 8.1 px apart, drawn at each quarter; the text starts
+  // at 30 1/16, so the second stands at 38 1/4, and from 30 it would stand at 38.
+  // The bar's last row is a soft one through the tails
+  const TAIL = [['+.', 0], ['~+', 0.25], ['~~', 0.5], ['+~', 0.75]];
+  const q = TAIL.map(([t, phx]) => makeGlyph('q', ['.++++..', '+....+.', '+....+.', '.+++++.', ...Array(4).fill('.....' + t)], { dy: -4, adv: 8.1, phx }));
+  const set = makeSet('tails', [...q, makeGlyph('B', B3, { dy: -5, adv: 6 })]);
+  const page = makePage(160, 40), pens = R.layoutLine(set, 'qqqq', 30.0625, { spaceAdv: 4 }).glyphs;
+  assert.deepStrictEqual(pens.map(g => g.pen), [30, 38.25, 46.25, 54.25]);
+  const put = r => { for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const v = r.gray[y * r.w + x]; if (v < 255) page.gray[(y + r.y0) * page.w + x + r.x0] = v; } };
+  const left = R.renderLine(set, [{ ch: 'B', pen: 20 }], 20, {});
+  put(left); put(R.renderLine(set, pens.map(g => ({ ch: g.ch, pen: g.pen })), 20, {}));
+  drawBar(page, 28, 72, 9, 23, 187, 153);
+  const det = E_detect(page), boxObj = det.objects.find(o => o.type === 'box');
+  const line = { baseline: 20, phy: 0, tol: 0, spaceLine: 4, penLeft: 26, penRight: null, top: 15, bot: 24 };
+  const v = Hy.testHypothesis(page, det, set, line, boxObj, 'qqqq', { explained: [left], minInk: 3 });
+  assert.strictEqual(v.verdict, 'consistent', JSON.stringify([v.pens, v.open, v.edge, v.dark, v.unexplained]));
+  assert.ok(v.rows.match >= 3, 'the tails were judged');
+});
+
+test('a grey the page has nowhere stands for the next one it has', () => {
+  const set = testSet(), P = rowPage(set, 'ABABAB', 187, 32), g = P.page.gray, i = [...g.keys()].find(k => k % P.page.w === 32 && k > 15 * P.page.w && k < 20 * P.page.w && g[k] < 187), v = g[i];
+  for (let k = 0; k < g.length; k++) if (g[k] >= v && g[k] <= v + 2) g[k] = v + 3;
+  assert.strictEqual(judgeOf(set, P, 'ABABAB').verdict, 'consistent');
+  P.page.gray = Uint8Array.from(g); P.page.gray[36 * P.page.w + 150] = v + 2;                                            // the page has the grey after all
+  assert.strictEqual(judgeOf(set, P, 'ABABAB').verdict, 'contradicted');
+});

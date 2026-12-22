@@ -280,6 +280,23 @@ the answer. Rules that came out of measuring it, all in the file:
   (34.8 → 32.2 %). What is left: the
   letter after the bar cut by it and not read, so its ink has no owner (8), a
   gap wider than a space taken for an overrun (3), and five single cases.
+- **Bars cut to the text** (2026-12-23). Most bars of the big archive are the
+  text's box, no padding: 24,231 of them beside a read line have their last row
+  3 px below the baseline (16 px type; grey 153 in four of five), through the
+  letters' tails. Bars painted that way (recto-eval `--look archive`) show
+  something at 129 of 230 instead of one in four, and three causes came out
+  that padded bars had hidden:
+  - *The start within a quarter.* Every pen is rounded to its own quarter, so a
+    text that starts between two of them has other letters rounded up than one
+    that starts on either. A text few pixels speak against is laid again from
+    the sixteenths around its best start.
+  - *A letter nobody read*, cut by the edge the text ends on (a `>`): what
+    darkens the edge and goes on outside the bar is that letter's (`goesOn`).
+  - *A palette of nearly every grey*, which the reader takes for none: a grey
+    the page has nowhere stands for the next one it has.
+  Right texts contradicted 13 → 3 of 230 on these bars, 4 → 1 of 317 on padded
+  ones; other texts of the width contradicted as before (71.8 → 71.4 %,
+  22.9 → 22.4 %).
 - **Two clue pixels name a letter.** Strip the bar's own byte from an edge
   column and what is left is the compositor's rounding (a byte, the slack)
   or the hidden name's overhang: on the Calibri memos the only clues are
