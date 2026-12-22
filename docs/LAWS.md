@@ -817,15 +817,19 @@ shaper. Recto retains the vertical layout.
   Word's own positions, and the test holds the model to them.
 - At 1200 dpi the older model needs compatible Times New Roman, Arial or
   Courier New at 8, 9, 10, 10.5, 11, 12, 13 or 14 pt. Only regular Times New
-  Roman at 12 pt was held to old files and Distiller; the result says
-  `uncalibrated` for the rest, and `directUnits` is refused there.
+  Roman at 12 pt was held to old files; the result says `uncalibrated` for
+  the rest, and `directUnits` is refused there.
   Justification uses either the reference rule with classic widths or
   `directUnits`. The latter is an empirical distribution for pre-broken
   lines. Its wrapping is an estimate. The Distiller XI writer uses measured
-  position corrections at 72 and 108 pt. The evidence for this writer is
-  for the regular face.
+  position corrections at 12 pt. They hold for lines starting before 122.88 pt;
+  further right a last digit can differ and the result says `uncalibrated`.
+  Its limits (5 and 20 thousandths of the size, 127 glyphs at a time) hold
+  for the other faces and sizes too, checked against Distiller itself. Away
+  from 12 pt there is no rounding table: 10,946 of 12,469 lines had the same
+  instructions, 4,826 of 4,844 where nothing came near a rounding step.
 - The frozen numeric inputs in `word-tables.mjs` come from recto-eval's
-  `probes/word/{directwrite,device-widths-resolutions,distiller-x1200,distiller-x1800}.json`.
+  `probes/word/{directwrite,device-widths-resolutions,distiller-x1200}.json`.
   Its `classic` table (classic Windows' printer widths at 1200 dpi) is
   written by recto-eval's `tools/word-widths` from the font files and equals
   what Windows answers on all 9,984 values. No font file
@@ -837,8 +841,9 @@ measurements, both justification rules and the separate probe pipeline.
 The local XI recordings reproduce 1,040 of 1,040 printer advance arrays
 and 18,114 of 18,114 writer results given the original inputs. Checked
 again on 2026-12-22 against the programs themselves: the old mode on 1,118
-of 1,118 generated lines at the supported starts against Distiller XI
-(194 of 245 at a 90 pt margin, which the result flags), and the modern
+of 1,118 generated lines, and with one rounding table for every line
+start on 10,404 of 10,404 starting before 122.88 pt, against Distiller XI
+(the other faces and styles at 12 pt: 6,767 of 6,767), and the modern
 mode against Word 365's exports of the probe documents in four faces at
 8 to 14 pt: all 936 paragraphs break as Word breaks them, 1,350 of 1,440
 lines have every letter within 0.0006 pt, 96,647 of 99,792 letters. What

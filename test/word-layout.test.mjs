@@ -63,6 +63,7 @@ test('the shrink limit and cost of leaving a word out both affect mode 15 breaks
 import { readFileSync } from 'node:fs';
 import { wordParagraph, directUnits, pdfWidth } from '../engine/word-text.mjs';
 import { chars, directWrite, classic } from '../engine/word-tables.mjs';
+import { predictLine } from '../engine/distiller-line.mjs';
 
 const times = directWrite['Times New Roman'].regular;
 const paragraph = options => wordParagraph({
@@ -77,8 +78,8 @@ test('Word saves at the written size and Distiller uses classic widths', () => {
   assert.equal(paragraph({ sizePt: 10 }).lines[0].sizePt, 83 * .12);
   const old = paragraph({ mode: 'distiller' });
   assert.equal(old.uncalibrated, false);
+  assert.equal(paragraph({ mode: 'distiller', origin: 180 }).uncalibrated, true);
   assert.ok(Math.abs(old.lines[0].pens[1] - 81.306) < .00001);
-  assert.equal(paragraph({ mode: 'distiller', origin: 90 }).uncalibrated, true);
   assert.equal(paragraph({ mode: 'distiller', advance: () => .7 }).status, 'unsupported');
   assert.equal(paragraph({ advance: () => .7 }).estimated, true);
   assert.equal(paragraph({ text: 'a\tb' }).status, 'unsupported');
@@ -103,6 +104,15 @@ test('the old mode takes the generated faces and sizes, and calls them approxima
   const direct = { align: 'justify-left', printerJustification: true };
   assert.equal(of('Arial', 'regular', 10, { ...direct, width: 200 }).status, 'unsupported');
   assert.equal(of('Arial', 'regular', 10, direct).status, 'predicted');   // nothing to fill
+});
+
+test('Distiller takes a show 127 glyphs at a time', () => {
+  const line = n => predictLine({ text: 'n'.repeat(n - 1) + ' ', a: Array(n).fill(66.5), units: Array(n - 1).fill(67), ppem: 133 }, { tc: 2, tw: 9 }).pieces;
+  assert.deepEqual(line(127).map(p => p.n), [127]);
+  const [long, blank] = line(128);
+  assert.equal(long.n, 127);
+  assert.deepEqual(blank, { n: 1, tc: 0, tw: 0, numbers: [0] });   // not the spacing before it
+  assert.equal(line(300).reduce((s, p) => s + p.n, 0), 300);
 });
 
 test('indented wrapping and justification preserve every text offset', () => {
