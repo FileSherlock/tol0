@@ -815,7 +815,10 @@ shaper. Recto retains the vertical layout.
   spacing; and a PDF width passes through one decimal (Calibri's i and l
   are 230, not 229). `test/word-save-lines.json` holds 15 paragraphs of
   Word's own positions, and the test holds the model to them.
-- At 1200 dpi the older model needs compatible Times New Roman at 12 pt.
+- At 1200 dpi the older model needs compatible Times New Roman, Arial or
+  Courier New at 8, 9, 10, 10.5, 11, 12, 13 or 14 pt. Only regular Times New
+  Roman at 12 pt was held to old files and Distiller; the result says
+  `uncalibrated` for the rest, and `directUnits` is refused there.
   Justification uses either the reference rule with classic widths or
   `directUnits`. The latter is an empirical distribution for pre-broken
   lines. Its wrapping is an estimate. The Distiller XI writer uses measured
@@ -823,7 +826,9 @@ shaper. Recto retains the vertical layout.
   for the regular face.
 - The frozen numeric inputs in `word-tables.mjs` come from recto-eval's
   `probes/word/{directwrite,device-widths-resolutions,distiller-x1200,distiller-x1800}.json`.
-  The extra GDI profiles are the four 200 ppem Times styles. No font file
+  Its `classic` table (classic Windows' printer widths at 1200 dpi) is
+  written by recto-eval's `tools/word-widths` from the font files and equals
+  what Windows answers on all 9,984 values. No font file
   or native runtime is included. The static Recto sync copies four modules
   to the text tool. The default layout does not load them.
 

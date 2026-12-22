@@ -62,7 +62,7 @@ test('the shrink limit and cost of leaving a word out both affect mode 15 breaks
 
 import { readFileSync } from 'node:fs';
 import { wordParagraph, directUnits, pdfWidth } from '../engine/word-text.mjs';
-import { chars, directWrite } from '../engine/word-tables.mjs';
+import { chars, directWrite, classic } from '../engine/word-tables.mjs';
 
 const times = directWrite['Times New Roman'].regular;
 const paragraph = options => wordParagraph({
@@ -79,10 +79,30 @@ test('Word saves at the written size and Distiller uses classic widths', () => {
   assert.equal(old.uncalibrated, false);
   assert.ok(Math.abs(old.lines[0].pens[1] - 81.306) < .00001);
   assert.equal(paragraph({ mode: 'distiller', origin: 90 }).uncalibrated, true);
-  assert.equal(paragraph({ mode: 'distiller', sizePt: 11 }).status, 'unsupported');
   assert.equal(paragraph({ mode: 'distiller', advance: () => .7 }).status, 'unsupported');
   assert.equal(paragraph({ advance: () => .7 }).estimated, true);
   assert.equal(paragraph({ text: 'a\tb' }).status, 'unsupported');
+});
+
+test('the old mode takes the generated faces and sizes, and calls them approximate', () => {
+  const of = (family, style, sizePt, more) => {
+    const f = directWrite[family][style];
+    return paragraph({ mode: 'distiller', family, sizePt, bold: style.startsWith('bold'), italic: style.endsWith('italic'),
+      advance: c => f[0][chars.indexOf(c)] / f.em, ...more });
+  };
+  for (const [family, styles] of Object.entries(classic)) for (const style of Object.keys(styles)) for (const sizePt of [8, 9, 10, 10.5, 11, 12, 13, 14]) {
+    const r = of(family, style, sizePt);
+    assert.equal(r.status, 'predicted', `${family} ${style} ${sizePt}`);
+    assert.equal(r.uncalibrated, family !== 'Times New Roman' || style !== 'regular' || sizePt !== 12);
+  }
+  // The printer's m is narrow at 8 pt too, and the layout gives only part of it back.
+  const { pens } = of('Times New Roman', 'regular', 8, { text: 'mmm' }).lines[0];
+  assert.ok((pens[1] - pens[0]) / .06 < 8 / .06 * 1593 / 2048 - 1);
+  assert.equal(of('Arial', 'regular', 8.5).status, 'unsupported');
+  assert.equal(of('Calibri', 'regular', 12).status, 'unsupported');
+  const direct = { align: 'justify-left', printerJustification: true };
+  assert.equal(of('Arial', 'regular', 10, { ...direct, width: 200 }).status, 'unsupported');
+  assert.equal(of('Arial', 'regular', 10, direct).status, 'predicted');   // nothing to fill
 });
 
 test('indented wrapping and justification preserve every text offset', () => {
