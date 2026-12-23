@@ -8,8 +8,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { takesWord } from '../engine/word-layout.mjs';
-import { designWidth, layParagraph, placeUnits, projector } from '../engine/word-line.mjs';
+import { countRuns, designWidth, layParagraph, placeUnits, projector } from '../engine/word-line.mjs';
 import { dressed, facesFrom, lineEnds, recoverDocument, toDocx, tryBar } from '../engine/word-source.mjs';
+import { recount } from '../engine/word-rows.mjs';
 import { docx } from '../engine/word-docx.mjs';
 
 const { decisions, faces: tables, paragraphs, document } = JSON.parse(readFileSync(new URL('word-breaks.json', import.meta.url), 'utf8'));
@@ -59,11 +60,14 @@ test('62 paragraphs break where Word broke them: dashes, tabs, sizes, double bla
 const styles = new Map();
 const styleOf = key => { if (!styles.has(key)) { const [family, size, style] = key.split('|'); styles.set(key, { family, sizePt: +size, bold: style.includes('b'), italic: style.includes('i') }); } return styles.get(key); };
 const pages = () => document.pages.map(({ w, h, rows }) => ({ w, h, rows: rows.map(({ y, text, at, x, runs }) => ({ y, text, bars: [], glyphs: at.map((i, n) => ({ c: text[i], i, x: seen(x[n]), run: styleOf(runs.findLast(([from]) => from <= n)[1]) })) })) }));
+// (read once for all who ask it)
+let read = null;
+const kerned = () => (read ??= recoverDocument(pages(), { faces }));
 
 test('a kerned document with ligatures and centimetre margins comes back with its look, its margins and its line breaks', () => {
   const plain = recoverDocument(pages());
   assert.ok(!(plain.share >= .9), 'without the font\'s pairs its lines do not come back');
-  const d = recoverDocument(pages(), { faces });
+  const d = kerned();
   assert.equal(d.writer, 'word');
   assert.deepEqual(d.margins.look, { kern: true, ligatures: true });
   assert.equal(d.margins.mode, 15);
@@ -82,7 +86,7 @@ test('a kerned document with ligatures and centimetre margins comes back with it
 });
 
 test('a word hidden anywhere in that document\'s filled lines fits wherever an answer is given, few others of the page do', () => {
-  const d = recoverDocument(pages(), { faces }), list = d.pages.flatMap(p => p.paragraphs), wide = (t, run) => [...t].reduce((s, c) => s + designWidth(c, run) * run.sizePt, 0), blanks = t => ' '.repeat(t.length);
+  const d = kerned(), list = d.pages.flatMap(p => p.paragraphs), wide = (t, run) => [...t].reduce((s, c) => s + designWidth(c, run) * run.sizePt, 0), blanks = t => ' '.repeat(t.length);
   const every = [...new Set(list.flatMap(p => p.rows.flatMap(r => r.row.text.match(/[A-Za-z]{3,}/g) ?? [])))], n = { end: 0, start: 0, middle: 0 };
   let tried = 0, wrong = 0;
   for (const p of list.filter(q => q.align === 'justify')) for (const [i, r] of p.rows.slice(0, -1).entries()) {
@@ -92,15 +96,16 @@ test('a word hidden anywhere in that document\'s filled lines fits wherever an a
       if (!/^[A-Za-z]{3,}$/.test(text) || (at === 'end' && !ends.edge) || (at === 'start' && (!i || ends.start == null))) continue;
       const lead = at === 'start' ? '' : blanks(/ *$/.exec(row.text.slice(0, w.index))[0]), trail = at === 'end' ? '' : blanks(/^ */.exec(row.text.slice(w.index + text.length))[0]);
       const others = every.filter(t => t !== text && Math.abs(wide(t, run) - wide(text, run)) < 10).slice(0, 5), bars = [[hidden[0].x - .75, hidden.at(-1).x + 7]];
-      const got = tryBar({ ...row, glyphs: rest, bars }, rest.filter(g => g.i < w.index).length, [text, ...others].map(t => lead + t + trail), d, { run, right: p.right, start: at === 'start' ? ends.start : null, blanks: r.blanks }), fits = off => off != null && Math.abs(off) <= got.slack + .04;
-      if (!got) continue;                                          // one of Word's own cuts in the line, every 256 characters
+      const got = tryBar({ ...row, glyphs: rest, bars }, rest.filter(g => g.i < w.index).length, [text, ...others].map(t => lead + t + trail), d, { run, right: p.right, start: at === 'start' ? ends.start : null, to: ends.to, blanks: r.blanks, counted: r.counted }), fits = off => off != null && Math.abs(off) <= got.slack + .04;
+      if (!got?.offs) continue;
       assert.ok(fits(got.offs[0]), `${at}: ${text} in "${row.text}", off ${got.offs[0]}`);
       n[at]++;
       tried += others.length;
       wrong += got.offs.slice(1).filter(fits).length;
     }
   }
-  assert.ok(n.end >= 11 && n.start >= 13 && n.middle >= 9, JSON.stringify(n));
+  // (Word cuts its text every 256 characters, the hidden ones counted: with that known nearly every line can be asked)
+  assert.ok(n.end >= 17 && n.start >= 23 && n.middle >= 19, JSON.stringify(n));
   assert.ok(wrong <= .04 * tried, `${wrong} of ${tried} others`);
 });
 
@@ -109,7 +114,8 @@ test('a word hidden anywhere in that document\'s filled lines fits wherever an a
 const words = 'the quick brown fox jumps over a lazy dog, and every good boy does fine while nobody minds the small print of an old contract; it was signed on Monday. '.repeat(3).trim(), run = { family: 'Times New Roman', sizePt: 12 };
 const column = { origin: 72, width: 468 }, textOf = p => p.runs.map(r => r.text).join('');
 // lines of a paragraph as a page shows them: letters, and gaps counted in blanks
-function shown(list, { writer, mode, column: at = column, gap = 12 }) {
+// (off: by how much a line starts beside its place; a filled one ends at the edge all the same)
+function shown(list, { writer, mode, column: at = column, gap = 12, faces: own = null, off = () => 0 }) {
   const rows = [];
   let y = 84;
   for (const p of list) {
@@ -118,12 +124,13 @@ function shown(list, { writer, mode, column: at = column, gap = 12 }) {
     for (const l of lines) {
       const row = { y: Math.round(y / .75) * .75, text: '', glyphs: [], bars: [] };
       let end = null;
+      const beside = off(rows.length), blanks = [...text.slice(l.from, l.to).trimEnd()].filter(c => c === ' ').length;
       for (let i = l.from; i < l.to; i++) {
         const x = l.pens[i - l.from];
         if (gapAt[i] != null) { row.bars.push([Math.round((x - .75) / .75) * .75, Math.round((x + gapAt[i] + .75) / .75) * .75]); continue; }
         if (/\s/.test(text[i])) continue;
         if (end != null && x - end > .5) row.text += ' '.repeat(Math.max(1, Math.round((x - end) / 3)));
-        row.glyphs.push({ c: text[i], i: row.text.length, x: seen(x), run });
+        row.glyphs.push({ c: text[i], i: row.text.length, x: seen(x + beside * (l.wrapped ? 1 - [...text.slice(l.from, i)].filter(c => c === ' ').length / blanks : 1)), run: own ?? run });
         row.text += text[i];
         end = l.pens[i + 1 - l.from] ?? l.right;
       }
@@ -169,9 +176,13 @@ test('a line ended by hand is told from one that is full, and filled like the ot
   const by = lineTexts(list[0], 15), ended = by.findIndex(t => t.endsWith('\u2028')), end = k => { const { lines } = layParagraph(list[0], column, 'word'); return lines[k].right; };
   assert.ok(ended > 0 && by[ended].length < by[0].length - 6);
   assert.ok(Math.abs(end(ended) - end(0)) < .2, 'the line before the break reaches the edge');
-  const [first] = recoverDocument(shown(list, { writer: 'word', mode: 15 })).pages[0].paragraphs;
+  const d = recoverDocument(shown(list, { writer: 'word', mode: 15 })), [first] = d.pages[0].paragraphs;
   assert.deepEqual(first.rows.map(r => !!r.hard), by.map((_, k) => k === ended));
   assert.ok(first.breaks);
+  // and it is a break in the file, not a letter Word does not know
+  const xml = Buffer.from(docx(toDocx(d.pages))).toString('utf8');
+  assert.equal(xml.split('<w:br/>').length, 2);
+  assert.ok(!xml.includes('\u2028'));
 });
 
 test('a heading right below a justified paragraph is none of its lines, even if one of those fits as it is', () => {
@@ -227,6 +238,126 @@ test('a bar in a filled line has the room the stretched blanks beside it leave, 
       assert.ok(p.breaks);
     });
   }
+});
+
+// a word of a recovered line under a black, the line asked with it and with others
+const LIKE = ['the', 'over', 'lazy', 'every', 'good', 'boy', 'does', 'fine', 'while', 'nobody', 'minds', 'small', 'print', 'contract', 'signed', 'quick', 'brown', 'jumps'];
+// (keep: so many of its last letters stay)
+function hide(d, p, i, at, { from = -1.5, to = 1.5, counted = true, keep = 0 } = {}) {
+  const r = p.rows[i], { row } = r, words = [...row.text.trimEnd().matchAll(/\S+/g)], full = words.at(at), w = Object.assign([full[0].slice(0, full[0].length - keep)], { index: full.index }), inside = g => g.i >= w.index && g.i < w.index + w[0].length, under = row.glyphs.filter(inside), rest = row.glyphs.filter(g => !inside(g)), { run: face } = under[0];
+  const lead = rest.some(g => g.i < w.index) ? ' ' : '', trail = !keep && rest.some(g => g.i > w.index) ? ' ' : '';
+  // (the paragraph as it is with the bar: a line that opens with one says where the black begins)
+  const own = { ...p, rows: p.rows.with(i, { ...r, barStart: lead ? null : under[0].x + from }) }, list = d.pages.flatMap(q => q.paragraphs).map(q => (q === p ? own : q)), ends = lineEnds(list, own, i, d.margins.left), last = under.at(-1), end = last.x + (designWidth(last.c, face) || designWidth(last.c, dressed({ glyphs: [{ run: face }] }, null, faces).glyphs[0].run)) * face.sizePt;
+  const got = tryBar({ ...row, glyphs: rest, bars: [[under[0].x + from, end + to]] }, rest.filter(g => g.i < w.index).length, [w[0], ...LIKE.filter(t => t !== w[0])].map(t => lead + t + trail), d, { run: face, right: p.right, start: lead ? null : ends.start, to: ends.to, blanks: r.blanks, counted: counted ? r.counted : null });
+  return { got, ends, fits: got?.offs ? got.offs.map(o => o != null && Math.abs(o) <= got.slack + .04) : null };
+}
+
+test('a hidden text is measured between two places: a side that nothing holds gets no answer, and is named', () => {
+  const texts = [0, 1, 2, 3].map(k => ({ align: 'justify', runs: [{ ...run, text: words.slice(17 * k) + ' ' + words.slice(0, 40 + 23 * k) + '.' }] })), ragged = { runs: [{ ...run, text: words }] }, tabbed = { left: 54, first: -54, align: 'justify', runs: [{ ...run, text: 'Name:\t' + words }] };
+  for (const writer of ['word', 'exact']) {
+    const d = recoverDocument(shown([...texts, ragged, tabbed, tabbed, tabbed], { writer, mode: 14 })), list = d.pages[0].paragraphs, [p] = list, left = list.find(q => q.align === 'left'), named = list.at(-1);
+    assert.equal(d.writer, writer);
+    // letters and the edge, the line's start and letters, letters on both sides
+    for (const at of [-1, 0, 6]) { const { fits } = hide(d, p, 1, at); assert.ok(fits?.[0], `${writer}: word ${at}`); assert.ok(fits.filter(Boolean).length < 4); }
+    // the black ends before the edge, or begins behind the line's start: the line ended or began elsewhere
+    assert.deepEqual(hide(d, p, 1, -1, { to: -6 }).got, { why: 'short' });
+    { const { ends, got } = hide(d, p, 1, 0, { from: 6 }); assert.equal(ends.start, null); assert.equal(got, null); }
+    // a paragraph's last line and a ragged one have no edge to end at
+    assert.equal(hide(d, p, p.rows.length - 1, -1).ends.edge, false);
+    assert.equal(hide(d, left, 1, -1).ends.edge, false);
+    // what stands behind a tab stands at its stop, however long the text before it: a label under the black, and one with more room behind it than a blank
+    const label = hide(d, named, 0, 0);
+    assert.deepEqual(label.got, { why: 'tab' }, `${writer}: ${JSON.stringify(label.got)}`);
+    assert.deepEqual(hide(d, p, 1, 6, { to: -14 }).got, { why: 'tab' });
+    assert.deepEqual(hide(d, p, 1, 6, { from: 14 }).got, { why: 'tab' });
+    // but its colon left in sight holds it, and what stands behind the tab is not asked
+    { const { got, fits } = hide(d, named, 0, 0, { keep: 1, to: .5 }); assert.ok(fits?.[0], `${writer}: ${JSON.stringify(got)}`); assert.ok(fits.filter(Boolean).length < 4); }
+  }
+});
+
+test('a kerned line, too, is asked whether any text at all leaves its letters in place', () => {
+  // (no row of everyday letters does here; what the search lays is neither kerned nor rounded anew)
+  const d = kerned(), p = d.pages.flatMap(q => q.paragraphs)[9], at = p.rows[1].row.text.trimEnd().split(/ +/).indexOf('this\u2014she'), { got, fits } = hide(d, p, 1, at);
+  assert.ok(at > 0 && fits?.[0], JSON.stringify(got));
+  assert.ok(fits.filter(Boolean).length < 3);
+});
+
+test('Word cuts by the count of its letters, the hidden ones included: lines with a cut are asked with it', () => {
+  // three paragraphs of 1,400 characters: every third line or so has a cut in it
+  const long = (words + ' ').repeat(4).slice(0, 1400), d = recoverDocument(shown([0, 10, 26].map(k => ({ align: 'justify', runs: [{ ...run, text: long.slice(k) }] })), { writer: 'word', mode: 15 })), list = d.pages[0].paragraphs;
+  let asked = 0, known = 0, without = 0;
+  for (const p of list) for (let i = 1; i < p.rows.length - 1; i++) for (const at of [3, 9]) {
+    asked++;
+    const a = hide(d, p, i, at), b = hide(d, p, i, at, { counted: false });
+    if (a.fits) { known++; assert.ok(a.fits[0], `line ${i + 1}, word ${at + 1}: ${a.got.offs[0]}`); }
+    without += !!b.fits;
+  }
+  assert.ok(known >= .95 * asked, `${known} of ${asked}`);
+  assert.ok(without <= .85 * asked, `without the count ${without}`);
+});
+
+test('the count starts anew behind a line break made by hand and behind a number of Word\'s own', () => {
+  const x = n => 'x'.repeat(n), of = (text, how) => countRuns([...text].map(c => ({ c, run, tab: c === '\t', ends: c === '\u2028' })), 15, how), cuts = (text, numbered = 0) => of(text, { numbered }).flatMap((g, i) => (g.block || (g.count && g.count % 256 === 0) ? [i] : []));
+  // where Word's own files have them (recto-eval, probes/word/BREAKS.md)
+  assert.deepEqual(cuts(x(61) + '\u2028' + x(640)), [318, 512]);
+  assert.deepEqual(cuts(x(150) + '\u2028' + x(640)), [407, 512, 768]);
+  assert.deepEqual(cuts('1.\t' + x(700), 3), [259, 515]);
+  assert.deepEqual(cuts('1.\t' + x(700)), [258, 512]);
+  // and a line by itself is counted as in its paragraph
+  const text = x(150) + '\u2028' + x(640), all = of(text);
+  for (const at of [40, 151, 300, 511, 512, 700]) of(text.slice(at), { at, from: at - all[at].count }).forEach((g, k) => assert.deepEqual([g.count, g.block], [all[at + k].count, all[at + k].block], `${at} + ${k}`));
+});
+
+test('typed numbers are told from Word\'s own by where the text behind them is cut, and the file cuts there too', () => {
+  const long = (words + ' ').repeat(3), own = [3, 0, 3, 0], d = recoverDocument(shown(own.map((numbered, k) => ({ left: 36, first: -36, align: 'justify', numbered, runs: [{ ...run, text: `${k + 1}.\t${long.slice([0, 10, 26, 4][k], 560)}` }] })), { writer: 'word', mode: 15 })), list = d.pages[0].paragraphs;
+  assert.deepEqual(list.map(p => p.numbered ?? 0), own);
+  for (const p of list) for (const r of p.rows) assert.ok(r.exact, r.row.text);
+  // (there every number is a typed one, so a new piece starts Word's count behind it, and at every 512th letter from there)
+  assert.deepEqual(toDocx(d.pages[0]).paragraphs.map(p => p.runs.map(r => r.text.length).slice(0, -1)), [[3, 512], [], [3, 512], []]);
+});
+
+test('a bar that opens a line: the line before may have been ended by hand, and then the count starts there', () => {
+  // the page with the first word of the third line under a black, once behind a break made by hand and once in running text
+  // (one where the letters behind the 256th show which of the two it was)
+  const long = (words + ' ').repeat(3), text = long.slice(4), of = at => [0, 10, 26, 43].map((k, i) => ({ align: 'justify', runs: [{ ...run, text: i ? long.slice(k, 700) : at ? text.slice(0, at) + '\u2028' + text.slice(at + 1, 640) : text.slice(0, 640) }] }));
+  for (const at of [163, 0]) {
+    const [page] = shown(of(at), { writer: 'word', mode: 15 }), row = page.rows[2], [w] = row.text.match(/\S+/), under = row.glyphs.filter(g => g.i < w.length), last = under.at(-1), bars = [[under[0].x - 1, last.x + designWidth(last.c, run) * 12 + 1]];
+    page.rows[2] = { ...row, bars, glyphs: row.glyphs.slice(w.length) };
+    const d = recoverDocument([page]), [p] = d.pages[0].paragraphs, r = p.rows[2], ends = lineEnds(d.pages[0].paragraphs, p, 2, d.margins.left);
+    assert.ok(p.rows.length > 5, 'the line is one of the paragraph');
+    const got = tryBar(page.rows[2], 0, [w, ...LIKE].map(t => t + ' '), d, { run, right: p.right, start: ends.start, to: ends.to, blanks: r.blanks, counted: r.counted });
+    assert.ok(got?.offs && Math.abs(got.offs[0]) <= got.slack + .04, `${at ? 'behind a break' : 'in running text'}: ${JSON.stringify(got)}, counted ${JSON.stringify(r.counted)}`);
+  }
+});
+
+test('without a grid lines start a little apart, and say themselves where, and where they end', () => {
+  // as converters write them: up to a twentieth of a point off
+  const off = k => [0, .035, -.03, .02, -.04][k % 5], texts = [0, 1, 2, 3].map(k => ({ align: 'justify', runs: [{ ...run, text: words.slice(17 * k) + ' ' + words.slice(0, 40 + 23 * k) + '.' }] }));
+  const d = recoverDocument(shown(texts, { writer: 'exact', mode: 14, off })), list = d.pages[0].paragraphs, rows = list.flatMap(p => p.rows);
+  assert.equal(d.writer, 'exact');
+  assert.ok(rows.filter(r => r.exact).length >= .95 * rows.length, `${rows.filter(r => r.exact).length} of ${rows.length}`);
+  let asked = 0, right = 0;
+  for (const p of list) for (let i = 1; i < p.rows.length - 1; i++) for (const at of [-1, 0, 5]) { const { fits } = hide(d, p, i, at); asked++; right += !!fits?.[0]; }
+  assert.ok(right >= .95 * asked, `${right} of ${asked}`);
+});
+
+test('a face the tables do not have is asked by the widths its font brings', () => {
+  // (the fixture has the letters its own words need: no q, x or z)
+  const face = { family: 'Georgia', sizePt: 11 }, dress = r => dressed({ glyphs: [{ run: r }] }, null, faces).glyphs[0].run, plainer = 'every good boy does fine while nobody minds the small print of an old contract; it was signed on Monday, and the brown dog ran over the hill. '.repeat(3).trim();
+  const texts = [0, 6, 11].map(k => ({ align: 'justify', runs: [{ ...dress(face), text: plainer.slice(k) }] }));
+  const d = recoverDocument(shown(texts, { writer: 'word', mode: 15, faces: face }), { faces }), [p] = d.pages[0].paragraphs;
+  assert.equal(d.writer, 'word');
+  // (the row as the page has it: its runs know nothing of widths)
+  const bare = { ...d, faces, pages: d.pages }, r = p.rows[1], plain = { ...r, row: { ...r.row, glyphs: r.row.glyphs.map(g => ({ ...g, run: face })) } }, { fits } = hide(bare, { ...p, rows: p.rows.map(q => (q === r ? plain : q)) }, 1, 5);
+  assert.ok(fits?.[0], 'the hidden word fits');
+});
+
+test('a line stretched to twice its blanks has one between its words, not two', () => {
+  const wide = c => designWidth(c, run) * 12, text = 'lazy dog and every good boy does fine', row = { text: '', glyphs: [], bars: [] };
+  let x = 72;
+  // as a grid of 300 dots shows it: the gaps are not all alike, and one stands out
+  [...text].forEach((c, i) => { if (c === ' ') { row.text += '  '; x += [6, 5.8, 6, 5.6, 6.1, 5.9, 6][[...text.slice(0, i)].filter(q => q === ' ').length % 7]; return; } row.glyphs.push({ c, i: row.text.length, x, run }); row.text += c; x += wide(c); });
+  assert.equal(recount(row).text, text);
 });
 
 test('known lines break where they are known to; a word longer than the line starts its own and is cut by letters', () => {

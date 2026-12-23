@@ -718,7 +718,8 @@ for the affidavit as measured then. Two things are known since:
   `../recto-eval/probes/word/SOURCE.md`). The rule above is complete now for
   plain text: the line goes into the file in pieces, and each piece starts on
   the device layout again. A piece starts where the style changes, at tabs and
-  hyphens, every 256 characters of a run, and wherever two editing sessions of
+  hyphens, every 256 characters of a run ([where that count
+  starts](#words-count)), and wherever two editing sessions of
   the document meet, a seam the page does not show. `engine/word-line.mjs`
   lays whole paragraphs so, mixed styles, indents, tabs and pictures in the line
   included: every letter of 57 generated documents to the file's last digit
@@ -755,6 +756,25 @@ for the affidavit as measured then. Two things are known since:
   fit on 99.7 % of 378 filled lines and 99.2 % of 483 starts, about 1 % of names
   do. A ragged line has no such edge, and asked all the same it is wrong more often
   than right.
+- <a id="words-count"></a>**Where Word's count of 256 starts** (2026-12-23,
+  `../recto-eval/probes/word/BREAKS.md`). Besides a new run and a tab: behind a line break
+  made by hand, behind a number Word sets by itself, which is no text of the paragraph (a
+  typed one is), and at the top of a page. The cuts at every 512th letter stay where they
+  are. On fresh probes 121 of 126 telling lines come back so, 73 without the break.
+  `countRuns` counts by it. Typed or not, the page shows a number by where the text behind
+  it is cut, one letter apart (`numbered`).
+- **A hidden text has a width only between two places that are known** (2026-12-23).
+  `tryBar` takes letters for one only right beside the black and not behind a tab, an edge
+  or a start only if the black reaches it, and says why it does not answer otherwise.
+  With them it asks first whether any text at all leaves every letter where it is
+  (`anyText`: all widths around the gap, all roundings, all counts), and lays the line with
+  the cuts of the paragraph's count, hidden letters included. On 28 Word documents nobody
+  had seen, bars painted on: 516 of 549 answered (417 before), the hidden word fits on
+  all of them and about 1 % of others; with one place none of 353 is answered (140 before).
+- **Without a grid the lines of one document start up to .045 pt apart** (converters
+  write them so), and end where they end: over 1,868 filled lines the two do not move
+  together (correlation -.08). So a start is taken from the lines' own starts, and a bar
+  that opens a line may start so far off.
 - **A layout without a grid fills a line by the STATED widths.** Where every
   letter stands by the font's own advance (`exact`), the blanks of a justified
   line take what the widths in 1/1000 em leave, not the advances at the size:
