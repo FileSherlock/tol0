@@ -267,9 +267,9 @@ test('a hidden text is measured between two places: a side that nothing holds ge
     assert.equal(hide(d, left, 1, -1).ends.edge, false);
     // what stands behind a tab stands at its stop, however long the text before it: a label under the black, and one with more room behind it than a blank
     const label = hide(d, named, 0, 0);
-    assert.deepEqual(label.got, { why: 'tab' }, `${writer}: ${JSON.stringify(label.got)}`);
-    assert.deepEqual(hide(d, p, 1, 6, { to: -14 }).got, { why: 'tab' });
-    assert.deepEqual(hide(d, p, 1, 6, { from: 14 }).got, { why: 'tab' });
+    assert.deepEqual(label.got, { why: 'tab', side: 'right' }, `${writer}: ${JSON.stringify(label.got)}`);
+    assert.deepEqual(hide(d, p, 1, 6, { to: -14 }).got, { why: 'tab', side: 'right' });
+    assert.deepEqual(hide(d, p, 1, 6, { from: 14 }).got, { why: 'tab', side: 'left' });
     // but its colon left in sight holds it, and what stands behind the tab is not asked
     { const { got, fits } = hide(d, named, 0, 0, { keep: 1, to: .5 }); assert.ok(fits?.[0], `${writer}: ${JSON.stringify(got)}`); assert.ok(fits.filter(Boolean).length < 4); }
   }
