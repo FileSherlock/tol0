@@ -261,6 +261,24 @@ test('where in a quarter the text starts decides which letters round up', () => 
   assert.ok(v.rows.match >= 3, 'the tails were judged');
 });
 
+// Of a pen that is already as wrong as the best one so far the count stops. A
+// trace is only taken of whole counts, so with one nothing is cut short.
+test('the shortcut changes no answer: a list judged with it and in full', () => {
+  const set = testSet(), names = [];
+  const add = t => { names.push(t); if (t.length < 7) for (const c of 'AÆDB') if ((names.length * 7 + t.length) % 3 || t.length < 3) add(t + c); };
+  for (const c of 'AÆDB') add(c);
+  const some = names.filter((t, i) => i % 11 === 0 || t.length === 6).slice(0, 400), seen = {};
+  for (const [hidden, E, xe] of [['ABABAB', 187, 32], ['ÆBABAB', 74, 31], ['DBABAD', 187, 30], ['BABABA', 128, 33]]) {
+    const { page, det, boxObj, line, neighbours } = rowPage(set, hidden, E, xe), opts = { explained: [neighbours] };
+    for (const t of some) {
+      const short = Hy.testHypothesis(page, det, set, line, boxObj, t, opts);
+      assert.deepStrictEqual(short, Hy.testHypothesis(page, det, set, line, boxObj, t, { ...opts, trace: [] }), t);
+      seen[short.verdict] = (seen[short.verdict] || 0) + 1;
+    }
+  }
+  assert.ok(seen.consistent && seen.contradicted > 100, JSON.stringify(seen));
+});
+
 test('a grey the page has nowhere stands for the next one it has', () => {
   const set = testSet(), P = rowPage(set, 'ABABAB', 187, 32), g = P.page.gray, i = [...g.keys()].find(k => k % P.page.w === 32 && k > 15 * P.page.w && k < 20 * P.page.w && g[k] < 187), v = g[i];
   for (let k = 0; k < g.length; k++) if (g[k] >= v && g[k] <= v + 2) g[k] = v + 3;
