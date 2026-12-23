@@ -131,7 +131,9 @@ test('indented wrapping and justification preserve every text offset', () => {
       const result = paragraph({ text: sample, mode, width: 100 });
       assert.equal(result.lines.map(l => l.text).join(''), sample);
     }
-    assert.equal(paragraph({ text: 'oversize', mode, width: 1 }).status, 'unsupported');
+    // a word longer than the line: Word breaks it letter by letter. The old mode does not lay it
+    const narrow = paragraph({ text: 'oversize', mode, width: 1 });
+    assert.deepEqual(narrow.lines?.map(l => l.text).join('|'), mode === 'word' ? 'o|v|e|r|s|i|z|e' : undefined);
   }
 });
 

@@ -204,7 +204,7 @@ test('a line ended by hand goes on below, also when nothing is typed there yet',
 test('what the engine cannot lay it refuses', () => {
   const run = { family: 'Times New Roman', sizePt: 12 }, column = { origin: 72, width: 468 };
   assert.equal(layParagraph({ runs: [{ ...run, text: '\u4e2d and more' }] }, column).status, 'unsupported');
-  assert.equal(layParagraph({ runs: [{ ...run, text: 'x'.repeat(200) }] }, column).reason, 'A word is wider than the column.');
+  assert.equal(layParagraph({ runs: [{ ...run, text: 'x' }], left: 500 }, column).reason, 'This paragraph needs more room.');
   assert.equal(layParagraph({ runs: [{ ...run, text: 'x' }] }, column, 'nobody').reason, 'Unknown writer.');
   assert.equal(statedWidth(.2294921875, 'i', { family: 'Calibri' }), 230);
   assert.ok(Object.keys(WRITERS).includes('exact'));

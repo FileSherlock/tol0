@@ -700,7 +700,8 @@ for the affidavit as measured then. Two things are known since:
   1/4096 pt (older modes give the remainder to the first spaces, mode 15
   truncates the running share), and mode 15 takes one more word where the
   spaces shrink by no more than a quarter and by less than half the stretch
-  that leaving it out would cost. The PDF's 1/1000-em widths are put right by
+  that leaving it out would cost (the whole rule, in the numbers Word uses:
+  "Where a justified line breaks" below). The PDF's 1/1000-em widths are put right by
   a `TJ` number once 3/1000 em is owed, cut towards zero — which is why the
   same word gets different adjustments at different starts, and why the file's
   pen lags the layout by up to a pixel at a line's end. Every advance and
@@ -766,6 +767,23 @@ for the affidavit as measured then. Two things are known since:
   its first line is measured from the tab. A page of such paragraphs: 24 of 24 lines
   instead of 5. Of 10,330 documents of the bulk read 10 come back with more lines
   (+121), 2 with fewer (2 each), none under another writer.
+
+- **Where a justified line breaks** (2026-12-23, `../recto-eval/probes/word/BREAKS.md`).
+  Word squeezes one word more into a line in mode 15 if a quarter of its blanks holds
+  what is lacking, and if the share of that quarter it uses is at most the share of half
+  the blanks it would have to stretch without the word. Both shares are whole thousandths,
+  the widths whole numbers of 1/4096 pt, and a tie takes the word (`takesWord`). Every
+  plainer reading fails on some of 220 unseen lines at the tipping point; this one on none,
+  nor on 1,080 unseen paragraphs. In older modes a line is never wider than its column.
+  So the breaks say which mode a page has, and they are asked: a layout without a printer
+  grid used to be taken for mode 15 because nothing else was tried.
+- **Kerned text and ligatures are laid too.** Word's new documents have both since 2023.
+  The pairs are the font's (GPOS once ligatures are on and the font has it, else the `kern`
+  table), a ligature is one glyph, and on the grid such text goes by plainly rounded design
+  widths, no longer by Windows'. The fonts stay outside: a caller brings `faces`.
+- **Margin and indent go on the printer grid each by itself** (`placeUnits`): 479 of 479 line
+  starts and 80 of 80 tab stops. Their sum is a unit off wherever neither is a whole unit, as
+  with 2.5 cm margins and 1.25 cm indents.
 
 **Re-measure:** `node lab/write-test.mjs lab/out/<doc>.read.json` in Recto —
 the `engine` row is this learner; `stock` is the set's hmtx. The rule:
