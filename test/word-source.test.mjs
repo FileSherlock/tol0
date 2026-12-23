@@ -375,3 +375,29 @@ test('an end nothing bears out is not one: a ragged paragraph, a lone filled lin
   const { row } = list[0].rows[0], g = row.glyphs;
   assert.equal(tryTexts({ ...row, glyphs: g.slice(0, -5) }, g.length - 5, [' abc'], 'word', { run, edge: 540 }), null);
 });
+
+// A court filing: every paragraph numbered, the number indented, the lines
+// after it back at the margin, everything justified and double spaced. Only the
+// last lines of its paragraphs come back before the edge is known, and none of
+// them stands above another.
+test('numbered justified paragraphs come back, and a bar at the end of a first line is measured from the tab', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, said = [words.slice(0, 236), words.slice(10, 260), words.slice(4, 251), words.slice(20, 262), words.slice(16, 249)].map(t => t.trim());
+  const filing = said.map((t, n) => ({ align: 'justify', first: 36, tabs: [{ at: 72, align: 'left' }], runs: [{ ...run, text: `${20 + n}.\t${t}` }] }));
+  const others = ['quite brown', 'gusty brawl', 'plain green', 'white crane', 'old man', 'a', 'silver spoon'];
+  for (const writer of ['exact', 'word']) {
+    const [page] = seenBack(filing, { origin: 72, width: 468 }, writer, { pitch: 27.6, gap: 0 }), d = recoverDocument([page]), list = d.pages[0].paragraphs;
+    assert.deepEqual([d.writer, d.margins.left, Math.round(d.margins.edge)], [writer, 72, 540]);
+    assert.deepEqual(list.map(p => [p.align, p.left, p.first, p.label, p.tabs.map(t => t.at)]), filing.map((_, n) => ['justify', 0, 36, `${20 + n}.`, [72]]));
+    assert.ok(list.every(p => p.rows.every(r => r.exact)), `${writer}: every line`);
+    // the last word of the first line of the second paragraph under a bar
+    const k = page.rows.findIndex(r => r.text.startsWith('21.')), row = page.rows[k], text = row.text.match(/\S+$/)[0], from = row.text.length - text.length, own = row.glyphs.filter(g => g.i >= from);
+    const hidden = { ...row, text: row.text.slice(0, from).trimEnd(), glyphs: row.glyphs.filter(g => g.i < from), bars: [[own[0].x - .5, 540.5]] };
+    const b = recoverDocument([{ ...page, rows: page.rows.with(k, hidden) }]), ps = b.pages[0].paragraphs, p = ps.find(q => q.label === '21.');
+    const ends = lineEnds(ps, p, 0, b.margins.left);
+    assert.equal(ends.edge, true);
+    const got = tryBar(p.rows[0].row, hidden.glyphs.length, [text, ...others].map(t => ` ${t}`), b, { run, right: p.right });
+    assert.ok(got && Math.abs(got.offs[0]) <= got.slack + .04, `${writer}: "${text}" fits`);
+    const wrong = others.filter((t, i) => t !== text && Math.abs(got.offs[i + 1]) <= got.slack + .04);
+    assert.ok(wrong.length <= 1, `${writer}: ${wrong}`);
+  }
+});

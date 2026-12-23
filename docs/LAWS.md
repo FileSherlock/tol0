@@ -758,6 +758,14 @@ for the affidavit as measured then. Two things are known since:
   letter stands by the font's own advance (`exact`), the blanks of a justified
   line take what the widths in 1/1000 em leave, not the advances at the size:
   2,614 of 3,559 justified lines come back so, 99 the other way.
+- **Where the text ends, on a justified page** (2026-12-23): a filled line comes back
+  only once the edge is known, so the lines that come back first are the last ones of
+  the paragraphs, and no two of them follow each other. Then all lines are asked for the
+  edge. In a filing's numbered paragraph the number stands indented and the lines after it
+  start at the margin; only the blanks behind the number's tab are stretched, so a bar in
+  its first line is measured from the tab. A page of such paragraphs: 24 of 24 lines
+  instead of 5. Of 10,330 documents of the bulk read 10 come back with more lines
+  (+121), 2 with fewer (2 each), none under another writer.
 
 **Re-measure:** `node lab/write-test.mjs lab/out/<doc>.read.json` in Recto —
 the `engine` row is this learner; `stock` is the set's hmtx. The rule:
