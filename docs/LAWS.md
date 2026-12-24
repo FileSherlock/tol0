@@ -771,6 +771,17 @@ for the affidavit as measured then. Two things are known since:
   the cuts of the paragraph's count, hidden letters included. On 28 Word documents nobody
   had seen, bars painted on: 516 of 549 answered (417 before), the hidden word fits on
   all of them and about 1 % of others; with one place none of 353 is answered (140 before).
+- **No text proves its own line** (2026-12-24). For a day a filled line that no made-up row
+  held was taken on the word of the texts asked about: then in a list of names one that fits
+  by chance proves the line and is the one that fits, and a name asked alone can get another
+  answer than in the list. Now such a line is asked with many more made-up rows (200 for each
+  twentieth of a point instead of 12), and what is said of a text does not depend on the
+  others. Simulated lines with the edge known, 480 made-up names: 442 of 462 answered, the
+  hidden name fits on all of them; 12 of the others had been proven by a stranger alone.
+  Blanks inside the letters of `anyText` find no more lines and let more wrong edges pass.
+- **What the line's own blanks are wide is no tab** (2026-12-24). In a narrow justified column
+  a blank can be 40 pt wide. The gap beside a black is held against the blanks in sight, not
+  against the font's; where a filled line shows none it is not asked.
 - **Without a grid the lines of one document start up to .045 pt apart** (converters
   write them so), and end where they end: over 1,868 filled lines the two do not move
   together (correlation -.08). So a start is taken from the lines' own starts, and a bar

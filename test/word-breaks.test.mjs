@@ -275,6 +275,53 @@ test('a hidden text is measured between two places: a side that nothing holds ge
   }
 });
 
+// a justified line by itself, one word of it under a black: what may stand there
+// (wrong: the edge the engine is told is so many points off; dark: the black ends so much before the word does)
+function* hidden(width, { wrong = 0, dark = 0 } = {}) {
+  const at = { origin: 72, width }, { lines } = layParagraph({ align: 'justify', runs: [{ ...run, text: words }] }, { ...at, mode: 14 }, 'word');
+  for (const line of lines.slice(0, -1)) {
+    const t = words.slice(line.from, line.to).trimEnd();
+    for (const { 0: word, index: from } of t.matchAll(/[a-z]{4,}/g)) {
+      const to = from + word.length;
+      if (!from || to >= t.length || t[to] !== ' ' || t[from - 1] !== ' ') continue;
+      const glyphs = [...t].flatMap((c, i) => (c === ' ' || (i >= from && i < to) ? [] : [{ c, i, x: seen(line.pens[i]), run }]));
+      const ask = (texts, only = () => true) => { const own = glyphs.filter(only); return tryBar({ text: t.slice(0, from) + ' '.repeat(word.length) + t.slice(to), glyphs: own, bars: [[line.pens[from] - .3 + dark, line.pens[to] + .3 - dark]] }, own.findIndex(g => g.i > from), texts.map(w => ` ${w} `), { writer: 'word', margins: { left: 72, edge: 72 + width + wrong, mode: 14 } }, { run, justified: true }); };
+      yield { word, ask, t, from, to, blank: line.pens[to + 1] - line.pens[to] };
+    }
+  }
+}
+test('no text proves its own line: what is said of one does not depend on which others are asked', () => {
+  let asked = 0, laid = 0;
+  for (const width of [440, 453, 467]) for (const { word, ask } of hidden(width)) {
+    const others = LIKE.filter(w => w !== word), all = ask([word, ...others]), without = ask(others), alone = ask([word]);
+    asked++;
+    assert.deepEqual([!!without?.offs, !!alone?.offs], [!!all?.offs, !!all?.offs], `${word}, ${width}`);
+    if (!all?.offs) continue;
+    laid++;
+    assert.ok(Math.abs(all.offs[0]) <= all.slack, word);
+    assert.equal(alone.offs[0], all.offs[0]);
+    assert.deepEqual(without.offs, all.offs.slice(1));
+  }
+  assert.ok(asked > 40 && laid >= .95 * asked, `${laid} of ${asked}`);
+});
+
+test('a justified line\'s wide blanks are no tab, also where its edge is not known; a gap wider than they are is one', () => {
+  let widest = 0, asked = 0;
+  for (const wrong of [0, 3, 12]) for (const { word, ask, blank, t, from, to } of hidden(150, { wrong })) {
+    const got = ask([word]);
+    assert.ok(!got?.why, `${word}, blank ${blank}, edge ${wrong} off: ${JSON.stringify(got)}`);
+    widest = Math.max(widest, blank);
+    asked++;
+    // with no blank in sight nothing says how wide one is here
+    const near = g => g.i >= t.lastIndexOf(' ', from - 2) + 1 && g.i < (t.indexOf(' ', to + 1) + 1 || Infinity);
+    assert.ok(!ask([word], near)?.why, word);
+  }
+  assert.ok(asked > 20 && widest > 8, `${asked}, ${widest}`);
+  let tabs = 0;
+  for (const { word, ask, t, from, to } of hidden(467, { dark: 14 })) if (word.length > 4) { tabs++; assert.deepEqual(ask([word]), { why: 'tab', side: 'both' }, `${word} in ${t.slice(from - 9, to + 9)}`); }
+  assert.ok(tabs > 4);
+});
+
 test('a kerned line, too, is asked whether any text at all leaves its letters in place', () => {
   // (no row of everyday letters does here; what the search lays is neither kerned nor rounded anew)
   const d = kerned(), p = d.pages.flatMap(q => q.paragraphs)[9], at = p.rows[1].row.text.trimEnd().split(/ +/).indexOf('this\u2014she'), { got, fits } = hide(d, p, 1, at);
