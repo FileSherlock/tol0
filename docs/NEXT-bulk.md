@@ -360,8 +360,5 @@ on a few hundred corpus documents (leave out pages marked `budget`).
 
 ## Open
 
-- Recto's copies of `engine/blindocr.js` and `engine/ocr-engine.js` are stale
-  (`npm run sync:recto:check`). Not synced — that is the user's call.
-- Nothing from this work is pushed.
 - `fixtures/corpus/EFTA00173953.pdf` is gitignored (the memo is public, but not
   ours to redistribute here); the `fbimemo` gate entry skips without it.
