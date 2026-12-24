@@ -104,8 +104,10 @@ test('a word hidden anywhere in that document\'s filled lines fits wherever an a
       wrong += got.offs.slice(1).filter(fits).length;
     }
   }
-  // (Word cuts its text every 256 characters, the hidden ones counted: with that known nearly every line can be asked)
-  assert.ok(n.end >= 17 && n.start >= 23 && n.middle >= 19, JSON.stringify(n));
+  // (Word cuts its text every 256 characters, the hidden ones counted: with that known nearly every line can be asked.
+  // One at a line's start is not: three wide letters, .093 pt off where .101 is the most, fit between the steps
+  // the calculation goes in; rows of random letters happened to hold it)
+  assert.ok(n.end >= 17 && n.start >= 22 && n.middle >= 19, JSON.stringify(n));
   assert.ok(wrong <= .04 * tried, `${wrong} of ${tried} others`);
 });
 
@@ -276,16 +278,17 @@ test('a hidden text is measured between two places: a side that nothing holds ge
 });
 
 // a justified line by itself, one word of it under a black: what may stand there
-// (wrong: the edge the engine is told is so many points off; dark: the black ends so much before the word does)
-function* hidden(width, { wrong = 0, dark = 0 } = {}) {
-  const at = { origin: 72, width }, { lines } = layParagraph({ align: 'justify', runs: [{ ...run, text: words }] }, { ...at, mode: 14 }, 'word');
+// (wrong: the edge the engine is told is so many points off; move: the letters behind the black stand so far off;
+// dark: the black ends so much before the word does)
+function* hidden(width, { wrong = 0, dark = 0, move = 0, writer = 'word', mode = 14 } = {}) {
+  const at = { origin: 72, width }, { lines } = layParagraph({ align: 'justify', runs: [{ ...run, text: words }] }, { ...at, mode }, writer);
   for (const line of lines.slice(0, -1)) {
     const t = words.slice(line.from, line.to).trimEnd();
     for (const { 0: word, index: from } of t.matchAll(/[a-z]{4,}/g)) {
       const to = from + word.length;
       if (!from || to >= t.length || t[to] !== ' ' || t[from - 1] !== ' ') continue;
-      const glyphs = [...t].flatMap((c, i) => (c === ' ' || (i >= from && i < to) ? [] : [{ c, i, x: seen(line.pens[i]), run }]));
-      const ask = (texts, only = () => true) => { const own = glyphs.filter(only); return tryBar({ text: t.slice(0, from) + ' '.repeat(word.length) + t.slice(to), glyphs: own, bars: [[line.pens[from] - .3 + dark, line.pens[to] + .3 - dark]] }, own.findIndex(g => g.i > from), texts.map(w => ` ${w} `), { writer: 'word', margins: { left: 72, edge: 72 + width + wrong, mode: 14 } }, { run, justified: true }); };
+      const glyphs = [...t].flatMap((c, i) => (c === ' ' || (i >= from && i < to) ? [] : [{ c, i, x: seen(line.pens[i] + (i >= to ? move : 0)), run }]));
+      const ask = (texts, only = () => true) => { const own = glyphs.filter(only); return tryBar({ text: t.slice(0, from) + ' '.repeat(word.length) + t.slice(to), glyphs: own, bars: [[line.pens[from] - .3 + dark, line.pens[to] + .3 - dark]] }, own.findIndex(g => g.i > from), texts.map(w => ` ${w} `), { writer, margins: { left: 72, edge: 72 + width + wrong, mode } }, { run, justified: true }); };
       yield { word, ask, t, from, to, blank: line.pens[to + 1] - line.pens[to] };
     }
   }
@@ -303,6 +306,16 @@ test('no text proves its own line: what is said of one does not depend on which 
     assert.deepEqual(without.offs, all.offs.slice(1));
   }
   assert.ok(asked > 40 && laid >= .95 * asked, `${laid} of ${asked}`);
+});
+
+test('whether a line has room for a text is calculated: right lines are asked, lines whose letters or edge are a little off are not', () => {
+  // (a quarter of a point is what a blank more in the text can look like: some lines pass with it)
+  for (const [writer, mode] of [['word', 14], ['word-printed', 15], ['classic-printed', 14], ['classic-distiller', 14], ['exact', 14]]) {
+    const count = how => { let asked = 0, laid = 0, right = 0; for (const width of [440, 453, 467]) for (const { word, ask } of hidden(width, { writer, mode, ...how })) { const got = ask([word]); asked++; if (got?.offs) { laid++; right += Math.abs(got.offs[0]) <= got.slack; } } return { asked, laid, right }; };
+    const { asked, laid, right } = count({});
+    assert.ok(asked > 100 && laid >= .9 * asked && right === laid, `${writer}: ${laid} of ${asked}, ${right} right`);
+    for (const [how, most] of [[{ move: .24 }, .3], [{ move: -.4 }, .12], [{ wrong: .6 }, .12], [{ wrong: 1.5 }, .12]]) { const n = count(how); assert.ok(n.laid <= most * n.asked, `${writer}, ${JSON.stringify(how)}: ${n.laid} of ${n.asked}`); }
+  }
 });
 
 test('a justified line\'s wide blanks are no tab, also where its edge is not known; a gap wider than they are is one', () => {
@@ -323,7 +336,6 @@ test('a justified line\'s wide blanks are no tab, also where its edge is not kno
 });
 
 test('a kerned line, too, is asked whether any text at all leaves its letters in place', () => {
-  // (no row of everyday letters does here; what the search lays is neither kerned nor rounded anew)
   const d = kerned(), p = d.pages.flatMap(q => q.paragraphs)[9], at = p.rows[1].row.text.trimEnd().split(/ +/).indexOf('this\u2014she'), { got, fits } = hide(d, p, 1, at);
   assert.ok(at > 0 && fits?.[0], JSON.stringify(got));
   assert.ok(fits.filter(Boolean).length < 3);

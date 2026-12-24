@@ -5,7 +5,7 @@
   "description": "Read government documents at tolerance 0 \u2014 every line certified, never sampled.",
   "license": "MIT",
   "scripts": {
-    "test": "node test/test.js && node test/engine.test.js && node test/render.test.js && node test/hypothesis.test.js && node test/ftraster.test.js && node test/bulk.test.js && node test/b64.test.js && node test/synth.test.js && node --test test/producer-rule.test.mjs test/word-layout.test.mjs test/word-composite.test.mjs test/word-kerning.test.mjs test/word-source.test.mjs test/word-breaks.test.mjs",
+    "test": "node test/test.js && node test/engine.test.js && node test/render.test.js && node test/hypothesis.test.js && node test/ftraster.test.js && node test/bulk.test.js && node test/b64.test.js && node test/synth.test.js && node --test test/producer-rule.test.mjs test/word-layout.test.mjs test/word-composite.test.mjs test/word-kerning.test.mjs test/word-source.test.mjs test/word-breaks.test.mjs test/word-gap.test.mjs",
     "test:engine": "node test/engine.test.js",
     "certify:ftclone": "node ftclone/certify.mjs",
     "certify:render": "node ftclone/certify-render.mjs",

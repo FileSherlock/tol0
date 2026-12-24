@@ -767,7 +767,7 @@ for the affidavit as measured then. Two things are known since:
   `tryBar` takes letters for one only right beside the black and not behind a tab, an edge
   or a start only if the black reaches it, and says why it does not answer otherwise.
   With them it asks first whether any text at all leaves every letter where it is
-  (`anyText`: all widths around the gap, all roundings, all counts), and lays the line with
+  (`hasRoom`, below), and lays the line with
   the cuts of the paragraph's count, hidden letters included. On 28 Word documents nobody
   had seen, bars painted on: 516 of 549 answered (417 before), the hidden word fits on
   all of them and about 1 % of others; with one place none of 353 is answered (140 before).
@@ -777,10 +777,48 @@ for the affidavit as measured then. Two things are known since:
   answer than in the list. Now such a line is not asked, and what is said of a text does not
   depend on the others. Simulated lines with the edge known, 480 made-up names: 411 of 462
   answered, the hidden name fits on all of them; 12 of the others had been proven by a
-  stranger alone. Open: to calculate whether any text can leave the letters where they are,
-  in place of trying made-up rows. Two things tried: 200 rows for each twentieth of a point
-  instead of 12 answer 442 (taken out again: more luck, no more understanding); blanks inside
-  the letters of `anyText` find no more than that and let more wrong edges pass.
+  stranger alone.
+- **What a hidden text leaves its line is three numbers** (2026-12-24): how wide it is, by
+  how many units the grid has rounded it, and how many letters it has. Two texts with the
+  same three leave the same line. So whether a line can be measured by is calculated, and
+  no letters are drawn at random for it (`hasRoom` in `word-rows.mjs`, `word-gap.mjs`):
+  1. Go through the widths around the gap in even steps (.005 to .02 pt), and for each through
+     the likely roundings and counts. Lay the line with each by the writer's own rule, the hidden
+     letters all alike but for their rounding.
+  2. Where every letter in sight stands where the page has it, that width is possible.
+  3. Add the possible widths up, each for as much as rows of letters have it. Letters come
+     in steps (Times: 1/18 em, .67 pt at 12 pt), so not every width is as likely:
+     `p(w) = sum over the letters c of frequency(c) * p(w - width(c))`, `p(0) = 1`.
+  4. The line is asked if the sum, the room for a text, is at least .0003 pt.
+
+  Without a printer's grid only the width is left. There the line's start and what
+  each blank is wider are the only two unknowns, each letter keeps them between two straight
+  lines, and the line is asked if a piece of the plane is left (`plainHolds`).
+  Distiller spaces the letters before the bar by the hidden ones too, and a single unit more can
+  change that a lot. Some rounding then holds by luck in nearly every line, so there it takes
+  more room: .003 pt inside a line, .008 pt at its end.
+
+  31,882 bars painted on lines of the archive whose text is known, random rows → calculated:
+
+  | | bars | asked | hidden text fits | others fit | ms a bar |
+  |---|---|---|---|---|---|
+  | no grid | 24,556 | 21,086 → 21,088 | 20,878 → 20,880 | 1.01 → 1.01 % | 5.9 → 2.6 |
+  | printer grid | 5,582 | 4,776 → 4,768 | 4,627 → 4,635 | .74 → .74 % | 15.2 → 13.0 |
+  | Distiller | 1,744 | 1,464 → 1,470 | 1,424 → 1,429 | .86 → .85 % | 26 → 75 |
+
+  A line whose letters or edge are a little wrong is asked no more often: with the letters behind
+  the bar .24 pt off 45 → 46 of 430 filled lines on a grid, with .4 pt 7 → 8; with the edge .3 pt
+  off 895 → 891 of 1,464 lines on a grid, with .6 pt 894 → 873. (Distiller's filled lines by
+  themselves: 65 → 78 and 75 → 65 of 238.) An edge .3 pt off cannot be seen where the
+  bar ends the line: it looks like a text that much wider.
+
+  Tried, and no use: asking only whether ANY width, rounding and spacing would do, all cuts
+  through the plane of the two worked out exactly. It loses no right line, but with the letters
+  .24 pt off it takes 105 of 133 Distiller lines (3 with the random rows) and 61 of 280 printed
+  ones (40): that something is possible says little, how much room there is says it. Bounds on
+  Distiller's spacing, on how far its pen runs off, and on where its pieces end do not mend that.
+  One count in place of nine loses 33 of 789 right lines, finer widths bring none of them back.
+  The .015 pt beside the page's own tolerance (`SURE`) stays: without it 1,342 right lines go.
 - **What the line's own blanks are wide is no tab** (2026-12-24). In a narrow justified column
   a blank can be 40 pt wide. The gap beside a black is held against the blanks in sight, not
   against the font's; where a filled line shows none it is not asked.

@@ -261,7 +261,8 @@ engine/     the DOM-free matcher: ink bands, baseline pin, the composite-aware
             word-tables.mjs the widths; word-text.mjs the entrance for a
             text tool, old Word through Distiller included).
             word-source.mjs goes back: from the pens of a read page to
-            the Word document behind it (word-rows.mjs one line of it),
+            the Word document behind it (word-rows.mjs one line of it, word-gap.mjs what a
+            hidden text leaves its line),
             word-docx.mjs writes that as a .docx — LAWS §10. A page that
             was printed to a PDF instead (through a driver, or Adobe's
             Distiller: distiller-line.mjs) is told apart from one Word

@@ -76,7 +76,7 @@ function place(src, dst) {
 // each has the files it needs; word_source is skipped where it is not there.
 const WORD = {
   text_tool: ['word-layout.mjs', 'word-line.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-text.mjs'],
-  word_source: ['word-layout.mjs', 'word-line.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-rows.mjs', 'word-source.mjs', 'word-docx.mjs'],
+  word_source: ['word-layout.mjs', 'word-line.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-rows.mjs', 'word-gap.mjs', 'word-source.mjs', 'word-docx.mjs'],
 };
 if (layout.kind === 'static') for (const [plugin, files] of Object.entries(WORD)) {
   const home = join(o.recto, 'web', 'plugins', plugin), dir = join(home, 'engine');
