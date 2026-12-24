@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { takesWord } from '../engine/word-layout.mjs';
-import { countRuns, designWidth, layParagraph, placeUnits, projector } from '../engine/word-line.mjs';
+import { countRuns, designWidth, kernedIn, layParagraph, placeUnits, projector } from '../engine/word-line.mjs';
 import { dressed, facesFrom, lineEnds, recoverDocument, toDocx, tryBar } from '../engine/word-source.mjs';
 import { recount } from '../engine/word-rows.mjs';
 import { docx } from '../engine/word-docx.mjs';
@@ -339,6 +339,31 @@ test('a kerned line, too, is asked whether any text at all leaves its letters in
   const d = kerned(), p = d.pages.flatMap(q => q.paragraphs)[9], at = p.rows[1].row.text.trimEnd().split(/ +/).indexOf('this\u2014she'), { got, fits } = hide(d, p, 1, at);
   assert.ok(at > 0 && fits?.[0], JSON.stringify(got));
   assert.ok(fits.filter(Boolean).length < 3);
+});
+
+test('before mode 15 nothing is kerned with a hyphen or a dash, on the page as under a bar', () => {
+  const list = { 'r|-': -.02001953125, '\u2019|s': -.05517578125, ' |V': -.01806640625, 'V|a': -.11083984375, 'r|g': -.01806640625, ' |W': -.01806640625, 'W|e': -.080078125, 'r|\u2019': .037109375 }, kern = (a, b) => list[`${a}|${b}`] ?? 0;
+  // a line of made-up words as Word 365 laid it in mode 14, and where its PDF has the letters
+  const text = 'those war-always Kyoto Kyoto\u2019s with. Vargas other but (so our) and/or of Wendell Parker\u2019s on', own = { ...run, kern, ligature: () => null };
+  const word = [70.824,74.16,80.16,86.16,90.828,100.332,108.996,114.252,118.22,122.3,127.58,130.916,139.58,144.86,150.86,159.728,168.392,174.392,180.392,183.728,194.024,202.688,208.688,214.688,218.024,224.024,227.384,236.252,244.916,248.252,251.588,257.588,264.56,271.88,277.16,280.88,286.88,292.16,301.028,307.028,310.364,316.364,321.692,329.816,335.816,341.816,349.364,353.36,358.028,368.192,374.192,380.192,384.188,392.3,397.58,403.58,409.58,412.916,418.916,427.208,433.208,441.116,451.436,456.716,462.716,468.824,474.104,477.44,485,491.708,496.988,500.984,506.984,512.228,516.656,520.016,528.884,534.884];
+  const off = mode => { const { lines } = layParagraph({ align: 'justify', known: [text + ' '], runs: [{ ...own, text: text + ' and so on' }] }, { origin: 70.85, width: 541.15 - 70.85, mode }, 'word'); return Math.max(...[...text].flatMap((c, i) => (c === ' ' ? [] : [lines[0].pens[i]])).map((v, k) => Math.abs(v - word[k]))); };
+  assert.equal(word.length, solid(text).length);
+  assert.ok(off(14) < .0006, `mode 14: ${off(14)}`);
+  assert.ok(off(15) > .1, `mode 15: ${off(15)}`);
+  const marks = '-\u2013\u2014';
+  for (const mark of marks) { assert.equal(kernedIn(14, () => -.02)('r', mark), 0); assert.equal(kernedIn(14, () => -.02)(mark, 'T'), 0); assert.equal(kernedIn(15, () => -.02)('r', mark), -.02); }
+  for (const mark of './\u2019 v') assert.equal(kernedIn(14, () => -.02)('r', mark), -.02);
+  // a page of such lines is read by the same rule, and a word hidden in them asked by it
+  const pairs = { ...list, 'n|-': -.03, '-|o': -.04, 'o|v': -.04, 'a|z': -.05, 'b|o': -.04, 's|m': -.05, 'c|k': -.04, 'a|t': -.03, 'n|d': -.03 }, tables = { 'Times New Roman||': { kern: pairs, openKern: pairs, ligatures: {} } }, look = facesFrom(tables), hyphened = 'the quick brown fox jumps over a lazy dog, and every good boy does fine while nobody minds the small print of an old contract; Wendell signed it for the other-old lawyer-on Monday, and that was all. '.repeat(3).trim();
+  const texts = [0, 4, 9].map(k => ({ align: 'justify', runs: [{ ...run, kern: (a, b) => pairs[`${a}|${b}`] ?? 0, ligature: () => null, text: hyphened.slice(k) }] }));
+  const d = recoverDocument(shown(texts, { writer: 'word', mode: 14 }), { faces: look }), all = d.pages[0].paragraphs, rows = all.flatMap(p => p.rows);
+  assert.deepEqual([d.writer, d.margins.mode, !!d.margins.look?.kern], ['word', 14, true]);
+  assert.equal(rows.filter(r => r.exact).length, rows.length);
+  // (and one with a hyphen by itself, with no new piece of text made up to explain it)
+  { const own = rows.filter(r => /-/.test(r.row.text)); assert.ok(own.length > 4 && own.every(r => r.found.exact && !r.found.edits), own.filter(r => !r.found.exact || r.found.edits).map(r => r.row.text).join('|')); }
+  let asked = 0, right = 0;
+  for (const p of all) for (let i = 1; i < p.rows.length - 1; i++) for (const at of [2, 5, 8]) { if (!/-/.test(p.rows[i].row.text) || !/^[a-z]{3,}$/.test(p.rows[i].row.text.trim().split(/ +/)[at] ?? '')) continue; asked++; right += !!hide({ ...d, faces: look }, p, i, at).fits?.[0]; }
+  assert.ok(asked >= 8 && right >= .9 * asked, `${right} of ${asked}`);
 });
 
 test('Word cuts by the count of its letters, the hidden ones included: lines with a cut are asked with it', () => {

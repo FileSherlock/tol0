@@ -847,6 +847,17 @@ for the affidavit as measured then. Two things are known since:
   instead of 5. Of 10,330 documents of the bulk read 10 come back with more lines
   (+121), 2 with fewer (2 each), none under another writer.
 
+- **Before mode 15 nothing is kerned with a hyphen or a dash** (2026-12-24, `kernedIn` in
+  `word-line.mjs`; `../recto-eval/probes/word/w3b-hyphen.txt`). Word itself was asked, every letter and
+  figure before and behind a mark at 36 pt: of the 88 pairs the fonts have with `-`, `–` and `—`
+  none is kerned in mode 14, all are in mode 15; a stop, a slash, an apostrophe, a blank, a letter are
+  kerned in both. On 20 documents nobody had seen, mode 14: 118 lines of 1,295 kerned ones do not come
+  back, 168 before; 361 of 389 painted bars are answered, 346 before, the hidden word fits on all. No
+  line and no bar is lost, nothing changes in mode 15 or on the archive's 11,603 documents.
+  While it is still asked who wrote a page its mode is not known, and pairs are kerned as in
+  mode 15: a page with such a hyphen in most of its lines would not be recognised (made up; none seen).
+  Not laid yet: a no-break space, which Word kerns in neither mode.
+
 - **Where a justified line breaks** (2026-12-23, `../recto-eval/probes/word/BREAKS.md`).
   Word squeezes one word more into a line in mode 15 if a quarter of its blanks holds
   what is lacking, and if the share of that quarter it uses is at most the share of half
