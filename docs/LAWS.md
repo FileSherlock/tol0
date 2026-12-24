@@ -782,7 +782,7 @@ for the affidavit as measured then. Two things are known since:
   how many units the grid has rounded it, and how many letters it has. Two texts with the
   same three leave the same line. So whether a line can be measured by is calculated, and
   no letters are drawn at random for it (`hasRoom` in `word-rows.mjs`, `word-gap.mjs`):
-  1. Go through the widths around the gap in even steps (.005 to .02 pt), and for each through
+  1. Go through the widths around the gap in even steps (.005 pt; Distiller .02), and for each through
      the likely roundings and counts. Lay the line with each by the writer's own rule, the hidden
      letters all alike but for their rounding.
   2. Where every letter in sight stands where the page has it, that width is possible.
@@ -811,6 +811,14 @@ for the affidavit as measured then. Two things are known since:
   off 895 → 891 of 1,464 lines on a grid, with .6 pt 894 → 873. (Distiller's filled lines by
   themselves: 65 → 78 and 75 → 65 of 238.) An edge .3 pt off cannot be seen where the
   bar ends the line: it looks like a text that much wider.
+
+  **Steps of .005 pt on a printer's grid** (2026-12-24, the same evening). With .02, as in the table
+  above, narrow rooms were passed over: of the 549 bars on Word's own files 499 were answered, 516 with
+  the random rows. With .005 it is 514, the hidden word fits on all, and none of 353 with one place is
+  answered. On the archive's grid lines (15 documents; random rows → .02 → .005): the hidden word fits on
+  642 → 635 → 642 of 762 bars; made wrong by .24 or .4 pt behind the bar 508 → 364 → 361 of 1,290 are
+  asked, by an edge .3 or .6 pt off 202 → 176 → 176 of 234. 4.0 → 7.8 ms a bar; the longest, on a line that
+  is wrong, .4 s. Repeat: recto-eval `tools/word-room.mjs`, `word-justified.mjs anchors --against`.
 
   Tried, and no use: asking only whether ANY width, rounding and spacing would do, all cuts
   through the plane of the two worked out exactly. It loses no right line, but with the letters

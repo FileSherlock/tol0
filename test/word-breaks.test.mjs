@@ -105,9 +105,9 @@ test('a word hidden anywhere in that document\'s filled lines fits wherever an a
     }
   }
   // (Word cuts its text every 256 characters, the hidden ones counted: with that known nearly every line can be asked.
-  // One at a line's start is not: three wide letters, .093 pt off where .101 is the most, fit between the steps
-  // the calculation goes in; rows of random letters happened to hold it)
-  assert.ok(n.end >= 17 && n.start >= 22 && n.middle >= 19, JSON.stringify(n));
+  // One at a line's start has room for .01 pt only: three wide letters, .093 pt off where .101 is the most.
+  // Steps of .02 pt pass over it)
+  assert.ok(n.end >= 17 && n.start >= 23 && n.middle >= 19, JSON.stringify(n));
   assert.ok(wrong <= .04 * tried, `${wrong} of ${tried} others`);
 });
 
