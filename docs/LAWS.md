@@ -798,7 +798,8 @@ for the affidavit as measured then. Two things are known since:
   It keeps the measured position for the width check, since several printer
   units may share a quarter pixel. Once the line has passed `hasRoom`, a
   failed continuous layout may also be checked with `findEdits` at the
-  same advances and tolerance as an open row. The three list cases that
+  same advances and tolerance as an open row, if the document shows a
+  seam elsewhere ("A seam may lie under the bar", below). The three list cases that
   missed by 1.172 to 1.336 pt came within 0.097 pt. The synthetic controls
   are in `test/word-source.test.mjs` and Recto's `tests/plugins/word_source/pages.test.mjs`.
 - **No text proves its own line** (2026-12-24). For a day a filled line that no made-up row
@@ -849,6 +850,24 @@ for the affidavit as measured then. Two things are known since:
   642 → 635 → 642 of 762 bars; made wrong by .24 or .4 pt behind the bar 508 → 364 → 361 of 1,290 are
   asked, by an edge .3 or .6 pt off 202 → 176 → 176 of 234. 4.0 → 7.8 ms a bar; the longest, on a line that
   is wrong, .4 s. Repeat: recto-eval `tools/word-room.mjs`, `word-justified.mjs anchors --against`.
+
+  **A seam may lie under the bar** (2026-12-25). Where a text was edited Word starts a new piece, and
+  the pen goes back to the grid: the letters behind it stand up to two units elsewhere. The page's own lines
+  were always read so (`findEdits`; 41 to 69 % of the lines of the files Word saved itself need one),
+  a line with a bar was not, and a right text was refused for what the seam did. Now a text
+  may have seams in its line, as many as an open line may (`SEAMS`), in a document that shows
+  one elsewhere (`margins.seams`), and none in any other.
+  With one seam, up to the first letter behind the bar: the 157 documents of `word`,
+  `word-1200`, `classic` and `classic-1200`, bars inside the line: the hidden words fit on 583 → 633 of
+  657 (88.7 → 96.3 %), others .66 → .80 %. Chosen on one half of them, the other half says the same
+  (87.2 → 95.4 %). A second seam brought nothing there. It hid in the mean of all writers, 98.5 %: look at
+  each writer by itself.
+  On 14 PDFs of the difficult list more than one does matter, a word hidden in the middle of 258 open lines, 179 answered:
+  the hidden word fits on 111 with one seam, on 151 with up to four, others .80 → 1.16 %. Several of them
+  were used to find the rules above, so this compares the two and is no estimate. Without the condition,
+  up to four in every document, nothing more is found and others fit more often where no seam is in
+  sight (7 of 1,700 instead of 5, few documents). The table of the 157 has not been repeated with up to
+  four seams: recto-eval `probes/word/DOCUMENTS.md`.
 
   Tried, and no use: asking only whether ANY width, rounding and spacing would do, all cuts
   through the plane of the two worked out exactly. It loses no right line, but with the letters

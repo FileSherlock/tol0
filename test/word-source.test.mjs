@@ -153,11 +153,14 @@ test('a PDF piece can restart inside a covered span without changing the printer
     const [row] = seenBack([p], column, writer)[0].rows;
     const glyphs = row.glyphs.filter(g => g.i < 4 || g.i >= 9);
     const masked = { ...row, text: row.text.replace('quick', '     '), glyphs, bars: [[row.glyphs[3].x - .5, glyphs[3].x - 2]] };
-    const ask = texts => tryBar(masked, 3, texts, { writer, margins: { left: 72, edge: 540, mode: 15 } }, { run });
+    const ask = (texts, seams = true) => tryBar(masked, 3, texts, { writer, margins: { left: 72, edge: 540, mode: 15, seams } }, { run });
     const texts = [' quick ', ' quicks ', ' quic '], got = ask(texts);
     assert.ok(got?.offs && Math.abs(got.offs[0]) <= got.slack, writer);
     assert.ok(got.offs[1] > got.slack && got.offs[2] < -got.slack);
     assert.deepEqual(got.offs, texts.map(t => ask([t]).offs[0]));
+    // a document that shows no seam gets none under a bar
+    const strict = ask(texts, false);
+    assert.ok(!strict?.offs || Math.abs(strict.offs[0]) > strict.slack, writer);
   }
 });
 
@@ -214,7 +217,7 @@ test('the independent room check allows two visible piece breaks and rejects dis
     const start = row.text.indexOf('brown'), end = start + 5, glyphs = row.glyphs.filter(g => g.i < start || g.i >= end);
     const at = glyphs.findIndex(g => g.i >= end), bars = [[row.glyphs.find(g => g.i === start).x, glyphs[at].x - 3]];
     const ask = (list, texts, edited = true) => tryBar({ ...row, glyphs: list, bars, text: row.text.replace('brown', '     ') },
-      at, texts, { writer, margins: { left: 72, edge: 540, edited } }, { run });
+      at, texts, { writer, margins: { left: 72, edge: 540, seams: true, edited } }, { run });
     const texts = [' brown ', ' browns ', ' brow '], result = ask(glyphs, texts);
     assert.equal(ask(glyphs, texts, false), null);
     assert.equal(result.slack, .10125);
@@ -397,6 +400,36 @@ test('a text under a bar is tried by laying its line again: the hidden words fit
   const [{ rows }] = seenBack(report(), { origin: 72, width: 468 }, 'classic'), row = rows[2], at = Math.floor(row.glyphs.length / 2);
   const broken = { ...row, glyphs: row.glyphs.map((g, i) => ({ ...g, x: g.x + (i % 5 === 0 ? .4 : 0) })).filter((g, i) => i < at || i > at + 6) };
   assert.equal(tryTexts(broken, at, [' abc '], 'classic', { run: row.glyphs[0].run, edge: 540 }), null);
+});
+
+test('where a document was edited, the seam may lie under the bar: the hidden words fit all the same', () => {
+  // the same paragraph, each time edited inside another pair of its words, and once in sight
+  const run = { family: 'Times New Roman', sizePt: 12 }, whole = { runs: [{ ...run, text: words }] }, pairs = [...words.matchAll(/\b[a-z]{4,}(?= ([a-z]{4,}) )/g)].map(m => [m.index, m[0].length + 1 + m[1].length]);
+  const others = ['quite brown', 'plain green', 'early train', 'other words', 'garden walls', 'paper boats', 'small rooms', 'seven doors'];
+  const count = { before: 0, now: 0, asked: 0, wrong: 0, tried: 0 };
+  for (const writer of ['word', 'word-1200', 'classic']) for (const [from, long] of pairs) for (const into of [2, 5]) {
+    const cut = from + into, edited = { runs: [{ ...run, text: words.slice(0, cut) }, { ...run, text: words.slice(cut), edit: 1 }] }, d = recoverDocument(seenBack([whole, edited, whole], { origin: 72, width: 468 }, writer));
+    if (d.writer !== writer) continue;
+    const truth = words.slice(from, from + long), row = d.pages[0].paragraphs[1]?.rows.map(r => r.row).find(r => r.text.includes(truth)), start = row?.text.indexOf(truth);
+    if (!(start > 0) || start + long >= row.text.length) continue;
+    const under = row.glyphs.filter(g => g.i >= start && g.i < start + long), hidden = { ...row, glyphs: row.glyphs.filter(g => !under.includes(g)), bars: [[under[0].x, under.at(-1).x + 5]] }, at = hidden.glyphs.findIndex(g => g.i > start);
+    const ask = margins => tryBar(hidden, at, [truth, ...others].map(t => ` ${t} `), { writer, margins }, { run: row.glyphs[0].run });
+    const { seams, ...unedited } = d.margins, strict = ask(unedited), got = ask({ ...unedited, seams: true });
+    assert.equal(!strict?.offs, !got?.offs, 'which lines are asked is the same');
+    if (!got?.offs) continue;
+    const fits = ({ offs, slack }) => offs.map(v => Math.abs(v) <= slack);
+    count.asked++;
+    count.before += fits(strict)[0];
+    count.now += fits(got)[0];
+    for (const [i, fit] of fits(got).slice(1).entries()) if (others[i] !== truth) { count.tried++; count.wrong += fit; }
+  }
+  assert.ok(count.asked >= 20 && count.before < count.asked, `a seam matters: ${JSON.stringify(count)}`);
+  assert.equal(count.now, count.asked, JSON.stringify(count));
+  assert.ok(count.wrong <= .06 * count.tried, JSON.stringify(count));
+  // and a document knows whether it was edited
+  const at = words.indexOf('while'), cut = { runs: [{ ...run, text: words.slice(0, at) }, { ...run, text: words.slice(at), edit: 1 }] };
+  assert.equal(recoverDocument(seenBack([whole, whole], { origin: 72, width: 468 }, 'word')).margins.seams, undefined);
+  assert.equal(recoverDocument(seenBack([whole, cut, whole], { origin: 72, width: 468 }, 'word')).margins.seams, true);
 });
 
 test('without a printer grid filled lines come back too, and one odd line takes no other with it', () => {
