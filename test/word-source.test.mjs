@@ -5,8 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { joinLetters, layParagraph, letter, projector, statedWidth, thingUnits, WRITERS } from '../engine/word-line.mjs';
-import { explainRow, recount, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
+import { gridOf, joinLetters, layParagraph, letter, projector, statedWidth, stretchPens, thingUnits, WRITERS } from '../engine/word-line.mjs';
+import { layoutUnits } from '../engine/word-layout.mjs';
+import { EIGHTH, explainRow, findEdits, recount, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
 import { cutRuns, lineEnds, qualifies, recoverDocument, recoverPage, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
 import { distillPens, predictLine } from '../engine/distiller-line.mjs';
 import { docx } from '../engine/word-docx.mjs';
@@ -441,7 +442,42 @@ test('where a document was edited, the seam may lie under the bar: the hidden wo
   assert.equal(recoverDocument(seenBack([whole, cut, whole], { origin: 72, width: 468 }, 'word')).margins.seams, true);
 });
 
-test('where most lines do not come back a text is given a quarter of a pixel, elsewhere an eighth', () => {
+test('short PDF pieces are measured with their own spacing, including when choosing edits', () => {
+  // Two known edits one to four letters apart. The recovered edits can
+  // differ, but the actual pieces they make must explain every letter.
+  let seed = 132312;
+  const pick = n => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 2) % n;
+  const alphabet = 'aaaeeeffiillllmmopqtuxyw', run = { family: 'Times New Roman', sizePt: 12 };
+  for (const writer of ['classic', 'word', 'word-1200']) {
+    const { dpi } = WRITERS[writer], project = projector(dpi);
+    for (let trial = 0; trial < 2000; trial++) {
+      const u = Math.round((72 + pick(25)) * dpi / 72);
+      const glyphs = Array.from({ length: 26 }, () => letter(alphabet[pick(alphabet.length)], run, writer));
+      const units = layoutUnits(glyphs, gridOf(dpi)).s;
+      const lay = cuts => stretchPens(glyphs.map((g, i) => cuts.includes(i) ? { ...g, block: true } : g), units, u, dpi, project);
+      const first = pick(20) + 1, pens = lay([first, first + 1 + pick(4)]).map(seen);
+      const edits = findEdits(glyphs, units, pens, u, dpi, 2);
+      assert.ok(edits && edits.length <= 2, `${writer} missed trial ${trial}`);
+      assert.ok(lay(edits).every((x, i) => Math.abs(x - pens[i]) <= EIGHTH), `${writer} misplaced trial ${trial}`);
+    }
+  }
+});
+
+test('a second spelling cannot supply the spaces beside a Word bar for the first', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 };
+  const [{ rows: [row] }] = seenBack([{ runs: [{ ...run, text: 'Many words before the brown fox and several after it.' }] }], { origin: 72, width: 468 }, 'word');
+  const start = row.text.indexOf('brown'), at = row.glyphs.findIndex(g => g.i === start);
+  const black = [row.glyphs[at].x, row.glyphs[at + 5].x - 3];
+  const hidden = { ...row, bars: [black], glyphs: row.glyphs.filter(g => g.i < start || g.i >= start + 5) };
+  const ask = texts => tryTexts(hidden, at, texts, 'word', { run, black, seams: 4 });
+  assert.equal(ask(['brown  ']).side, 'left');
+  assert.equal(ask(['  brown']).side, 'right');
+  const both = ask(['brown  ', ' brown ', '  brown']);
+  assert.ok(Math.abs(both.offs[1]) <= both.slack);
+  assert.deepEqual(both.offs, [null, ask([' brown ']).offs[0], null]);
+});
+
+test('unexplained lines elsewhere cannot widen the Word grid test', () => {
   const run = { family: 'Times New Roman', sizePt: 12 }, one = { runs: [{ ...run, text: words }] };
   const read = off => {
     const pages = seenBack([one, one, one, one], { origin: 72, width: 468 }, 'word');
@@ -450,15 +486,17 @@ test('where most lines do not come back a text is given a quarter of a pixel, el
     return recoverDocument(pages);
   };
   const good = read(0), poor = read(1);
-  assert.equal(good.margins.loose, undefined);
   assert.equal(poor.writer, 'word');
-  assert.equal(poor.margins.loose, true);
+  const open = poor.pages[0].paragraphs.flatMap(p => p.rows).filter(r => r.row.glyphs.length >= 12);
+  assert.ok(open.filter(r => r.exact).length < .6 * open.length);
   const row = good.pages[0].paragraphs[0].rows[0].row, start = row.text.indexOf(' ', 20) + 1, end = row.text.indexOf(' ', start), under = row.glyphs.filter(g => g.i >= start && g.i < end);
   const hidden = { ...row, glyphs: row.glyphs.filter(g => !under.includes(g)), bars: [[under[0].x, under.at(-1).x + 5]] }, at = hidden.glyphs.findIndex(g => g.i > start);
-  const ask = margins => tryBar(hidden, at, [` ${row.text.slice(start, end)} `], { writer: 'word', margins }, { run }), strict = ask(good.margins), loose = ask({ ...good.margins, loose: true });
+  const ask = margins => tryBar(hidden, at, [` ${row.text.slice(start, end)} `], { writer: 'word', margins }, { run }), strict = ask(good.margins);
   assert.ok(Math.abs(strict.offs[0]) <= strict.slack);
-  assert.equal(loose.slack, 2 * strict.slack);
-  assert.deepEqual(loose.offs, strict.offs);
+  assert.equal(strict.strict, true);
+  assert.equal(strict.slack, .10125);
+  assert.deepEqual(ask(poor.margins), strict);
+  assert.deepEqual(ask({ ...good.margins, loose: true }), strict);
 });
 
 test('without a printer grid filled lines come back too, and one odd line takes no other with it', () => {

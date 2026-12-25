@@ -867,17 +867,34 @@ for the affidavit as measured then. Two things are known since:
   were used to find the rules above, so this compares the two and is no estimate. Without the condition,
   up to four in every document, nothing more is found and others fit more often where no seam is in
   sight (7 of 1,700 instead of 5, few documents).
-  **The single seam is tried first and stays** (2026-12-25, evening). `findEdits` takes only seams that bring
+  **Earlier measurements with extra rounding** (2026-12-25, evening). `findEdits` takes only seams that bring
   every letter within the slack, and says nothing of one that leaves a letter a hair over it. The page's own
-  rounding (.0375 pt, the matcher adds it) lets that one pass, so with `findEdits` alone 20 right texts of the
+  rounding (.0375 pt, then added by the matcher) let that one pass, so with `findEdits` alone 20 right texts of the
   157 documents were refused that one seam had won. Both together: 707 of 733, none lost, others .77 %.
 - **Where the lines do not come back, a refusal proves less** (2026-12-25). Of the right texts still refused on
   the 157 documents, all but three list items stood in lines that do not come back even open, most by .14
   to .30 pt: something moves those letters that is not known. In a document where fewer than three open lines in five come
-  back (`margins.loose`) a text is given twice the slack, a quarter of a pixel; whether the line is asked is
+  back (`margins.loose`) a text was given twice the slack, a quarter of a pixel. Whether the line was asked was
   still decided at the strict one. 707 → 722 of 733, others .77 → .88 %. One half of the documents
   97.7 → 99.0 %, the other 95.6 → 98.1 %. The same for every document would bring 2 more and take others
   to 1.05 %. Only for a printer's grid in a file Word saved itself.
+- **An edit can change the spacing before it.** Word decides whether to use constant
+  letter spacing from the first seven advances, excluding the last glyph. A short
+  piece may qualify where a long one did not. `findEdits` checks both sets of pens
+  and counts natural boundaries as free. On 6,000 generated lines with two edits
+  the earlier search missed six and returned two placements outside the limit.
+  The corrected search reproduced all 6,000. Run
+  `node --test --test-name-pattern="short PDF pieces" test/word-source.test.mjs`.
+  In recto-eval, `node tools/word/edit-check.mjs` compares against exhaustive
+  search on shorter synthetic lines, including lines with no valid placement.
+- **One limit for a Word grid** (2026-12-25, strict matching). For a PDF saved by Word on a 600 or
+  1,200 dpi grid, `tryBar` marks its result `strict`. The worst visible letter must be within
+  `EIGHTH` (0.10125 pt). The projected pens already account for rounding. The panel adds
+  nothing, even where few open rows could be recreated. Each reading must span both gaps
+  with its own spaces. A missing measurement cannot be replaced by the font's plain width.
+  The earlier archive totals above used wider limits. Recheck with the current engine
+  before applying those rates to strict matches. The local comparison is in recto-eval,
+  `node tools/word/strict-matches.mjs`.
 - **A writer only the second look finds may be a printer's** (2026-12-25). EFTA00024230 is `word-printed`, 21 of 23 lines;
   looked at with more seams `word` reached 10 of 16 and was taken before the printers were asked. Now both
   are asked, and the one that explains more lines is taken.
