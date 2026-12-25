@@ -406,7 +406,7 @@ test('where a document was edited, the seam may lie under the bar: the hidden wo
   // the same paragraph, each time edited inside another pair of its words, and once in sight
   const run = { family: 'Times New Roman', sizePt: 12 }, whole = { runs: [{ ...run, text: words }] }, pairs = [...words.matchAll(/\b[a-z]{4,}(?= ([a-z]{4,}) )/g)].map(m => [m.index, m[0].length + 1 + m[1].length]);
   const others = ['quite brown', 'plain green', 'early train', 'other words', 'garden walls', 'paper boats', 'small rooms', 'seven doors'];
-  const count = { before: 0, now: 0, asked: 0, wrong: 0, tried: 0 };
+  const count = { before: 0, now: 0, asked: 0, wrong: 0, tried: 0, aside: 0, far: 0 };
   for (const writer of ['word', 'word-1200', 'classic']) for (const [from, long] of pairs) for (const into of [2, 5]) {
     const cut = from + into, edited = { runs: [{ ...run, text: words.slice(0, cut) }, { ...run, text: words.slice(cut), edit: 1 }] }, d = recoverDocument(seenBack([whole, edited, whole], { origin: 72, width: 468 }, writer));
     if (d.writer !== writer) continue;
@@ -422,14 +422,43 @@ test('where a document was edited, the seam may lie under the bar: the hidden wo
     count.before += fits(strict)[0];
     count.now += fits(got)[0];
     for (const [i, fit] of fits(got).slice(1).entries()) if (others[i] !== truth) { count.tried++; count.wrong += fit; }
+    // the letters behind the bar read a little to one side: off by no more than that, not by the whole seam
+    for (const by of [-.12, -.06, .06, .12]) {
+      const aside = { ...hidden, glyphs: hidden.glyphs.map((g, i) => (i < at ? g : { ...g, x: g.x + by })) };
+      const off = tryBar(aside, at, [` ${truth} `], { writer, margins: { ...unedited, seams: true } }, { run: row.glyphs[0].run });
+      if (!off?.offs) continue;
+      count.aside++;
+      if (Math.abs(off.offs[0]) > off.slack + Math.abs(by)) count.far++;
+    }
   }
   assert.ok(count.asked >= 20 && count.before < count.asked, `a seam matters: ${JSON.stringify(count)}`);
   assert.equal(count.now, count.asked, JSON.stringify(count));
   assert.ok(count.wrong <= .06 * count.tried, JSON.stringify(count));
+  assert.ok(count.aside >= 40 && !count.far, JSON.stringify(count));
   // and a document knows whether it was edited
   const at = words.indexOf('while'), cut = { runs: [{ ...run, text: words.slice(0, at) }, { ...run, text: words.slice(at), edit: 1 }] };
   assert.equal(recoverDocument(seenBack([whole, whole], { origin: 72, width: 468 }, 'word')).margins.seams, undefined);
   assert.equal(recoverDocument(seenBack([whole, cut, whole], { origin: 72, width: 468 }, 'word')).margins.seams, true);
+});
+
+test('where most lines do not come back a text is given a quarter of a pixel, elsewhere an eighth', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, one = { runs: [{ ...run, text: words }] };
+  const read = off => {
+    const pages = seenBack([one, one, one, one], { origin: 72, width: 468 }, 'word');
+    // in every second line one letter in three stands .4 pt aside: no seam explains that
+    pages[0].rows = pages[0].rows.map((row, k) => (k % 2 < off ? { ...row, glyphs: row.glyphs.map((g, i) => (i % 3 ? g : { ...g, x: g.x + .4 })) } : row));
+    return recoverDocument(pages);
+  };
+  const good = read(0), poor = read(1);
+  assert.equal(good.margins.loose, undefined);
+  assert.equal(poor.writer, 'word');
+  assert.equal(poor.margins.loose, true);
+  const row = good.pages[0].paragraphs[0].rows[0].row, start = row.text.indexOf(' ', 20) + 1, end = row.text.indexOf(' ', start), under = row.glyphs.filter(g => g.i >= start && g.i < end);
+  const hidden = { ...row, glyphs: row.glyphs.filter(g => !under.includes(g)), bars: [[under[0].x, under.at(-1).x + 5]] }, at = hidden.glyphs.findIndex(g => g.i > start);
+  const ask = margins => tryBar(hidden, at, [` ${row.text.slice(start, end)} `], { writer: 'word', margins }, { run }), strict = ask(good.margins), loose = ask({ ...good.margins, loose: true });
+  assert.ok(Math.abs(strict.offs[0]) <= strict.slack);
+  assert.equal(loose.slack, 2 * strict.slack);
+  assert.deepEqual(loose.offs, strict.offs);
 });
 
 test('without a printer grid filled lines come back too, and one odd line takes no other with it', () => {
