@@ -820,6 +820,17 @@ for the affidavit as measured then. Two things are known since:
   asked, by an edge .3 or .6 pt off 202 → 176 → 176 of 234. 4.0 → 7.8 ms a bar; the longest, on a line that
   is wrong, .4 s. Repeat: recto-eval `tools/word-room.mjs`, `word-justified.mjs anchors --against`.
 
+  **A seam may lie under the bar** (2026-12-25). Where a text was edited Word starts a new piece, and
+  the pen goes back to the grid: the letters behind it stand up to two units elsewhere. The page's own lines
+  were always read so (`findEdits`; 41 to 69 % of the lines of the files Word saved itself need one),
+  a line with a bar was not, and a right text was refused for what the seam did. Now a text
+  may have one seam in its line, up to the first letter behind the bar, in a document that shows
+  one elsewhere (`margins.seams`). Which lines are asked has not changed. The 157 documents of `word`,
+  `word-1200`, `classic` and `classic-1200`, bars inside the line: the hidden words fit on 583 → 633 of
+  657 (88.7 → 96.3 %), others .66 → .80 %. Chosen on one half of them, the other half says the same
+  (87.2 → 95.4 %). A second seam brings nothing. It hid in the mean of all writers, 98.5 %: look at each
+  writer by itself.
+
   Tried, and no use: asking only whether ANY width, rounding and spacing would do, all cuts
   through the plane of the two worked out exactly. It loses no right line, but with the letters
   .24 pt off it takes 105 of 133 Distiller lines (3 with the random rows) and 61 of 280 printed
