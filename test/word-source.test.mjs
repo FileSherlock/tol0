@@ -5,9 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { layParagraph, projector, statedWidth, thingUnits, WRITERS } from '../engine/word-line.mjs';
+import { joinLetters, layParagraph, letter, projector, statedWidth, thingUnits, WRITERS } from '../engine/word-line.mjs';
 import { explainRow, recount, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
-import { cutRuns, lineEnds, qualifies, recoverDocument, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
+import { cutRuns, lineEnds, qualifies, recoverDocument, recoverPage, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
 import { distillPens, predictLine } from '../engine/distiller-line.mjs';
 import { docx } from '../engine/word-docx.mjs';
 
@@ -143,6 +143,97 @@ test('a seam is found where text was edited, and nowhere else', () => {
   assert.deepEqual([first, middle, last].map(p => p.runs.length), [1, 2, 1]);
   near(middle.runs[0].text.length, at, 12, 'the seam');                        // to the word: nothing on the page says more
   assert.deepEqual(cutRuns([{ text: 'abcd' }], [2]), [{ text: 'ab' }, { text: 'cd', edit: 1 }]);
+});
+
+test('a PDF piece can restart inside a covered span without changing the printer advances', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, column = { origin: 72, width: 468, mode: 15 };
+  const text = 'the quick brown fox jumps over a lazy dog and every good boy does fine while nobody minds';
+  const p = { runs: [{ ...run, text: 'the ' }, { ...run, text: text.slice(4), edit: 1 }] };
+  for (const writer of ['word', 'word-1200', 'classic']) {
+    const [row] = seenBack([p], column, writer)[0].rows;
+    const glyphs = row.glyphs.filter(g => g.i < 4 || g.i >= 9);
+    const masked = { ...row, text: row.text.replace('quick', '     '), glyphs, bars: [[row.glyphs[3].x - .5, glyphs[3].x - 2]] };
+    const ask = texts => tryBar(masked, 3, texts, { writer, margins: { left: 72, edge: 540, mode: 15 } }, { run });
+    const texts = [' quick ', ' quicks ', ' quic '], got = ask(texts);
+    assert.ok(got?.offs && Math.abs(got.offs[0]) <= got.slack, writer);
+    assert.ok(got.offs[1] > got.slack && got.offs[2] < -got.slack);
+    assert.deepEqual(got.offs, texts.map(t => ask([t]).offs[0]));
+  }
+});
+
+test('a second look at edited lines keeps the minimum share of fully explained rows', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, column = { origin: 72, width: 468 }, text = words.slice(0, 86);
+  const rows = seenBack([{ runs: [{ ...run, text: words }] }], column, 'word')[0].rows.slice(0, 4);
+  for (const at of [5, 6, 9, 10, 11, 12, 5, 6]) {
+    const runs = [{ ...run, text: text.slice(0, at) }, { ...run, text: text.slice(at, 56), edit: 1 }, { ...run, text: text.slice(56), edit: 2 }];
+    const [row] = seenBack([{ runs }], column, 'word')[0].rows;
+    assert.equal(explainRow(row, 'word', { most: 1 }).exact, false);
+    rows.push(row);
+  }
+  const read = rows => whoWrote(rows, { writers: ['word'] });
+  assert.equal(read(rows).share, 1);
+  const page = { w: 816, h: 1056, rows: rows.map((row, i) => ({ ...row, y: 84 + i * 30 })) };
+  assert.equal(recoverDocument([page]).margins.edited, true);
+  assert.ok(!recoverDocument([{ ...page, rows: page.rows.slice(0, 5) }]).margins.edited);
+  const broken = rows.map((r, k) => k < 4 ? r : { ...r, glyphs: r.glyphs.map((g, i) => ({ ...g, x: g.x + i % 2 })) });
+  assert.equal(read(broken).writer, null);
+});
+
+test('a justified paragraph may stop a few twips before the shared edge', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 };
+  for (const writer of ['classic', 'word']) {
+    const typed = [0, .15, .3].map(right => ({ align: 'justify', right, runs: [{ ...run, text: words }] }));
+    const [page] = seenBack(typed, { origin: 72, width: 468 }, writer);
+    const margins = { left: 72, edge: 540, mode: WRITERS[writer].mode, pitch: 13.8 };
+    const { paragraphs } = recoverPage(page.rows, { writer, margins });
+    assert.deepEqual(paragraphs.map(p => p.right), [0, .15, .3]);
+    assert.ok(paragraphs.every(p => p.align === 'justify' && p.rows.every(r => r.exact)));
+  }
+});
+
+test('classic pair spacing preserves printer widths and requires support in the same paragraph', () => {
+  const writer = 'classic', run = { family: 'Times New Roman', sizePt: 12 };
+  const kern = (a, b) => a === 'f' && b === 'f' ? -37 / 2048 : 0, faces = () => ({ kern });
+  const glyphs = [...'yffy'].map(c => letter(c, { ...run, kern }, writer));
+  assert.deepEqual(joinLetters(glyphs, writer).map(g => g.b), glyphs.map((g, i) => g.b - (i === 1 ? 2 : 0)));
+  const text = 'The office offered fresh coffee and waffles on Friday for the visiting staff. '.repeat(6);
+  const [page] = seenBack([{ runs: [{ ...run, text }] }, { runs: [{ ...run, kern, text }] }], { origin: 72, width: 468 }, writer);
+  const margins = { left: 72, edge: 540, mode: 14, pitch: 13.8 };
+  const [plain, spaced] = recoverPage(page.rows, { writer, margins, faces }).paragraphs;
+  assert.ok(!plain.kern && spaced.kern);
+  assert.ok([plain, spaced].every(p => p.rows.every(r => r.exact)));
+  const alone = recoverPage([page.rows[plain.rows.length]], { writer, margins, faces });
+  assert.ok(!alone.paragraphs[0].kern);
+});
+
+test('the independent room check allows two visible piece breaks and rejects displaced letters', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, text = words.slice(0, 86);
+  const runs = [{ ...run, text: text.slice(0, 5) }, { ...run, text: text.slice(5, 56), edit: 1 }, { ...run, text: text.slice(56), edit: 2 }];
+  for (const writer of ['word', 'classic']) {
+    const [row] = seenBack([{ runs }], { origin: 72, width: 468 }, writer)[0].rows;
+    const start = row.text.indexOf('brown'), end = start + 5, glyphs = row.glyphs.filter(g => g.i < start || g.i >= end);
+    const at = glyphs.findIndex(g => g.i >= end), bars = [[row.glyphs.find(g => g.i === start).x, glyphs[at].x - 3]];
+    const ask = (list, texts, edited = true) => tryBar({ ...row, glyphs: list, bars, text: row.text.replace('brown', '     ') },
+      at, texts, { writer, margins: { left: 72, edge: 540, edited } }, { run });
+    const texts = [' brown ', ' browns ', ' brow '], result = ask(glyphs, texts);
+    assert.equal(ask(glyphs, texts, false), null);
+    assert.equal(result.slack, .10125);
+    assert.ok(Math.abs(result.offs[0]) <= result.slack && result.offs[1] > result.slack && result.offs[2] < -result.slack);
+    assert.deepEqual(ask(glyphs, texts.slice(1)).offs, result.offs.slice(1));
+    assert.equal(ask(glyphs.map((g, i) => i === 4 ? { ...g, x: g.x + .75 } : g), texts), null);
+  }
+});
+
+test('a mark of unknown width cannot supply a space next to a bar', () => {
+  const mark = { c: '•', i: 0, x: 72, run: { family: 'Unknown', sizePt: 12 } };
+  const row = { text: mark.c, glyphs: [mark], bars: [] };
+  assert.ok(explainRow(row, 'word').exact);
+  for (const bar of [[45, 70], [80, 120]]) assert.equal(explainRow({ ...row, bars: [bar] }, 'word'), null);
+  const partial = { family: 'Partial', sizePt: 12, advance: c => c === ' ' ? null : .5 };
+  const missing = { text: 'M.W', whole: false, bars: [], glyphs: [
+    { c: 'M', i: 0, x: 72, run: partial }, { c: 'W', i: 2, x: 100, run: partial },
+  ] };
+  assert.equal(explainRow(missing, 'classic').exact, false);
 });
 
 test('blanks are counted by the letters around them, not by the reader', () => {

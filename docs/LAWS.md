@@ -771,6 +771,36 @@ for the affidavit as measured then. Two things are known since:
   the cuts of the paragraph's count, hidden letters included. On 28 Word documents nobody
   had seen, bars painted on: 516 of 549 answered (417 before), the hidden word fits on
   all of them and about 1 % of others; with one place none of 353 is answered (140 before).
+- **Second checks on Word pages** (2026-12-25). A sample of justified
+  lines can miss the edge when the first lines of paragraphs start at
+  the margin and most others are indented. For a leading 600 dpi Word
+  layout with some support, `whoWrote` can check twice as many lines
+  and include the indented ones in the vote. It still needs four exact
+  lines and two in five. `paragraphEdge` checks small indents against
+  open lines only. In older Word, adding the rounded kerning adjustment
+  to the measured printer width explained four more visible lines in
+  one paragraph where modern rounded widths failed. `classicKerning`
+  needs two more exact lines in the paragraph and cannot lose one.
+
+  Trying PDF breaks on every synthetic width proved too permissive.
+  With letters shifted .24 pt, the check answered 78 of 114 generated
+  questions. It now requires two open lines that each need at least
+  two extra breaks in the paragraph layout. It rechecks up to 64 likely
+  roundings on lines with letters on both sides, preserving their weights,
+  the minimum room and the original per-letter limit. Tests in
+  `test/word-source.test.mjs` and `test/word-breaks.test.mjs` cover the
+  edited and continuous layouts, shifted letters and automatic cuts.
+- **A list number can end less than one blank before its text** (2026-12-25).
+  A 12 pt Times New Roman number with two digits and a period takes 15 pt.
+  With a 16.75 pt hanging indent, treating its tab as a 3 pt blank adds
+  1.25 pt to the width. For a covered start, `listStop` requires at least
+  two agreeing visible items with the same kind of label in the same column.
+  It keeps the measured position for the width check, since several printer
+  units may share a quarter pixel. Once the line has passed `hasRoom`, a
+  failed continuous layout may also be checked with `findEdits` at the
+  same advances and tolerance as an open row. The three list cases that
+  missed by 1.172 to 1.336 pt came within 0.097 pt. The synthetic controls
+  are in `test/word-source.test.mjs` and Recto's `tests/plugins/word_source/pages.test.mjs`.
 - **No text proves its own line** (2026-12-24). For a day a filled line that no made-up row
   held was taken on the word of the texts asked about: then in a list of names one that fits
   by chance proves the line and is the one that fits, and a name asked alone can get another
