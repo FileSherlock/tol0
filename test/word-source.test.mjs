@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gridOf, joinLetters, layParagraph, letter, projector, statedWidth, stretchPens, thingUnits, WRITERS } from '../engine/word-line.mjs';
 import { layoutUnits } from '../engine/word-layout.mjs';
-import { EIGHTH, explainRow, findEdits, recount, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
+import { EIGHTH, explainRow, findEdits, recount, recountBar, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
 import { cutRuns, lineEnds, qualifies, recoverDocument, recoverPage, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
 import { distillPens, predictLine } from '../engine/distiller-line.mjs';
 import { docx } from '../engine/word-docx.mjs';
@@ -146,27 +146,44 @@ test('a seam is found where text was edited, and nowhere else', () => {
   assert.deepEqual(cutRuns([{ text: 'abcd' }], [2]), [{ text: 'ab' }, { text: 'cd', edit: 1 }]);
 });
 
-test('an open blank after small capitals takes the measured size on its side of the bar', () => {
+test('open blanks after small capitals take their measured count and size before a bar', () => {
   const run = { family: 'Times New Roman', sizePt: 12 };
   // The same two pens surround the ordinary 12 pt blank and the
-  // stretched 9½ pt blank at 353 pt. The other gaps distinguish them.
+  // stretched 9½ pt blank at 353 pt in mode 15. The other gaps distinguish them.
   let ordinary;
-  for (const width of [468, 353, 359.6]) for (const next of [true, false]) {
-    const column = { origin: 72, width }, filled = width !== 468;
-    const p = { align: filled ? 'justify' : 'left', filled, runs: [{ ...run, text: 'C' }, { ...run, sizePt: 9.5, text: next ? 'HAPTER' : 'HAPTER ' },
-      { ...run, text: (next ? ' ' : '') + 'one begins before the quick brown fox jumps over a lazy dog.' }] };
+  // At 359.7 pt in mode 14 the design estimate misses by .219 pt.
+  // The measured printer advances distinguish a double from a tab.
+  for (const width of [468, 353, 359.6, 359.7, 375]) for (const mode of [14, 15]) for (const spaces of [' ', '  ']) for (const next of [true, false]) {
+    const column = { origin: 72, width, mode }, filled = width !== 468;
+    const p = { align: filled ? 'justify' : 'left', filled, runs: [{ ...run, text: 'C' }, { ...run, sizePt: 9.5, text: next ? 'HAPTER' : 'HAPTER' + spaces },
+      { ...run, text: (next ? spaces : '') + 'one begins before the quick brown fox jumps over a lazy dog.' }] };
     const [row] = seenBack([p], column, 'word')[0].rows;
     const gap = row.glyphs[7].x - row.glyphs[6].x;
-    if (!filled && next) ordinary = gap;
-    if (width === 353 && !next) assert.equal(gap, ordinary);
+    if (!filled && next && spaces.length === 1) ordinary = gap;
+    if (width === 353 && mode === 15 && !next && spaces.length === 1) assert.equal(gap, ordinary);
     const start = row.text.indexOf('quick'), at = row.glyphs.findIndex(g => g.i === start);
     assert.ok(at > 0);
     const glyphs = row.glyphs.filter(g => g.i < start || g.i >= start + 5);
     const masked = { ...row, text: row.text.replace('quick', '     '), glyphs, bars: [[row.glyphs[at].x - .5, glyphs[at].x - 2]] };
-    const got = tryBar(masked, at, [' quick ', ' quicks ', ' quic '], { writer: 'word', margins: { left: 72, edge: 72 + width } }, { run, justified: filled });
+    const placed = recountBar(masked, at, 'word');
+    assert.equal(placed.glyphs[7].i - placed.glyphs[6].i - 1, spaces.length);
+    assert.deepEqual(placed.glyphs.map(g => [g.was ?? g.i, g.x]), masked.glyphs.map(g => [g.i, g.x]));
+    if (width === 359.7 && mode === 14 && next && spaces.length === 2) {
+      assert.ok(stretchesOf(recount(masked)).some(s => s[2] === 'tab'));
+      assert.ok(!stretchesOf(placed).some(s => s[2] === 'tab'));
+      const known = { ...masked, tabAt: glyphs[7].i };
+      assert.deepEqual(recountBar(known, at, 'word'), recount(known));
+      assert.deepEqual(recountBar(masked, at, 'word-printed'), recount(masked));
+      assert.deepEqual(recountBar(masked, at, 'exact'), recount(masked));
+    }
+    const ask = glyphs => tryBar({ ...masked, glyphs }, at, [' quick ', ' quicks ', ' quic '], { writer: 'word', margins: { left: 72, edge: 72 + width, mode } }, { run, justified: filled });
+    const got = ask(glyphs);
     assert.equal(got?.slack, .10125);
     assert.ok(Number.isFinite(got.offs[0]) && Math.abs(got.offs[0]) <= got.slack);
     assert.ok(got.offs[1] > got.slack && got.offs[2] < -got.slack);
+    // A false tab would discard the capitals, so prove they still constrain the answer.
+    const bad = ask(glyphs.with(2, { ...glyphs[2], x: glyphs[2].x + .375 }));
+    assert.ok(!Number.isFinite(bad?.offs?.[0]) || Math.abs(bad.offs[0]) > EIGHTH);
   }
 });
 
