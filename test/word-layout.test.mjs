@@ -62,7 +62,7 @@ test('the shrink limit and cost of leaving a word out both affect mode 15 breaks
 
 import { readFileSync } from 'node:fs';
 import { wordParagraph, directUnits } from '../engine/word-text.mjs';
-import { layParagraph, statedWidth } from '../engine/word-line.mjs';
+import { layParagraph, letter, statedWidth } from '../engine/word-line.mjs';
 import { chars, directWrite, classic } from '../engine/word-tables.mjs';
 import { predictLine } from '../engine/distiller-line.mjs';
 
@@ -84,6 +84,18 @@ test('Word saves at the written size and Distiller uses classic widths', () => {
   assert.equal(paragraph({ mode: 'distiller', advance: () => .7 }).status, 'unsupported');
   assert.equal(paragraph({ advance: () => .7 }).estimated, true);
   assert.equal(paragraph({ text: 'a\tb' }).status, 'unsupported');
+});
+
+test('9½ pt uses the measured 79-pixel advances only when the design width matches', () => {
+  const run = { family: 'Calibri', sizePt: 9.5 };
+  const glyph = letter('T', run, 'word');
+  assert.equal(glyph.ppem, 79);
+  assert.equal(Math.round(glyph.em * glyph.ppem), 38);
+  assert.equal(glyph.b, 39);
+  assert.ok(!glyph.estimated);
+  const other = letter('T', { ...run, advance: () => .6 }, 'word');
+  assert.equal(other.b, 47);
+  assert.ok(other.estimated);
 });
 
 test('the old mode takes the generated faces and sizes, and calls them approximate', () => {
