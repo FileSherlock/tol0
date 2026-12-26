@@ -888,13 +888,40 @@ for the affidavit as measured then. Two things are known since:
   In recto-eval, `node tools/word/edit-check.mjs` compares against exhaustive
   search on shorter synthetic lines, including lines with no valid placement.
 - **One limit for a Word grid** (2026-12-25, strict matching). For a PDF saved by Word on a 600 or
-  1,200 dpi grid, `tryBar` marks its result `strict`. The worst visible letter must be within
-  `EIGHTH` (0.10125 pt). The projected pens already account for rounding. The panel adds
-  nothing, even where few open rows could be recreated. Each reading must span both gaps
+  1,200 dpi grid, `tryBar` marks its result `strict`. The visible letters must be within
+  `EIGHTH` (0.10125 pt). The projected pens already account for rounding and the panel adds
+  nothing. Each reading must span both gaps
   with its own spaces. A missing measurement cannot be replaced by the font's plain width.
-  The earlier archive totals above used wider limits. Recheck with the current engine
-  before applying those rates to strict matches. The local comparison is in recto-eval,
-  `node tools/word/strict-matches.mjs`.
+  The local comparison is in recto-eval, `node tools/word/strict-matches.mjs`.
+- **Count the letters that are off, not only the worst one** (2026-12-26). Held to the worst letter, the strict limit
+  refused 75 right texts on the 157 documents that had fitted before (722 → 647 of 733). None of their lines
+  comes back whole even with nothing covered. The errors of 1,997 open lines of `word` and `classic` say why: they lie evenly
+  between ∓.094 pt, the reader's step of a quarter pixel, and about one letter in a hundred stands in the step next to its own,
+  .10 to .14 pt off. No shift of the page explains it (tried from −.06 to +.06 pt). A line has some sixty letters. A text of
+  the wrong width moves every letter behind the bar. So on either side of it one letter, and one more for
+  every twelve or so (`astray`), may be up to .0375 pt further off (`NEXT_STEP`), and the text is judged by the others.
+  Where fewer than three open lines in five come back (`margins.loose`) the limit is twice as wide, as before the
+  strict one; the result says `loose`.
+- **Plain widths look like a very fine grid** (2026-12-26). With a seam allowed in every line, 1,200 dpi brings back
+  most lines laid by the font's own widths, and `whoWrote` took it for the writer. A real grid needs few seams: of
+  the 87 documents called `word-1200`, 81 come back at least as well by plain widths without any.
+  So the lines that need no seam are counted (`clean`), and plain widths win where they have as many. Where such lines do not start
+  on Word's rulers, nothing says who wrote them: `source: null, why: 'plain'`, and `plain: 'exact'` names the layout, by which a bar is still measured.
+  Plain widths are tried kerned too (`LOOKS`, with the fonts' tables): half of these documents are, and unkerned a hidden
+  "Yo" or "To" made the right text .65 pt too wide.
+  Where no grid was the writer before, plain widths have to lay three lines in five, and a printer that explains the page
+  goes first (`doubt`): without that 45 printed or Distiller documents were lost to them. 280 of the 3,863 documents that are read and not set aside
+  have a known layout now that had none.
+- **Both together** (2026-12-26), without and with the fonts' tables (as the app asks them), bars inside the line:
+
+  | Documents | Before (tol0 `31b19b8`): right / answered / asked, others | Now |
+  |---|---|---|
+  | the 157, no tables | 722 / 733 / 1,049, .88 % | 787 / 802 / 1,049, .83 % |
+  | the 157, tables | 577 / 587 / 795, .82 % | 645 / 655 / 795, .77 % |
+  | sample of 150, tables | 574 / 578 / 648, .85 % | 601 / 605 / 648, .83 % |
+  | the 407 set aside, tables | 1,168 / 1,183 / 1,376, .93 % | 1,238 / 1,245 / 1,376, .91 % |
+
+  The limits were chosen on the 157. Repeat: recto-eval, `tools/word-printed.mjs hide … --fonts`, see `probes/word/DOCUMENTS.md`.
 - **A writer only the second look finds may be a printer's** (2026-12-25). EFTA00024230 is `word-printed`, 21 of 23 lines;
   looked at with more seams `word` reached 10 of 16 and was taken before the printers were asked. Now both
   are asked, and the one that explains more lines is taken.

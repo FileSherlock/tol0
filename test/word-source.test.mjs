@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { gridOf, joinLetters, layParagraph, letter, projector, statedWidth, stretchPens, thingUnits, WRITERS } from '../engine/word-line.mjs';
 import { layoutUnits } from '../engine/word-layout.mjs';
 import { EIGHTH, explainRow, findEdits, recount, recountBar, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
-import { cutRuns, lineEnds, qualifies, recoverDocument, recoverPage, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
+import { cutRuns, facesFrom, lineEnds, qualifies, recoverDocument, recoverPage, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
 import { distillPens, predictLine } from '../engine/distiller-line.mjs';
 import { docx } from '../engine/word-docx.mjs';
 
@@ -200,9 +200,13 @@ test('a PDF piece can restart inside a covered span without changing the printer
     assert.ok(got?.offs && Math.abs(got.offs[0]) <= got.slack, writer);
     assert.ok(got.offs[1] > got.slack && got.offs[2] < -got.slack);
     assert.deepEqual(got.offs, texts.map(t => ask([t]).offs[0]));
-    // a document that shows no seam gets none under a bar
-    const strict = ask(texts, false);
-    assert.ok(!strict?.offs || Math.abs(strict.offs[0]) > strict.slack, writer);
+    // a document that shows no seam gets none under a bar (this one moves a
+    // single letter of Word's, by a single step of the reader: no more than a
+    // letter read a little aside, which holds nothing against a text)
+    const strict = ask(texts, false), [whole] = seenBack([{ runs: [{ ...run, text }] }], column, writer)[0].rows;
+    const moved = row.glyphs.filter((g, i) => g.x !== whole.glyphs[i].x).length;
+    assert.equal(moved > 1, writer === 'word-1200');
+    assert.equal(!strict?.offs || Math.abs(strict.offs[0]) > strict.slack, moved > 1, writer);
   }
 });
 
@@ -544,7 +548,7 @@ test('a second spelling cannot supply the spaces beside a Word bar for the first
   assert.deepEqual(both.offs, [null, ask([' brown ']).offs[0], null]);
 });
 
-test('unexplained lines elsewhere cannot widen the Word grid test', () => {
+test('the limit of a bar doubles only where most open lines do not come back, and no rounding comes on top', () => {
   const run = { family: 'Times New Roman', sizePt: 12 }, one = { runs: [{ ...run, text: words }] };
   const read = off => {
     const pages = seenBack([one, one, one, one], { origin: 72, width: 468 }, 'word');
@@ -562,8 +566,64 @@ test('unexplained lines elsewhere cannot widen the Word grid test', () => {
   assert.ok(Math.abs(strict.offs[0]) <= strict.slack);
   assert.equal(strict.strict, true);
   assert.equal(strict.slack, .10125);
-  assert.deepEqual(ask(poor.margins), strict);
-  assert.deepEqual(ask({ ...good.margins, loose: true }), strict);
+  assert.equal(good.margins.loose, undefined);
+  assert.equal(poor.margins.loose, true);
+  const wide = ask({ ...good.margins, loose: true });
+  assert.deepEqual(wide, { ...strict, loose: true, slack: 2 * strict.slack });
+});
+
+test('a letter read one step aside does not refuse a text, a line moved behind the bar does', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, text = words.slice(0, 86), STEP = .1875;
+  for (const writer of ['word', 'classic', 'word-1200']) {
+    const [row] = seenBack([{ runs: [{ ...run, text }] }], { origin: 72, width: 468 }, writer)[0].rows, [start, end] = [text.indexOf('brown'), text.indexOf('brown') + 5];
+    const [line] = layParagraph({ runs: [{ ...run, text }] }, { origin: 72, width: 468 }, writer).lines, at = row.glyphs.findIndex(g => g.i === start);
+    // the pen lies between two of the reader's places: the letter goes to the other one
+    const other = g => { const d = g.x - line.pens[g.i]; return { ...g, x: g.x - Math.sign(d) * STEP }; };
+    const could = row.glyphs.filter(g => g.i > end && Math.abs(other(g).x - line.pens[g.i]) > EIGHTH + .003 && Math.abs(other(g).x - line.pens[g.i]) < EIGHTH + .034).map(g => g.i);
+    assert.ok(could.length >= 8, `${writer}: ${could.length}`);
+    const ask = change => tryBar({ ...row, bars: [[row.glyphs[at].x, row.glyphs[at + 4].x + 5]], glyphs: row.glyphs.filter(g => g.i < start || g.i >= end).map(change) }, at, [' brown '], { writer, margins: { left: 72, edge: 540, mode: WRITERS[writer].mode } }, { run });
+    const fits = got => !!got?.offs && Math.abs(got.offs[0]) <= got.slack, aside = list => g => (list.includes(g.i) ? other(g) : g);
+    assert.ok(fits(ask(g => g)), writer);
+    assert.ok(fits(ask(aside(could.slice(0, 1)))), `${writer}: one letter`);
+    assert.ok(!fits(ask(aside(could.slice(0, 8)))), `${writer}: eight`);
+    assert.ok(!fits(ask(g => (g.i > end ? { ...g, x: g.x + STEP } : g))), `${writer}: every one`);
+  }
+});
+
+test('plain widths are not taken for a fine printer grid, and off Word’s rulers they name no writer', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, one = { runs: [{ ...run, text: words }] };
+  const read = (writer, origin) => recoverDocument(seenBack([one, one, one, one], { origin, width: 468 }, writer));
+  const word = read('exact', 72);
+  assert.equal(word.source, 'word');
+  assert.equal(word.writer, 'exact');
+  const plain = read('exact', 65);
+  assert.equal(plain.source, null);
+  assert.equal(plain.why, 'plain');
+  assert.equal(plain.writer, null);
+  // its lines are known all the same: a bar in one can be asked
+  assert.equal(plain.plain, 'exact');
+  const row = plain.pages[0].paragraphs[0].rows[0].row, start = row.text.indexOf('brown'), at = row.glyphs.findIndex(g => g.i === start);
+  const hidden = { ...row, bars: [[row.glyphs[at].x, row.glyphs[at + 4].x + 5]], glyphs: row.glyphs.filter(g => g.i < start || g.i >= start + 5) };
+  const got = tryBar(hidden, at, [' brown ', ' browns '], { writer: plain.plain, margins: plain.margins }, { run });
+  assert.ok(Math.abs(got.offs[0]) <= got.slack && Math.abs(got.offs[1]) > got.slack);
+  // and a real grid stays one, wherever its lines start
+  for (const origin of [72, 65]) for (const writer of ['word', 'word-1200', 'classic']) assert.equal(read(writer, origin).writer, writer, `${writer} at ${origin}`);
+});
+
+test('kerned plain widths are found by the pairs their font has, and the hidden text is kerned too', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, pairs = { 'b|r': -.06, 'T|o': -.07, 'o|v': -.05, 'n|e': -.05, 'v|e': -.05, 'i|t': -.04 }, kern = (a, b) => pairs[`${a}|${b}`] || 0;
+  const pages = seenBack([0, 1, 2, 3].map(() => ({ runs: [{ ...run, text: words, kern }] })), { origin: 65, width: 468 }, 'exact');
+  for (const row of pages[0].rows) for (const g of row.glyphs) g.run = run;                       // a page does not say it
+  const tables = { [['Times New Roman', '', ''].join('|')]: { kern: pairs, openKern: pairs, ligatures: {}, widths: {} } }, faces = facesFrom(tables);
+  const d = recoverDocument(pages, { faces });
+  assert.deepEqual([d.source, d.why, d.plain, d.margins.look?.kern], [null, 'plain', 'exact', true]);
+  const rows = d.pages[0].paragraphs.flatMap(p => p.rows);
+  assert.ok(rows.every(r => r.exact && !r.found.edits));
+  const row = pages[0].rows[0], start = row.text.indexOf('brown'), at = row.glyphs.findIndex(g => g.i === start);
+  const hidden = { ...row, bars: [[row.glyphs[at].x, row.glyphs[at + 4].x + 5]], glyphs: row.glyphs.filter(g => g.i < start || g.i >= start + 5) };
+  const ask = (margins, faces) => { const got = tryBar(hidden, at, [' brown '], { writer: d.plain, margins, faces }, { run }); return !!got?.offs && Math.abs(got.offs[0]) <= got.slack; };
+  assert.ok(ask(d.margins, faces));
+  assert.ok(!ask({ ...d.margins, look: null }, null), 'by the plain widths the right text is too wide');
 });
 
 test('without a printer grid filled lines come back too, and one odd line takes no other with it', () => {
