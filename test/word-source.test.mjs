@@ -146,6 +146,23 @@ test('a seam is found where text was edited, and nowhere else', () => {
   assert.deepEqual(cutRuns([{ text: 'abcd' }], [2]), [{ text: 'ab' }, { text: 'cd', edit: 1 }]);
 });
 
+test('an open blank after small capitals takes the measured size on its side of the bar', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, column = { origin: 72, width: 468 };
+  for (const next of [true, false]) {
+    const p = { runs: [{ ...run, text: 'C' }, { ...run, sizePt: 9.5, text: next ? 'HAPTER' : 'HAPTER ' },
+      { ...run, text: (next ? ' ' : '') + 'one begins before the quick brown fox jumps over a lazy dog.' }] };
+    const [row] = seenBack([p], column, 'word')[0].rows;
+    const start = row.text.indexOf('quick'), at = row.glyphs.findIndex(g => g.i === start);
+    assert.ok(at > 0);
+    const glyphs = row.glyphs.filter(g => g.i < start || g.i >= start + 5);
+    const masked = { ...row, text: row.text.replace('quick', '     '), glyphs, bars: [[row.glyphs[at].x - .5, glyphs[at].x - 2]] };
+    const got = tryBar(masked, at, [' quick ', ' quicks ', ' quic '], { writer: 'word', margins: { left: 72, edge: 540 } }, { run });
+    assert.equal(got?.slack, .10125);
+    assert.ok(Number.isFinite(got.offs[0]) && Math.abs(got.offs[0]) <= got.slack);
+    assert.ok(got.offs[1] > got.slack && got.offs[2] < -got.slack);
+  }
+});
+
 test('a PDF piece can restart inside a covered span without changing the printer advances', () => {
   const run = { family: 'Times New Roman', sizePt: 12 }, column = { origin: 72, width: 468, mode: 15 };
   const text = 'the quick brown fox jumps over a lazy dog and every good boy does fine while nobody minds';
