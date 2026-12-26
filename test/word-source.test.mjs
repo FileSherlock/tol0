@@ -442,6 +442,32 @@ test('where a document was edited, the seam may lie under the bar: the hidden wo
   assert.equal(recoverDocument(seenBack([whole, cut, whole], { origin: 72, width: 468 }, 'word')).margins.seams, true);
 });
 
+test('a fourth restart needs repeated evidence on uncovered Word lines', () => {
+  // A continuous, unedited line and an unrelated near-width string.
+  // Only the latter needs four additional pieces to fit the same pens.
+  const letters = seed => {
+    const abc = 'aabccdeeeffghhiijkllmnnopqrsttuvwyz';
+    return n => Array.from({ length: n }, () => abc[(seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % abc.length]).join('');
+  };
+  const part = letters(14), other = letters(2714747207);
+  const before = [part(7), part(5), part(8)].join(' '), original = [part(6), part(6)].join(' '), after = [part(7), part(9), part(7)].join(' ');
+  const text = [before, original, after].join(' '), run = { family: 'Calibri', sizePt: 11 };
+  const [row] = seenBack([{ runs: [{ ...run, text }] }], { origin: 72, width: 468 }, 'word')[0].rows;
+  const start = before.length + 1, end = start + original.length;
+  const glyphs = row.glyphs.filter(g => g.i < start || g.i >= end), at = glyphs.findIndex(g => g.i >= end);
+  const bars = [[row.glyphs[at].x - .75, glyphs[at].x - 2]];
+  const masked = { ...row, glyphs, bars, text: row.text.replace(original, ' '.repeat(original.length)) };
+  const texts = [' ' + original + ' ', ' ' + other(6) + ' ' + other(6) + ' '];
+  const ask = (edited, list = texts) => tryBar(masked, at, list, { writer: 'word', margins: { left: 72, edge: 540, mode: 15, seams: true, edited } }, { run });
+  const weak = ask(false), strong = ask(true);
+  assert.equal(weak.slack, .10125);
+  assert.equal(strong.slack, weak.slack);
+  assert.ok(Math.abs(weak.offs[0]) <= EIGHTH && Math.abs(strong.offs[0]) <= EIGHTH);
+  assert.ok(Math.abs(strong.offs[1]) <= EIGHTH);
+  assert.ok(Math.abs(weak.offs[1]) > EIGHTH);
+  assert.deepEqual(ask(false, texts.slice(1)).offs, weak.offs.slice(1));
+});
+
 test('short PDF pieces are measured with their own spacing, including when choosing edits', () => {
   // Two known edits one to four letters apart. The recovered edits can
   // differ, but the actual pieces they make must explain every letter.
