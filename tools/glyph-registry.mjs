@@ -212,6 +212,19 @@ export const SETS = [
   ['verdana768', 'verdana_768.npz'],
   ['verdana832', 'verdana_832.npz'],
   ['cambriailin1024', 'cambriailin_1024.npz'],
+  // Printed forms: Times body, small captions, italic directions and
+  // two sizes of capitals. Filled fields can use another face and law.
+  ['nimbussanslin1023', 'nimbussanslin_1023.npz'],
+  ['nimbussanslin853', 'nimbussanslin_853.npz'],
+  ['times938', 'times_938.npz'],
+  ['tnrlin1361', 'tnrlin_1361.npz'],
+  ['tnrlin1704', 'tnrlin_1704.npz'],
+  ['tnrlin680', 'tnrlin_680.npz'],
+  ['tnrlin768', 'tnrlin_768.npz'],
+  ['tnrlin936', 'tnrlin_936.npz'],
+  ['tnrbdlin1105', 'tnrbdlin_1105.npz'],
+  ['tnrbdlin936', 'tnrbdlin_936.npz'],
+  ['tnrilin768', 'tnrilin_768.npz'],
 ];
 
 // Certified family read commands. `glyphs` uses blind-read's --glyphs
@@ -386,6 +399,19 @@ export const BULK_WIDE_ROSTER = [...BULK_ROSTER, 'cour16', 'segoeui16',
 // ground, not cleared ground.
 // ---------------------------------------------------------------------------
 export const PROVENANCE = {
+  // The 16 px Nimbus Sans fields truncate to 1023 horizontally and
+  // 1024 vertically. A square matrix misses even the isolated digits.
+  nimbussanslin1023: { src: 'free', font: 'NimbusSans-Regular.cff', em64: 1023, em64Y: 1024, phasesY: '0', linear: true },
+  nimbussanslin853: { src: 'free', font: 'NimbusSans-Regular.cff', em64: 853, phasesY: '0', linear: true },
+  times938: { src: 'system', font: 'times.ttf', em64: 938, phasesY: '0' },
+  tnrlin1361: { src: 'system', font: 'times.ttf', em64: 1361, phasesY: '0', linear: true },
+  tnrlin1704: { src: 'system', font: 'times.ttf', em64: 1704, phasesY: '0', linear: true },
+  tnrlin680: { src: 'system', font: 'times.ttf', em64: 680, phasesY: '0', linear: true },
+  tnrlin768: { src: 'system', font: 'times.ttf', em64: 768, phasesY: '0', linear: true },
+  tnrlin936: { src: 'system', font: 'times.ttf', em64: 936, phasesY: '0', linear: true },
+  tnrbdlin1105: { src: 'system', font: 'timesbd.ttf', em64: 1105, phasesY: '0', linear: true },
+  tnrbdlin936: { src: 'system', font: 'timesbd.ttf', em64: 936, phasesY: '0', linear: true },
+  tnrilin768: { src: 'system', font: 'timesi.ttf', em64: 768, phasesY: '0', linear: true },
   arial16: { src: 'system', font: 'arial.ttf', em64: 1024, phasesY: '0,0.5' },
   arialbd16: { src: 'system', font: 'arialbd.ttf', em64: 1024, phasesY: '0,0.5' },
   arial1194: { src: 'system', font: 'arial.ttf', em64: 1194, phasesY: '0' },

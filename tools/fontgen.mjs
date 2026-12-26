@@ -19,6 +19,8 @@
 //
 // --em64 N   : matrix coefficient trunc(em·64) — THE sharp identifier of a
 //              render config (sizePx = N/64).
+// --em64-y N : independent vertical coefficient if the two axes round
+//              differently. Advances depend only on the horizontal size.
 // --size S   : the size the producer laid out at, when it is NOT on the 1/64
 //              lattice (8 pt at 96 dpi = 10.6666… px is the case that matters).
 //              Rasters use trunc(S·64); advances use S. See the note below.
@@ -88,6 +90,9 @@ const SIZE_PX = optS('size', null) !== null ? +optS('size', null)
 const EM64 = optS('em64', null) !== null ? +optS('em64', null)
   : optS('size', null) !== null ? Math.trunc(+optS('size', null) * 64)
   : PROV.em64;
+const EM64_Y = +optS('em64-y', PROV?.em64Y ?? EM64);
+if (!Number.isInteger(EM64_Y) || EM64_Y <= 0) throw new Error('expected a positive integer vertical em64');
+const matrix = EM64_Y === EM64 ? String(EM64) : `${EM64}x${EM64_Y}`;
 const PHASES_X = [0, 0.25, 0.5, 0.75];
 const PHASES_Y = optS('phases-y', PROV?.phasesY ?? '0,0.5').split(',').map(Number);
 const CHARS = optS('chars', PROV?.chars ?? DEFAULT_CHARS);
@@ -104,7 +109,7 @@ const INK = optS('ink', null) !== null ? +optS('ink', null)
   : PROV?.ink !== undefined ? PROV.ink : null;
 if (INK !== null && LINEAR) { console.error('--ink and --linear are mutually exclusive'); process.exit(1); }
 const OUT = resolve(REPO, optS('out', PROV ? `assets/fonts/${PROV.npz}`
-  : `assets/fonts/${FONT.replace(/^.*[\\/]/, '').replace(/\..*$/, '')}_${EM64}.npz`));
+  : `assets/fonts/${FONT.replace(/^.*[\\/]/, '').replace(/\..*$/, '')}_${matrix}.npz`));
 const fontPath = resolve(REPO, FONT);
 
 // mupdf is a plain dependency of this repo, so the old hand-rolled resolver
@@ -113,8 +118,8 @@ const fontPath = resolve(REPO, FONT);
 const mfont = new mupdf.Font('F', readFileSync(fontPath));
 
 // ---- render every (char, phx, phy) through the certified clone ------------
-const PENX = Math.ceil(SIZE_PX) + 3, BASEY = Math.ceil(SIZE_PX * 1.6) + 3;
-const W = PENX + Math.ceil(SIZE_PX * 2.4), H = BASEY + Math.ceil(SIZE_PX * 0.9);
+const PENX = Math.ceil(SIZE_PX) + 3, BASEY = Math.ceil(EM64_Y / 64 * 1.6) + 3;
+const W = PENX + Math.ceil(SIZE_PX * 2.4), H = BASEY + Math.ceil(EM64_Y / 64 * 0.9);
 const clone = new FTClone(fontPath, W, H);
 const upm = clone.upm;
 if (clone.cff) clone.setGidMap(new Map([...CHARS].map(c => [c.codePointAt(0), mfont.encodeCharacter(c.codePointAt(0))])));
@@ -132,12 +137,12 @@ for (const c of CHARS) {
     if (!gid) { glyphs.set(key, empty); continue; }
     let dst;
     if (INK !== null) {
-      const cov = clone.coverage(cp, EM64, EM64, PENX * 64 + Math.round(phx * 64), BASEY * 64 + Math.round(phy * 64));
+      const cov = clone.coverage(cp, EM64, EM64_Y, PENX * 64 + Math.round(phx * 64), BASEY * 64 + Math.round(phy * 64));
       if (cov) {
         dst = new Uint8Array(W * H);
         for (let i = 0; i < W * H; i++) dst[i] = 255 - Math.round(cov[i] * (255 - INK) / 255);
       }
-    } else dst = clone.render(cp, EM64, EM64, PENX * 64 + Math.round(phx * 64), BASEY * 64 + Math.round(phy * 64), 1);
+    } else dst = clone.render(cp, EM64, EM64_Y, PENX * 64 + Math.round(phx * 64), BASEY * 64 + Math.round(phy * 64), 1);
     if (!dst) { glyphs.set(key, empty); continue; }
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     for (let r = 0; r < H; r++) for (let col = 0; col < W; col++)
@@ -222,7 +227,7 @@ const meta = {
   // byte-identity `npm run glyph-sets:verify` asserts against the 13 committed
   // ones. The dangling `ocr/FINDINGS.md` is a fossil of the previous repo
   // (that record is now lab/families.mjs `nimbus791`) and it stays a fossil.
-  pipeline: `ftclone em64 ${EM64} unhinted-ft ftgrays single-draw (certified vs mupdf-wasm; ocr/FINDINGS.md)`
+  pipeline: `ftclone em64 ${matrix} unhinted-ft ftgrays single-draw (certified vs mupdf-wasm; ocr/FINDINGS.md)`
     + (LINEAR ? ' linear-remap' : '') + (INK !== null ? ` srcover-ink-${INK}` : ''),
 };
 const advBuf = Buffer.alloc(advances.length * 8);
@@ -240,4 +245,4 @@ for (const c of CHARS) for (const phx of PHASES_X) for (const phy of PHASES_Y) {
   entries.push([`o_${key}.npy`, npy('<i2', [2], o)]);
 }
 writeZip(OUT, entries);
-console.log(`${OUT}: ${CHARS.length} chars x ${PHASES_X.length * PHASES_Y.length} phases (${nInk} rasters with ink), em64 ${EM64} = ${SIZE_PX} px, upm ${upm}`);
+console.log(`${OUT}: ${CHARS.length} chars x ${PHASES_X.length * PHASES_Y.length} phases (${nInk} rasters with ink), em64 ${matrix} = ${SIZE_PX} px, upm ${upm}`);
