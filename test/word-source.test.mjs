@@ -147,16 +147,23 @@ test('a seam is found where text was edited, and nowhere else', () => {
 });
 
 test('an open blank after small capitals takes the measured size on its side of the bar', () => {
-  const run = { family: 'Times New Roman', sizePt: 12 }, column = { origin: 72, width: 468 };
-  for (const next of [true, false]) {
-    const p = { runs: [{ ...run, text: 'C' }, { ...run, sizePt: 9.5, text: next ? 'HAPTER' : 'HAPTER ' },
+  const run = { family: 'Times New Roman', sizePt: 12 };
+  // The same two pens surround the ordinary 12 pt blank and the
+  // stretched 9½ pt blank at 353 pt. The other gaps distinguish them.
+  let ordinary;
+  for (const width of [468, 353, 359.6]) for (const next of [true, false]) {
+    const column = { origin: 72, width }, filled = width !== 468;
+    const p = { align: filled ? 'justify' : 'left', filled, runs: [{ ...run, text: 'C' }, { ...run, sizePt: 9.5, text: next ? 'HAPTER' : 'HAPTER ' },
       { ...run, text: (next ? ' ' : '') + 'one begins before the quick brown fox jumps over a lazy dog.' }] };
     const [row] = seenBack([p], column, 'word')[0].rows;
+    const gap = row.glyphs[7].x - row.glyphs[6].x;
+    if (!filled && next) ordinary = gap;
+    if (width === 353 && !next) assert.equal(gap, ordinary);
     const start = row.text.indexOf('quick'), at = row.glyphs.findIndex(g => g.i === start);
     assert.ok(at > 0);
     const glyphs = row.glyphs.filter(g => g.i < start || g.i >= start + 5);
     const masked = { ...row, text: row.text.replace('quick', '     '), glyphs, bars: [[row.glyphs[at].x - .5, glyphs[at].x - 2]] };
-    const got = tryBar(masked, at, [' quick ', ' quicks ', ' quic '], { writer: 'word', margins: { left: 72, edge: 540 } }, { run });
+    const got = tryBar(masked, at, [' quick ', ' quicks ', ' quic '], { writer: 'word', margins: { left: 72, edge: 72 + width } }, { run, justified: filled });
     assert.equal(got?.slack, .10125);
     assert.ok(Number.isFinite(got.offs[0]) && Math.abs(got.offs[0]) <= got.slack);
     assert.ok(got.offs[1] > got.slack && got.offs[2] < -got.slack);
