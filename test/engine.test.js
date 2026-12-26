@@ -19,6 +19,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const E = require('../engine/ocr-engine.js');
+const Blind = require('../engine/blindocr.js');
 
 // ---- synthetic glyph / page helpers ----
 
@@ -91,6 +92,18 @@ function drawWord(page, set, word, pens, baseline) {
 }
 
 // ---- quantMap ----
+
+test('an indexed raster chooses the nearest RGB sample before rounding gray', () => {
+  const rgba = Uint8Array.of(0, 0, 0, 255, 59, 60, 60, 255, 62, 62, 62, 255, 255, 255, 255, 255);
+  const page = Blind.whitenColored(makePage(4, 1), rgba);
+  assert.equal(E.quantMap({ gray: page.gray })[61], 60);  // rounded grays tie
+  assert.equal(E.quantMap(page)[61], 62);                 // squared RGB distances 6 and 3
+  assert.equal(E.rgbQuantMap(rgba.subarray(0, 12)), null, 'no white paper');
+  assert.equal(E.rgbQuantMap(rgba.subarray(8)), null, 'plain gray');
+  const continuous = new Uint8Array(257 * 4).fill(255);
+  for (let i = 0; i < 256; i++) continuous.set([i, 10, 40], i * 4);
+  assert.equal(E.rgbQuantMap(continuous), null, 'over 256 colors');
+});
 
 test('quantMap: nearest available gray, ties toward darker, fixpoints', () => {
   const page = makePage(4, 1);
@@ -520,6 +533,65 @@ test("detectObjects: the neutral residue of a whitened emblem is a graphic's, no
 });
 
 // ---- colourInk (LAWS §9) ----
+test('an indexed primary ramp can start at a bin center, a solid colored pen stays as measured', () => {
+  const rgba = new Uint8Array(16 * 8 * 4);
+  for (let i = 0; i < 128; i++) {
+    const v = 5 + 5 * (i >> 4);
+    rgba.set([255, v, v, 255], 4 * i);
+  }
+  const ramp = E.colourInk(16, 8, rgba, 4, true);
+  assert.deepEqual(ramp.pens[0].slice(0, 3), [255, 0, 0]);
+  assert.deepEqual([ramp.bandLo[0], ramp.bandHi[0]], [0, 7]);
+  assert.deepEqual(E.colourInk(16, 8, rgba, 4).pens[0].slice(0, 3), [255, 5, 5]);
+  assert.deepEqual(E.colourInk(16, 1, rgba, 4, true).pens[0].slice(0, 3), [255, 5, 5]);
+});
+
+test('a pale neutral palette sample uses a color band only against that ink', () => {
+  const w = 24, h = 10, rgba = new Uint8Array(w * h * 4).fill(255);
+  for (let y = 1; y <= 8; y++) for (let x = 1; x <= 16; x++)
+    rgba.set([255, y * 5, y * 5], 4 * (w * y + x));
+  rgba.set([255, 247, 247], 4 * (w + 16));
+  for (const x of [17, 20]) rgba.set([253, 253, 253], 4 * (w + x));
+  const c = E.colourInk(w, h, rgba, 4, true);
+  assert.equal(c.converted[w + 17], 1);
+  assert.ok(c.bandLo[w + 17] <= 252 && c.bandHi[w + 17] >= 252);
+  assert.equal(c.converted[w + 20], 0, 'the same gray, away from color');
+});
+
+test('neutral palette entries do not narrow the range of a pixel that carries colour', () => {
+  // a blue link's palest edge, 253,254,254, beside a neutral 254,254,254: the
+  // neutrals once took its outer bytes, and one pale pixel cost the letter
+  const w = 24, h = 10, rgba = new Uint8Array(w * h * 4).fill(255);
+  for (let y = 1; y <= 8; y++) for (let x = 1; x <= 16; x++) rgba.set([0, 0, 237], 4 * (w * y + x));
+  rgba.set([253, 254, 254], 4 * (w + 17));
+  rgba.set([254, 254, 254], 4 * (w * 2 + 17));
+  const c = E.colourInk(w, h, rgba, 4, true), plain = E.colourInk(w, h, rgba, 4), i = w + 17;
+  assert.equal(c.converted[i], 1);
+  assert.ok(c.bandLo[i] <= 253 && c.bandHi[i] === 255, `${c.bandLo[i]}-${c.bandHi[i]}`);
+  assert.deepEqual([c.bandLo[i], c.bandHi[i]], [plain.bandLo[i], plain.bandHi[i]]);
+});
+
+test('an indexed emblem masks isolated neutral flecks inside it and preserves nearby lettering', () => {
+  const w = 120, h = 60, raw = makePage(w, h), set = abcSet();
+  drawWord(raw, set, 'ABC', [55, 61, 67], 30);
+  const rgba = new Uint8Array(w * h * 4).fill(255);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, v = raw.gray[i];
+    if (x >= 10 && x < 50 && y >= 10 && y < 50 && (Math.abs(x - 30) > 4 || Math.abs(y - 30) > 4))
+      rgba.set([255, 180 + x % 20, 200], 4 * i);
+    else rgba.set([v, v, v], 4 * i);
+  }
+  const fleck = 30 * w + 30;
+  rgba.set([0, 0, 0, 255, 0, 0, 0, 255], 4 * fleck);
+  const page = Blind.whitenColored(raw, rgba);
+  assert.equal(page.graphics.length, 1);
+  const { mask } = E.detectObjects(page);
+  assert.ok(mask[fleck]);
+  const line = E.scanLine(page, mask, set, 0, 30, 0, w);
+  assert.equal(line.glyphs.map(g => g.ch).join(''), 'ABC');
+  assert.equal(line.fails.length, 0);
+});
+
 // A coloured pen composites over white per channel, page_c = (65280 −
 // (255 − C_c)·e) >> 8 — so a blue word is the black word seen through the
 // pen. Draw "ABC" in blue and in black by that law, and a three-colour blob

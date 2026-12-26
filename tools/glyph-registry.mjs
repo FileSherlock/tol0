@@ -97,6 +97,7 @@ export const SETS = [
   ['nimbusromilin942', 'nimbusromilin_942.npz'],
   ['nimbusrombdlin942', 'nimbusrombdlin_942.npz'],
   ['nimbusromlin768', 'nimbusromlin_768.npz'],
+  ['nimbusromlin686', 'nimbusromlin_686.npz'],       // 8 pt fine print in the linear, indexed-colour family
   ['nimbusromlin849', 'nimbusromlin_849.npz'],
   ['nimbusromilin849', 'nimbusromilin_849.npz'],
   ['nimbusrombdlin849', 'nimbusrombdlin_849.npz'],
@@ -424,6 +425,7 @@ export const PROVENANCE = {
   nimbusromilin942: { src: 'free', font: 'NimbusRoman-Italic.cff', em64: 942, phasesY: '0', linear: true },
   nimbusrombdlin942: { src: 'free', font: 'NimbusRoman-Bold.cff', em64: 942, phasesY: '0', linear: true },
   nimbusromlin768: { src: 'free', font: 'NimbusRoman-Regular.cff', em64: 768, phasesY: '0', linear: true },
+  nimbusromlin686: { src: 'free', font: 'NimbusRoman-Regular.cff', em64: 686, phasesY: '0', linear: true },
   nimbusromlin849: { src: 'free', font: 'NimbusRoman-Regular.cff', em64: 849, phasesY: '0', linear: true },
   nimbusromilin849: { src: 'free', font: 'NimbusRoman-Italic.cff', em64: 849, phasesY: '0', linear: true },
   nimbusrombdlin849: { src: 'free', font: 'NimbusRoman-Bold.cff', em64: 849, phasesY: '0', linear: true },

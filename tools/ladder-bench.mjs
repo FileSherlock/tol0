@@ -1,6 +1,6 @@
 // ladder-bench.mjs — time Recto's ladder (engine/blindocr.js readPageAuto)
 // on one cached page, in Node, exactly as the app runs it: every set of the
-// bundle unless --sets names a list, colour pages through Engine.colourInk,
+// bundle unless --sets names a list, colour pages through BlindOCR.whitenColored,
 // each pass timed. This is the bench a speed change is measured with; the
 // app itself has no clock.
 //
@@ -17,7 +17,7 @@ import { createRequire } from 'node:module';
 import { materializeSet, readBundle, BUNDLE_PATH } from './glyph-bundle.mjs';
 import { cacheDirFor, pageFile } from './raster-cache.mjs';
 const require = createRequire(import.meta.url);
-const B = require('../engine/blindocr.js'), E = require('../engine/ocr-engine.js');
+const B = require('../engine/blindocr.js'), Core = require('../engine/core.js');
 
 const o = { pdf: null, page: 1, sets: null, dflt: false, bundle: BUNDLE_PATH, json: null, hint: null };
 for (let i = 2; i < process.argv.length; i++) {
@@ -49,8 +49,13 @@ let page;
 const t1 = Date.now();
 if (mode === 1) page = { w: W, h: H, gray: Float32Array.from(new Uint8Array(raw.buffer, raw.byteOffset + 16, W * H)) };
 else if (mode === 4) {
-  const c = E.colourInk(W, H, new Uint8Array(raw.buffer, raw.byteOffset + 16, W * H * 3), 3);
-  page = { w: W, h: H, gray: Float32Array.from(c.gray), converted: c.converted };
+  // Restore the canvas layout so palette, colour bands and graphics reach
+  // the ladder exactly as they reach the app's worker.
+  const rgba = new Uint8Array(W * H * 4);
+  for (let i = 0, j = 16; i < rgba.length; i += 4, j += 3) {
+    rgba[i] = raw[j]; rgba[i + 1] = raw[j + 1]; rgba[i + 2] = raw[j + 2]; rgba[i + 3] = 255;
+  }
+  page = B.whitenColored({ w: W, h: H, gray: Core.gray(rgba, W * H) }, rgba);
 } else throw new Error(`mode ${mode} not handled here`);
 console.log(`page ${o.page}: ${W}x${H} mode ${mode}, colour convert ${Date.now() - t1} ms`);
 
