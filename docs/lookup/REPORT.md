@@ -153,6 +153,10 @@ fonts. A machine without them has a lookup with one tier.
 sample that match no stock font were left alone, as were the second drawing law and
 older builds of the fonts at other sizes.
 
+89 % of those rows are in 108 documents of which nothing is certified, a third in one
+alone; many look scanned or exported again. The next step is therefore the common
+e-mail page, not more fonts: [NEXT.md](NEXT.md).
+
 ## What it costs
 
 One process on the Ryzen 7 3800X, 29 test pages:
