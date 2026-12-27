@@ -2,11 +2,11 @@
 
 Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. Four parts came later the same day: the
+The lookup still runs separately. Five parts came later the same day: the
 [second tier](#more-sizes-the-second-tier) with more sizes, the
 [bar check](#letters-at-a-redaction-bar), and the reader's own rules for
-[links and bars](#links-and-bars-on-the-common-e-mail-page) and for
-[short quote bars](#short-quote-bars). Everything else describes the first tier.
+[links and bars](#links-and-bars-on-the-common-e-mail-page),
+[short quote bars](#short-quote-bars) and [signs at a bar](#signs-at-a-bar). Everything else describes the first tier.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -31,6 +31,8 @@ at the end.
 - **Two of three common e-mails are now certified in full:** 190 → 281 of 426 documents in a
   random sample no rule had seen, 45 → 66 %. The links were a palette effect, the bars
   faults in the reader. Some earlier certificates were wrong and are gone.
+- **A sign in plain sight at a bar is read or marked.** Some certificates had passed over a `<`, a `>` or a `(`. 176 lines have
+  the sign now, and 91 are no longer certified.
 - **Short quote bars are cleaned off the page** before it is read. In another sample no rule had seen, 550 →
   573 of 873 common e-mails are certified in full. No line is lost and no letter changed.
 
@@ -162,6 +164,30 @@ before; three borderline documents are why the first row starts six lines higher
 
 The gate is byte-identical on all 14 entries.
 
+## Signs at a bar
+
+ChatGPT Astra copied 120 certified lines of the third sample from the picture alone. In one of them a `>` was missing
+that stands in plain sight beside a bar. The reader had passed it over as the remnant of a hidden word. That was no single
+case: of 737 certified lines with a blot at a bar in the first three samples, 208 had one that was no remnant.
+
+A blot is now a remnant only if it can be the rest of a letter most of which is hidden. Everything else is read or
+marked. Three reasons why such signs had not been read are gone too. The rule, the reasons and the evidence are in
+[LAWS §8](../LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph).
+
+| | first sample | second | third |
+|---|---:|---:|---:|
+| certified lines with another letter now | 59 | 79 | 38 |
+| … no longer certified, because something is open | 31 | 37 | 23 |
+| certified lines that lost a letter | 0 | 0 | 0 |
+| certified lines with a remnant at a bar | 263 → 184 | 315 → 213 | 159 → 104 |
+| documents with main font Times 16 px, certified in full | 610 → 605 | 606 → 597 | 295 → 290 |
+| all fonts | 782 → 776 | 756 → 746 | 370 → 363 |
+
+The certificates that went were wrong: an unread `(`, `"`, `;`, half a telephone sign, an emoji, a signature. Each
+line was looked at. In 18 of them the sign is read, a `>` or `<`, but one or two cells on the bar's soft edge are a byte
+off, and nothing on the page says why. Those lines stay uncertified. In a few the □ is no text but the step where
+two bars of different width meet (EFTA00366602).
+
 ## What it costs
 
 | | first tier | second tier |
@@ -244,13 +270,18 @@ had a struck span, now 6). In the first two samples 606
 certified lines have more letters than before, mostly `<` and `>` beside bars.
 
 **What was lost.** In the first two samples 79 certified lines and five documents, each
-looked at. None has a letter that was read rightly and is now read wrongly. In most, something on the
+looked at. None of the lines lost had a letter that was read rightly and is now read wrongly. In most, something on the
 row had gone unread without notice: a letter, a row of `=====`, a link in the next
 column, an emoji. Four were no text but the side of a bar read as `|l`, or lines that had been counted
 in pieces. In a few the □ is not text: a bar too narrow to be recognized as one, or
 the soft top row of a bar in two shades. Another 93 lines have the same letters with another number of
 spaces, another name for the font, or a baseline half a pixel away. In the third sample it was 13 lines and one
 document: each had passed over a letter, a comma or an emoji.
+
+**Correction (27 December, later).** This looked only at the lines that were lost. Among the lines *gained*, letters
+that had been read were missing: `> wrote:` of EFTA00381241 p1 came back as `wrote:` and certified, with the
+`>` in plain sight beside the bar. The rule for remnants at a bar was at fault. It is corrected, and what else it had
+passed over is counted under [signs at a bar](#signs-at-a-bar).
 
 **Second source.** In the first two samples 3,053 lines are newly certified or fuller. Their parts between
 bars that are long enough to compare number 3,548. The PDFs' own text layer has 2,187 of them
@@ -264,10 +295,9 @@ took 1.26 times as long. The sum was 1.38 times, because of one page of scraps n
 
 **What a certificate still does not say.**
 
-- A letter the bar cuts through is a fragment and does not count against the line: `fa█` for
-  `fax`, `New York  NY` where the next line's bar covers the comma's tail. 263 certified lines of the first
-  sample have such a blot, 77 of its 753 certified documents. In a random 48 of them every blot
-  was the rest of a hidden word or a sign the bar cuts, except one at the edge of a dark panel.
+- A letter more than half of which is under a bar is a remnant and does not count against the line. So is a blot
+  of one or two open pixels, and a strip one pixel thick along the bar. (Until the
+  [correction](#signs-at-a-bar) every narrow blot at a bar was one, signs in plain sight too.)
 - White lettering on a dark panel is not read, and nothing says so (EFTA00448879 p1).
 - Ten hyphens that touch are taken for a drawn line and left out (EFTA00848450 p1).
 

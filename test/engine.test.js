@@ -1088,6 +1088,75 @@ test('readPage: a letter over the bar of the next line is no fragment of the wor
   assert.ok(lines.every(q => !q.fails.length), 'the hidden word is not this line\'s to read');
 });
 
+// ---- signs at a bar (LAWS §8): in plain sight they are read or marked, the rest of a hidden letter is neither ----
+// `>` is 7 px wide, `D` 8 with its stem on the left, and `0` starts as `D` does.
+const SIGN = { '>': ['###....', '..###..', '....###', '......#', '....###', '..###..', '###....'], D: ['######..', '#.....#.', '#......#', '#......#', '#......#', '#.....#.', '######..'],
+  0: ['########', '#......#', '#......#', '#......#', '#......#', '#......#', '########'] };
+const signSet = (...chs) => makeSet('signs', [...abcSet().byPhy.get(0), ...chs.map(ch => makeGlyph(ch, SIGN[ch], { dy: -7, adv: SIGN[ch][0].length + 1 }))]);
+async function atBar(draw, set, { x0 = 40, x1 = 80, edge = null, W = 160 } = {}) {
+  const page = makePage(W, 50);
+  drawWord(page, set, 'ABC', [8, 14, 20], 30);
+  draw(page);
+  for (let y = 16; y < 36; y++) {
+    if (edge) for (const x of [x0 - 1, x1]) page.gray[y * W + x] = (page.gray[y * W + x] * edge) >> 8;
+    page.gray.fill(0, y * W + x0, y * W + x1);
+  }
+  const { lines } = await E.readPage(page, [set], { tol: 0 });
+  const L = lines.find(q => q.baseline === 30);
+  return { page, L, text: L.glyphs.map(g => g.ch).join('') };
+}
+
+test('readPage: a sign beside a bar that no letter of the font fits is a □, not a remnant (EFTA00381241)', async () => {
+  const has = signSet('>'), lacks = abcSet(), put = page => drawWord(page, has, '>', [79], 30);   // one column under the bar
+  const read = await atBar(put, has);
+  assert.deepStrictEqual([read.text, read.L.clean], ['ABC>', true]);
+  const { L, text } = await atBar(put, lacks);
+  assert.strictEqual(text, 'ABC');
+  assert.ok(L.fails.length === 1 && !L.clean && !L.frags.length, `□ ${L.fails.length}, fragments ${L.frags.length}`);
+});
+
+test('readPage: what fits letters most of which are hidden is their remnant, and so is a strip against the bar', async () => {
+  const two = signSet('D', '0'), draw = page => drawWord(page, two, 'D', [37], 30);  // two columns of eight and the edge: `D` or `0`, nobody can tell
+  const rest = await atBar(draw, two, { edge: 226 });
+  assert.ok(rest.L.frags.length === 1 && rest.L.clean && rest.text === 'ABC', JSON.stringify([rest.text, rest.L.fails, rest.L.frags]));
+  const other = await atBar(draw, abcSet(), { edge: 226 });
+  assert.ok(!other.L.clean, 'with neither in the pool nothing says that most of it is hidden');
+  const rim = await atBar(page => { for (let y = 18; y < 30; y++) page.gray[y * 160 + 80] = 210; }, two);
+  assert.ok(rim.L.clean, 'the border of the bar, one pixel thick');
+});
+
+test('readPage: a line that ends at a bar is read under it — a letter with its stem in sight fits the window (EFTA00393815)', async () => {
+  const set = signSet('D'), { L, text } = await atBar(page => drawWord(page, set, 'D', [36], 30), set, { x1: 160 });
+  assert.deepStrictEqual([text, L.clean, L.frags.length], ['ABCD', true, 0]);
+});
+
+test('readPage: a bar edge a byte lighter than the letter under it leaves the letter read and the line uncertified', async () => {
+  const set = signSet('>'), draw = page => drawWord(page, set, '>', [80], 30), W = 160;
+  const exact = await atBar(draw, set, { edge: 226 });
+  assert.deepStrictEqual([exact.text, exact.L.clean], ['ABC>', true]);
+  const again = async by => {
+    const page = { ...exact.page, gray: exact.page.gray.slice() };
+    page.gray[23 * W + 80] += by;                                                    // the first cell of the `>`, on the bar's edge
+    delete page._det;
+    const L = (await E.readPage(page, [set], { tol: 0 })).lines.find(q => q.baseline === 30);
+    return [L.glyphs.map(g => g.ch).join(''), L.fails.length, L.residual];
+  };
+  assert.deepStrictEqual(await again(1), ['ABC>', 0, 1]);
+  const far = await again(9);
+  assert.ok(far[1] + far[2] > 0, 'nine bytes off is no edge of this sign');
+});
+
+test('colourInk: a gray in its palette\'s clothes beside a tint stays gray', () => {
+  // EFTA00670498: 61,61,70 is a bar's edge over a link; 248,248,249 beside it the 248 in the tip of a `<`
+  const w = 12, h = 12, rgb = new Uint8Array(w * h * 3).fill(255), put = (x, y, ...c) => rgb.set(c, 3 * (y * w + x));
+  put(6, 5, 61, 61, 70); put(5, 6, 248, 248, 249); put(4, 7, 121, 121, 121); put(5, 7, 98, 98, 98);
+  put(6, 3, 250, 250, 252);                                                        // the tint's own fringe, no neutral ink beside it
+  put(6, 4, 200, 200, 212);
+  const c = E.colourInk(w, h, rgb, 3);
+  assert.strictEqual(c.gray[6 * w + 5], 248);
+  assert.ok(!c.whitened[6 * w + 5] && c.whitened[5 * w + 6] && c.whitened[3 * w + 6]);
+});
+
 test('detectObjects: the first rows of a bar that come as a slice of their own keep the bar\'s soft side', async () => {
   // EFTA00670517: two bars with one right end, the shorter one two rows higher
   const W = 420, H = 60, page = makePage(W, H), set = abcSet();
@@ -1213,6 +1282,18 @@ test('readPage: cells of a table row on their own baselines read as side lines',
     [[17, 'CBA', 0, true], [20, 'TAT', 0, false]]);
   assert.ok(read.every(l => l.clean), "both clean: the run's fails left the line they failed on");
   assert.strictEqual(lines.filter(l => !l.set).length, 0, 'no unread band');
+});
+
+test('readPage: a table cell that begins right at a bar is read on its own baseline (EFTA01219078)', async () => {
+  // `███> Gia ███` beside the label `Email`: another row, and the first sign touches the bar
+  const T = makeGlyph('T', ['####', '.##.', '.##.', '.##.', '.##.', '.##.', '.##.', '.##.'], { dy: -8, adv: 6 });
+  const set = makeSet('synth', [...abcSet().byPhy.get(0), T]), page = makePage(400, 40);
+  drawWord(page, set, 'TAT', [10, 16, 22], 20);
+  drawWord(page, set, 'CBA', [300, 306, 312], 17);
+  for (let y = 9; y < 20; y++) { page.gray.fill(0, y * 400 + 250, y * 400 + 299); page.gray[y * 400 + 299] = 225; }
+  const { lines } = await E.readPage(page, [set], { tol: 0 });
+  const read = lines.filter(l => l.set).sort((x, y) => x.baseline - y.baseline);
+  assert.deepStrictEqual(read.map(l => [l.baseline, l.glyphs.map(g => g.ch).join(''), l.clean]), [[17, 'CBA', true], [20, 'TAT', true]]);
 });
 
 test('readPage: capitals whose tops join on the cap line are read, not voided as a strike-through (LAWS §14)', async () => {

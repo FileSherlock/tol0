@@ -1950,7 +1950,7 @@
       // must explain the anchor column itself (hoisted: cheap reject)
       if (col < gx || col >= gx + g.w) return null;
       let exact = 0, pending = 0, skipped = 0, foreign = false, padExact = 0, padAnchor = 0, boxN = 0;
-      let skippedEdges = 0, offPen = 0, edgeFit = null;  // edgeFit: edge byte -> which of its k still fit every cell
+      let skippedEdges = 0, offPen = 0, offEdge = 0, edgeFit = null;  // edgeFit: edge byte -> which of its k still fit every cell
       const linG = g.lin ?? lin;
       const { inkC, inkR, inkB, inkA } = g, nInk = inkC.length;
       const rowBase = gy * W + gx, canBase = (gy - y0) * bw + (gx - xFrom);
@@ -1998,21 +1998,22 @@
         // the glyph's cells on it.
         if (isEdge[ci] && !linG && cv === edgeMap[pOff]) {
           const ks = edgeKs(QUANT, cv);
-          let fit = 0, lo = 256;
+          let fit = 0, lo = 256, off = 256;
           for (let n = 0; n < ks.length; n++) {
             const p = (gb * ks[n]) >> 8;
             if (p < lo) lo = p;
             if (okAt(pOff, p, TOL ? 2 * TOL : 0)) fit |= 1 << n;
+            off = Math.min(off, Math.abs(pv - q(p)));
           }
           if (DBG_PIX && HAS_ENV && +process.env.BR_PIX === col && !fit)
             console.log(`      edge '${g.ch}' pen ${pi + g.phx} @(${gx + cc},${gy + rr}) gb=${gb} edge=${cv} k=${ks.join()} pred=${lo} pv=${pv}`);
           if (fit) {
             const left = (edgeFit ??= new Map()).get(cv);
-            if (left !== undefined && !(left & fit)) { if (!page.converted) return null; offPen++; continue; }
+            if (left !== undefined && !(left & fit)) { if (!page.converted && pooled) return null; offPen++; offEdge++; continue; }
             edgeFit.set(cv, left === undefined ? fit : left & fit);
             exact++; if (cc === anchorRel) anchorHit++;
           } else if (darkerAt(pOff, lo, 0)) pending++;
-          else if (page.converted) offPen++;               // judged below, by the glyph's own colour
+          else if (page.converted || (off <= 2 && !pooled)) { offPen++; if (off <= 2) offEdge++; }               // judged below, by the glyph's own colour
           else return null;
           continue;
         }
@@ -2072,10 +2073,19 @@
         for (let k = 0; k < nInk; k++) {
           const ci = canBase + inkR[k] * bw + inkC[k];
           if (skip[ci] || isEdge[ci]) continue;
-          open++; if (page.converted[rowBase + inkR[k] * W + inkC[k]]) pen++;
+          open++; if (page.converted && page.converted[rowBase + inkR[k] * W + inkC[k]]) pen++;
         }
-        if (2 * pen <= open) return null;
-        skipped += offPen; edgeN -= offPen; boxN += offPen;
+        if (2 * pen > open) { skipped += offPen; edgeN -= offPen; boxN += offPen; offEdge = 0; }
+        else if (offEdge < offPen || pooled) return null;
+      }
+      // A bar's edge a byte or two lighter than the letter under it leaves. On 13 of
+      // 1,000 such cells the page has that, beside a hidden link: its colour under the
+      // edge is unknown, and so is what the palette step carried over from it. A sign
+      // is read all the same if its open part, half of it and 12 pixels, is exact
+      // without one pixel over; the cells stay unexplained, and the line uncertified.
+      if (offEdge) {
+        const open = exact - (edgeN - skippedEdges - offEdge);
+        if (open < 12 || open < nInk * 0.5 || pending > 1 || foreign) return null;
       }
       const considered = nInk - skipped;
       let clipped = false, shadow = false;
@@ -2126,7 +2136,7 @@
       if (accepted.has(`${g.ch}@${pi + g.phx}`)) return null;  // after the pixel work: rare
       // A clipped fit has no pending ink. Only its matches on the open page
       // count towards identification. Edge composites still count in the score.
-      return { g, pi, gx, gy, exact, pending, score: exact - pending * 0.25, clipped, shadow, hidden: skipped,
+      return { g, pi, gx, gy, exact, pending, offEdge, score: exact - pending * 0.25 - offEdge, clipped, shadow, hidden: skipped,
         visible: exact - (edgeN - skippedEdges) };
     };
     // SHADOW anchors: a column-edge cell (the bar's left or right AA column)
@@ -2176,6 +2186,7 @@
     let failGuard = -1;                     // right edge of the last failed blob
     let flVis = null, flGen = 0;            // flood visited map (module scratch, generation-stamped)
     const accepted = new Set();                          // "ch@pen" — never re-accept
+    let edgeLeft = 0;                                    // cells of bars' edges the glyphs over them do not explain
     let cursor = xFrom, shadowCursor = xFrom;
     let chainPenQ = null;                   // expected next pen (¼-px units) after an accept
     const mk = scratchMk;                   // chain-probe column masks, cols col-2..col+1
@@ -2498,6 +2509,7 @@
       // value; pending pixels take the glyph-over-canvas prediction so the next
       // glyph composites against it
       const { g, pi, gx, gy } = best;
+      edgeLeft += best.offEdge;
       fcLive = false;                          // state is the set's own from here on
       for (const p of g.ink) {
         const rr = (p / g.w) | 0, cc = p % g.w;
@@ -2556,6 +2568,39 @@
     // whole and in plain sight: taken for a fragment it was not counted, and
     // `jeevacat on@gma l com` certified (2026-12-27). A remnant above or below the
     // bar also ends AT it; a `.` with white paper between it and the bar is text.
+    // And it is the rest of a letter most of which is hidden. A blot of three
+    // open pixels or more can be asked: some letter of the pool has to fit it with
+    // more than half of its ink under the bar, and none with less. What fits
+    // nothing, or fits a sign in plain sight, was not read, and says so: a `>` with
+    // a column under the bar was passed over, and its line certified (EFTA00381241).
+    const restOfHidden = dead => {
+      const own = new Set();
+      for (const k of dead) { const i = (k & 0xffff) * W + (k >> 16); if (!mask[i]) own.add(i); }
+      if (own.size < 3) return true;
+      // (a strip one pixel thick that lies against the bar with every pixel is the
+      // bar's own border, or the rim of what it hides)
+      if ([1, -1, W, -W].some(d => [...own].every(i => mask[i + d] === 2 && !own.has(i - d)))) return true;
+      const at = [...own].reduce((a, i) => (Math.abs(page.gray[i] - 128) < Math.abs(page.gray[a] - 128) ? i : a)), ax = at % W, ay = (at - ax) / W;
+      let hiddenOne = false;
+      for (const g of cands) for (let k0 = 0; k0 < g.inkC.length; k0++) {
+        if (baseline + g.dy + g.inkR[k0] !== ay) continue;
+        const gx = ax - g.inkC[k0], gy = baseline + g.dy;
+        if (gx < 0 || gx + g.w > W || gy < 0 || gy + g.h > page.h) continue;
+        let n = 0, hidden = 0, fits = true;
+        for (let k = 0; fits && k < g.inkC.length; k++) {
+          const x = gx + g.inkC[k], y = gy + g.inkR[k], i = y * W + x;
+          if (mask[i]) { hidden++; continue; }
+          if (own.has(i)) { if (okAt(i, g.inkB[k], TOL)) n++; else fits = false; continue; }
+          const inside = x >= xFrom && x < xTo && y >= y0 && y < y1, ci = (y - y0) * bw + (x - xFrom);
+          if (inside && canvas[ci] !== 255 && !skip[ci]) continue;                       // a neighbour's ink
+          fits = okAt(i, g.inkB[k], TOL);
+        }
+        if (!fits || n < own.size) continue;
+        if (hidden <= g.inkC.length * 0.5) return false;
+        hiddenOne = true;
+      }
+      return hiddenOne;
+    };
     let lastFragRight = -1, lastHalos = [];
     const failPix = new Map();                     // fail col -> dead pixels (x<<16|y, page coords)
     for (const r of records) {
@@ -2593,14 +2638,15 @@
       // the bar ends on the row before that edge)
       // a table's line runs through the window, or from one object to the next, which
       // no letter does; its stub beside a dark cell is that cell's, as it was
-      const through = maxX - minX < 3 && dead.length >= maxY - minY + 1 &&
-        (minY <= cTop || dead.some(k => (k & 0xffff) === minY && mask[(minY - 1) * W + (k >> 16)])) &&
-        (maxY >= cBot - 1 || dead.some(k => (k & 0xffff) === maxY && mask[(maxY + 1) * W + (k >> 16)]));
+      // (it goes on there, under an object or as ink: a remnant can be as tall as the
+      // band, and ends with it)
+      const goesOn = (from, y) => y < 0 || y >= page.h || dead.some(k => (k & 0xffff) === from && (mask[y * W + (k >> 16)] || page.gray[y * W + (k >> 16)] !== 255));
+      const through = maxX - minX < 3 && dead.length >= maxY - minY + 1 && goesOn(minY, minY - 1) && goesOn(maxY, maxY + 1);
       // …and what hangs under the baseline from this line's own bar is the tail of
       // a hidden letter, however long
       if (!through) of = of.filter(h => maxY > h[2] && minY < h[3] - 1 && minY >= h[2] &&
         (maxY < h[3] || (minY > baseline && h[2] + 3 <= baseline - 4 && h[3] - 3 > baseline - 4)));
-      if (maxX - minX < 13 && of.length) {
+      if (maxX - minX < 13 && of.length && (through || restOfHidden(dead))) {
         lastFragRight = Math.max(lastFragRight, maxX); lastHalos = of;
         if (!frags.length || r.col > frags[frags.length - 1] + 4) frags.push(r.col);
       } else if (!fails.length || r.col > fails[fails.length - 1] + 4) {
@@ -2625,7 +2671,7 @@
     // could not reproduce byte-exactly? unexpl[] already carries the running
     // count (masked cells are pre-seeded to canvas=page, so they never
     // register), so the residual is just its sum — no second full-window scan.
-    let residual = 0;
+    let residual = edgeLeft;
     for (let x = 0; x < bw; x++) residual += unexpl[x];
     // A PAD HIDES NO GLYPH (2026-10-11). A lone rule's pad rows are
     // don't-care (LAWS §9), so a glyph mostly inside them that no candidate
@@ -2899,6 +2945,9 @@
     const ideal = new Int32Array((y1 - y0) * W), ink = new Uint8Array(ideal.length).fill(255);
     for (let i = 0; i < ideal.length; i++) ideal[i] = palette.colours[palette.index[at + i]];
     const own = i => !mask[i] && !explained[i];
+    // a bar's soft edge over a letter: the bar was drawn last, and what is left of
+    // the letter's colour went through the palette like everything else
+    const edgeOf = mask._edge ? i => (mask[i] === 2 && !explained[i] && mask._edge[i] >= 160 ? mask._edge[i] : 0) : () => 0, edged = new Map();
     for (let y = L.y0; y < L.y1; y++) for (let x = L.xFrom; x < L.xTo; x++) if (own(y * W + x)) ideal[y * W + x - at] = 0xffffff;
     const pens = page.pens ?? [], penAt = page.penAt ?? null;
     for (const q of L.glyphs) {
@@ -2912,18 +2961,28 @@
       const pen = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0, C = pen ? pens[pen - 1] : [0, 0, 0];
       for (let k = 0; k < g.inkC.length; k++) {
         const x = gx + g.inkC[k], y = gy + g.inkR[k];
-        if (x < 0 || x >= W || y < y0 || y >= y1 || !own(y * W + x)) continue;
+        if (x < 0 || x >= W || y < y0 || y >= y1) continue;
+        if (!own(y * W + x)) {
+          const v = edgeOf(y * W + x);
+          if (!v) continue;
+          if (!edged.has(y * W + x)) { edged.set(y * W + x, v); ideal[y * W + x - at] = 0xffffff; }
+        }
         const i = y * W + x - at, a = g.inkA[k], e = a + (a >> 7), c = ideal[i];
         const mix = (d, s) => ((s - d) * e + (d << 8)) >> 8;
         ideal[i] = mix(c >> 16, C[0]) << 16 | mix(c >> 8 & 255, C[1]) << 8 | mix(c & 255, C[2]);
         ink[i] = (ink[i] * (256 - e)) >> 8;
       }
     }
+    for (const [p, v] of edged) {
+      const i = p - at, c = ideal[i], ks = edgeKs(quant, v), k = ks.find(k => (255 * k) >> 8 === v) ?? ks[0];
+      ideal[i] = ((c >> 16) * k) >> 8 << 16 | ((c >> 8 & 255) * k) >> 8 << 8 | ((c & 255) * k) >> 8;
+      ink[i] = (ink[i] * k) >> 8;
+    }
     const out = producerPalette(palette, ideal, W, y0), ok = acceptor(page, quant).ok, proven = new Map();
     let open = 0;
     for (let y = Math.max(L.y0, yFrom); y < Math.min(L.y1, yTo); y++) for (let x = L.xFrom; x < L.xTo; x++) {
       const i = y * W + x;
-      if (!own(i) || ok(i, ink[i - at], 0)) continue;
+      if (!(own(i) || edged.has(i)) || ok(i, ink[i - at], 0)) continue;
       if (out[i - at] === palette.index[i]) proven.set(i, ink[i - at]); else open++;
     }
     return { proven, open };
@@ -3422,8 +3481,18 @@
           }
         }
       }
+      // Where the ink of a line ends at a bar the window goes on under it, by the
+      // width of a letter: a `p` with its stem in sight did not fit into it, and was
+      // no candidate (EFTA00393815). As far as there is white paper above and below.
+      let xl = Math.max(0, x0 - 2), xr = Math.min(page.w, x1 + 4);
+      if (halos.length) {
+        const wT = Math.max(0, pick.yb - pick.set.maxAsc), wB = Math.min(page.h, pick.yb + pick.set.maxDesc);
+        const under = x => { let bar = false; for (let y = wT; y < wB; y++) { const i = y * page.w + x; if (mask[i] === 2) bar = true; else if (page.gray[i] !== 255 && !mask[i]) return false; } return bar; };
+        for (let n = 0; n < 24 && xr < page.w && under(xr); n++) xr++;
+        for (let n = 0; n < 24 && xl > 0 && under(xl - 1); n++) xl--;
+      }
       let L = scanLine(page, mask, pick.set, pick.phy, pick.yb,
-        Math.max(0, x0 - 2), Math.min(page.w, x1 + 4), Infinity, Infinity, tol, quant, halos, top, explained, clampBot, scanOpts);
+        xl, xr, Infinity, Infinity, tol, quant, halos, top, explained, clampBot, scanOpts);
       // CAPITALS SIDE BY SIDE ARE NOT A RULE. The flat tops of T, E, F, Z,
       // 5 and 7 standing next to each other ("+7Tf7TFR" in a line of base64)
       // join into one 40-px dark run on the CAP LINE, and detectObjects
@@ -3440,7 +3509,7 @@
       if (capRules.length) {
         const m2 = unmaskRules(mask, capRules, page);
         const L2 = scanLine(page, m2, pick.set, pick.phy, pick.yb,
-          Math.max(0, x0 - 2), Math.min(page.w, x1 + 4), Infinity, Infinity, tol, quant, halos, top, explained, clampBot,
+          xl, xr, Infinity, Infinity, tol, quant, halos, top, explained, clampBot,
           { ...scanOpts, rules: scanOpts.rules.filter(r => !capRules.includes(r)) });
         if (L2.glyphs.length && L2.fails.length <= L.fails.length && L2.glyphs.length >= L.glyphs.length) {
           L = L2;
@@ -3543,7 +3612,8 @@
       // 1, up to maxDesc higher), every set and phase, and read as a line of
       // its own when a probe reads and the scan over the run leaves fewer □
       // than the run had. A run nothing reads keeps its □ and costs a few
-      // probes. Runs touching a redaction halo are the box's own (fragments).
+      // probes. One blot touching a redaction halo is no cell; more of them can be:
+      // `███> Gia ███` beside a label on another row (EFTA01219078).
       // ONE glyph is not a cell — measured, not assumed: letting a lone
       // glyph-sized fail qualify read the memo's count columns (p24 49 □ →
       // 17) and cost the 300-document A/B two documents twice over (with
@@ -3564,7 +3634,7 @@
         }
         for (const r of runs) {
           if (r.n < 2 && r.x1 - r.x0 + 1 < 14) continue;
-          if (halos.some(hl => r.x1 >= hl[0] && r.x0 < hl[1] && r.y1 >= hl[2] && r.y0 < hl[3])) continue;
+          if (r.n < 2 && halos.some(hl => r.x1 >= hl[0] && r.x0 < hl[1] && r.y1 >= hl[2] && r.y0 < hl[3])) continue;
           // a cell stands beside the line's own glyphs, never among them: a
           // run inside the read text (a missing dot, an underline sliver, the
           // regular words of a line a BOLD-only rung read the label of) is
@@ -3795,7 +3865,7 @@
     const penOf = new Map();                           // converted pixel -> the pen that explained it
     const orphans = [];                                // tiny whitened components, revisited below
     const lostCores = [];                              // whitened components with a text's dark core
-    const graphics = [];
+    const graphics = [], wide = new Set();             // …and the big whitened components
     let removed = 0, convertedN = 0;
     const whitened = new Uint8Array(w * h);      // colour no pen explained (a graphic's) — detectObjects reads it
     const stack = [];
@@ -3839,6 +3909,7 @@
         }
       } else {
         for (const i of members) { gray[i] = 255; removed++; whitened[i] = 1; }
+        if (members.length >= 1024) wide.add(s0);
         // A dense, connected area of many colours that no single pen
         // explains can leave neutral flecks inside its perimeter. Keep
         // its extent for detectObjects, without erasing any other pixels.
@@ -3902,9 +3973,20 @@
       const back = [];
       for (let i = 0; i < N; i++) {
         if (!whitened[i] || converted[i]) continue;
-        const o = i * stride;
+        const o = i * stride, x = i % w;
+        // NO COLOUR OF ITS OWN: spread under 4 is a gray's entry in the palette.
+        // Beside neutral ink it is that ink's: 248,248,249 for the 248 in the tip of
+        // a `<` is no part of the blue that shows through the bar next to it, only
+        // the flood went on into it. Wiped, it refuted the sign (EFTA00670498).
+        if (spread[i] < 4 && !wide.has(comp[i])) {
+          let kept = false;
+          for (let dy = -1; dy <= 1 && !kept; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const j = i + dy * w + dx;
+            if (x + dx >= 0 && x + dx < w && j >= 0 && j < N && !spread[j] && gray[j] > 0 && gray[j] < 255) { kept = true; break; }
+          }
+          if (kept) { back.push(i); continue; }
+        }
         if (rgb[o] > 40 || rgb[o + 1] > 40 || rgb[o + 2] > 40) continue;
-        const x = i % w;
         let black = 0;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
           const j = i + dy * w + dx;

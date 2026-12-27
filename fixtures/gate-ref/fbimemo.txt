@@ -407,13 +407,14 @@ ODOFC-15-12    2
 Dat   of R  port: Ma   18, 2015
 
 SE   SIT               T       CLASS  FIE
-Pa         of 63
+Pa  e    of 63
 
 
 SENSITIV    B   T    NCLASSIFIED
 
+F   -TP-15-12392
 SODOFC-15-12392
-Da    of Report: Ma   18, 2015
+Dat   of Report: Ma   18, 2015
 
 
 SENSITIV    B   T    NCLASSIFIED
@@ -438,9 +439,9 @@ Offline NCIC inquirie    re reco ds whe e indi  iduals we e queried by local,   
 enforcement  LE) agencie   at    particul  r point in time.  O    ine NCIC checks identif   the law
 enforcement agencies th  t have p eviously   ueried a target.  Fo  ex  mple, u  ing Offline    CIC check   can
 p ovide the follo   ing in  ight:
-Knowing what other agencies are inquiring about your target     n be a p ima     de-con   iction tool
+Knowing what other agencies are inquiring about your target c  n be a p ima     de-con liction tool
 in b inging     rious agencies togethe .
-Pinpointing geo   aphical locations whe e t  rget pre  iou  l   tra  eled.
+Pinpointing geog aphical locations whe e t  rget pre  iou  l   tra  eled.
 Disco  ering target associations based on   ehicle   tops.
 SEN    TIVE BUT UNCLASSIFIE
 Page 6 of 63
@@ -448,8 +449,8 @@ SENSI      l' V l     BU        UNCL      SSIFIED
 
 
 OFC-TP-15-    2392
-S                          -15-    2392
-te  of       eport:  M         1    ,  20
+S                     C-15-    2392
+ate  of       eport:  M         1    ,  20
 
 
 
@@ -557,7 +558,7 @@ Dat   of Report:    ay 18,   01
 
 
 E   SITIVE BUT UNCLA     IFIED
-
+a     11   f 6
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
@@ -747,7 +748,7 @@ Details:
 EPSTEIN,
 FBI/                   31E MM                                                                      JEFFREY
 07/25/2006             Active
-Miami, FL                108062
+Miami, FL                108062                                                                      K
 Details: FBI reporting indicates Jeffrey EPSTEIN and Ghislaine MAXWELL are companions (FBI FD-
 302, 31E-MM-108062, 07/08/2013).
 OPERATION
@@ -1012,6 +1013,7 @@ Islands, U.S. 00802
 ork, N    101
 Jeffrey EPSTEIN/
 Qtr. B3 FinCEN BSA ID
+s Ba    ue/
 St. Thomas, Virgin 31000001301346
 Islands, U.S. 00802
 Paris, 75008 France
@@ -1025,6 +1027,7 @@ BWI
 Jeffrey EPSTEIN/
 HSBC Private
 Qtr. B3
+Bank SA/
 31000001301346
 St. Thomas, Virgin
 FinCEN BSA ID
@@ -1032,6 +1035,7 @@ Geneva 3 CH1211
 
 Jeffrey EPSTEIN/
 Qtr. B3 FinCEN BSA ID
+HSBC Paris/
 St. Thomas, Virgin 20101910292960
 Islands, U.S. 00802
 Paris, 750  5 France
@@ -1045,6 +1049,7 @@ New York, NY 10065          New York, NY
 Jeffrey EPSTEIN/ .
 Chase
 Qtr. B3
+Bank,    .A.
 20103162812934
 
 St. Thomas, Virgin
@@ -1099,9 +1104,9 @@ SENSITIVE BUT UNCLASSIFIED
 Page 22 of 63
 SE   SIT     E    UT U   CL   SS  FIE
 
-F   -     -1  -1      2
-ODO     -1  -1      2
-Date of R    ort:     ay 18, 2  1
+F   -T  -1  -12    2
+ODO     -1  -12    2
+Date of R  port:     ay 18, 2  1
 
 SE   SIT     E    UT U   CL   SS  FIE
 Page 23   f 63
@@ -1133,9 +1138,9 @@ SENSITIVE BUT UNCLASSIFIED
 Page 24 of 63
 
 
-
+F   -   P-15-12392
 SODO  C-15-12392
-of R  port: M  y 18, 2  1
+e of R  port: M  y 18, 2  1
 
 
 
@@ -1177,13 +1182,13 @@ SENSITIVE BUT UN   LASSIFIED
 
 
 OFC-TP-15-12392
-OD        -15-12392
+OD     C-15-12392
 Da e of Re  or       ay 18, 2015
 
 
 
 SENSITIVE BUT UN   LASSIFIED
-
+P  ge 27 of 6
 
 SENSITIVE BUT UNCLASSIFIED
 
@@ -1259,7 +1264,7 @@ SE   SIT               T       C   ASS  FIE
 
 F   -TP-15-1    9
 OD   FC-15-1
-D      of R      rt:     a   1  , 2015
+D  t   of R      rt:     a   1  , 2015
 
 SE   SIT               T       C   ASS  FIE
 Page   1 of 63
@@ -1267,7 +1272,7 @@ SENSITI   E BUT UNCLASSI   IE
 
 OFC-    -  5-123  2
 SOD   F   -  5-12392
-Date   f          t:    ay 18, 2  15
+Date   f   e     t:    ay 18, 2  15
 
 
 SENSITI   E BUT UNCLASSI   IE
@@ -1301,13 +1306,11 @@ Discovering target associations based on vehicle stops.
 SENSITIVE BUT UNCLASSIFIED
 Page 33 of 63
 
-SNSITIVlU‘TU‘LASSIE
+S NSITIVl   U‘ TU‘    LASSI IE
 
-FTP-1-19
-SODOFC-119
-
-
-
+F  TP-1 -1  9
+SODOFC-1  1  9
+D      ep rt:  ay 8,  1
 
 
 
@@ -1330,8 +1333,11 @@ SODOFC-119
 
 
 
-SNSITIVlU‘TU‘LASSIE
-Pae4
+
+
+
+S NSITIVl   U‘ TU‘    LASSI IE
+Pa e  4   6
 SENSITIVE BUT UNCLASSIFIED
 OFC-TP-15-12392
 SODOFC-15-12392
@@ -1406,18 +1412,18 @@ Date of Report: May 18, 2015
 
 SENSITIVE BUT UNCLASSIFIED
 Page   8 of 63
-SE   SIT     E    UT U            SS      E
+SE   SIT     E    UT U   C      SS  FIE
 
 F   -TP-1  -1    9
-OD       -1  -1
-D  te of         rt:    a   1  , 2  1
+OD        -1  -1
+D  te of R      rt:     a   1  , 2  1
 
-SE   SIT     E    UT U            SS      E
-Page           63
+SE   SIT     E    UT U   C      SS  FIE
+Page         f 63
 SENSIT     E    UT U   CL   SS  FIED
 
 F   -TP-1  -12  92
-
+DO     -1  -12    2
 Date of Report:     ay 18, 2  1
 
 
@@ -1485,14 +1491,14 @@ Page 41 of 63
 
 
 
-SE   SIT     E    UT U   Cl ASS      E
+SE   SIT     E    UT U   Cl ASS     IE
 
 
 F   -TP-15-1    9
 OD   FC-15-1
-D   e of R      rt:     a   1  , 2015
+D  te of R      rt:     a   1  , 2015
 
-SE   SIT     E    UT U   Cl ASS      E
+SE   SIT     E    UT U   Cl ASS     IE
 Page 4   of 63
 
 SENSITIVE BUT UNCLASSIFIED
@@ -1563,17 +1569,17 @@ SE   S  TI   E B   T          L   SSIFI   D
 
 OF  -TP-15-  2  92
 O     FC-15-  2  92
-Da e of   e  o  :    a       ,   0
+Da e of   e  or      a      ,   0
 
 
 SE   S  TI   E B   T          L   SSIFI   D
-
+P  g   46 o  63
 
 SE   SITI   E B   T    NCLASSIFIED
 
 FC-TP-15-12392
 SODOF   -15-123  2
-Date of Report:         18,     15
+Date of Report:       y 18,     15
 
 
 
@@ -1607,9 +1613,9 @@ Discovering target associations based on vehicle stops.
 SENSITIVE BUT UNCLASSIFIED
 Page 48 of 63
 
-S      S     l' VE BU    UN          SSIFIED
+S      S     l' VE BU    UN   L   SSIFIED
 
-OFC-TP 1  -123
+OFC-TP 1  -123  2
 DOF   -1  -12392
 ate of Rep  rt: M     18, 2015
 
@@ -1638,16 +1644,16 @@ ate of Rep  rt: M     18, 2015
 
 
 
-S      S     l' VE BU    UN          SSIFIED
+S      S     l' VE BU    UN   L   SSIFIED
 
 
-SENSIT        BUT UN         SS      ED
+SENSIT        BUT UNC      SS  F  ED
 
 FC-  P-15-1    9
 D     C-15-1
-D     of                 a   1  , 2015
+D     of         r      a   1  , 2015
 
-SENSIT        BUT UN         SS      ED
+SENSIT        BUT UNC      SS  F  ED
 Pa     50 of 6
 SENSIT  VE       T    NCLASS    I   D
 
@@ -1675,7 +1681,7 @@ n bring ng   arious agencies together.
 Pinpointing g  ographical l  cat ons    h  re target pre  i  usl   traveled.
 isco  er ng targ    associati  ns based on   ehicl   stops.
 SENSIT  VE       T    NCLASS    I   D
-Pag   5   of
+Pag   5   of   3
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
@@ -1708,18 +1714,18 @@ Date of Report: May 18, 2015
 
 SENSITIVE BUT UNCLASSIFIED
 Page 52 of 63
-E     I       E    UT U                     ll
+E     I       E    UT U   C              Ill
 
 D  t  of        rt:    a   1  ,   0  5
 
 
-E     I       E    UT U                     ll
+E     I       E    UT U   C              Ill
 Pa  e 5     f 6
 
 SENSITIVE BUT UNCLASSIF    D
 OFC-TP-15-12  92
 S   DOFC-15-12  92
-Date of       ort: May 18      15
+Date of   e  ort: May 18      15
 
 
 SENSITIVE BUT UNCLASSIF    D
@@ -1733,7 +1739,7 @@ te of Rep   t: Ma   18,   0
 
 
 
-P       55 o   6
+P  g   55 o   6
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
@@ -1798,10 +1804,10 @@ EN    TIV    BUT UN   LA     IFIll  D
 
 OFC-T  -15-12392
 S   DOFC-15-12392
-D  te of Repor       ay 18,   01
+D  te of Report      ay 18,   01
 
 EN    TIV    BUT UN   LA     IFIll  D
-ge 58        3
+P  ge 58        3
 SENSITIVE BUT UNCLASSIFIED
 OFC-TP-15-12392
 SODOFC-15-12392
@@ -1841,7 +1847,7 @@ Date of Report: May 18, 2015
 SENSITIVE BUT UNCLASSIFIED
 Page 60 of 63
 
-S              IVE BU    UNCl     SSIFIED
+S              l' VE BU    UNCL   SSIFIED
 
 
 
@@ -1849,7 +1855,7 @@ OFC-TP-1  -123  2
 S   DOF   -1  -12392
 at   of Rep  rt: M     1  , 2  15
 
-S              IVE BU    UNCl     SSIFIED
+S              l' VE BU    UNCL   SSIFIED
 
 SENSITIVE BU‘  T U‘  NCLASSIFIED
 

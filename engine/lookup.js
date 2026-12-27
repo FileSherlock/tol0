@@ -639,6 +639,7 @@
       if (!gone.size) continue;
       refused += gone.size;
       L.glyphs = L.glyphs.filter(g => !gone.has(g)); L.frags = [...L.frags ?? [], ...[...gone].map(g => Math.floor(g.pen))];
+      if (!L.glyphs.length && !L.fails.length && !L.residual) { L.fragOnly = true; L.set = null; }   // no letter left: the bar's residue, no line
     }
     const t5 = now();
     const lines = [], regions = [];

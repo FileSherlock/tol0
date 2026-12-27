@@ -293,8 +293,9 @@ predicted every glyph cell under it one too dark (188, 137, 173 for the page's 1
 138, 174). It now asks every k the page would show as that byte, and **one** k has to
 give all the cells the glyph has on it. That read the `<` or `>` right at the bar on
 12 of 14 lines. Those lines had certified *without* it before: a narrow blot that
-touches a bar is reported as a *fragment* of the hidden word and does not count against
-a line. That is still so, by the stricter rule below; `boxFrags` lists them.
+touches a bar was a *fragment* of the hidden word and did not count against a line. Now
+it is one only if it can be the rest of a hidden letter, by the rule below; `boxFrags`
+lists them.
 Coloured ink under an edge is not judged by this at all (the edge scales its colour, not
 its coverage): such cells are no evidence for a glyph read through a pen.
 
@@ -312,6 +313,31 @@ standing on that bar's top went uncounted: `jeevacat on@gma l com` certified wit
 - ink under the baseline that hangs from this line's own bar, the tail of a hidden `g`;
 - a table's line, at most three pixels wide and running through the whole window or from
   one object into the next, which no letter does.
+
+**And it is the rest of a letter most of which is hidden** (2026-12-27, later). The rule above asks
+where a blot lies, not what it is, so a `>` in plain sight whose first column is under the
+bar passed as a remnant and its line certified without it (EFTA00381241). Of 737 certified lines
+with a blot 208 had one that was no remnant: `Cohen <`, `fa` for `fax`, `(`, an emoji. A blot
+of three open pixels or more is now held against every letter of the pool. It is a remnant if
+one fits all its open pixels with more than half of its ink hidden, and none fits with less.
+What fits nothing, or fits a sign half in sight or more, is a □. Two things need no letter:
+fewer than three open pixels, which prove nothing, and a strip one pixel thick that lies
+against the bar with every pixel, its own border.
+
+Three reasons why such signs had not been read are gone as well:
+
+- *The window ended at the bar.* A line's window is its ink and 4 pixels, and a `p` with its stem in
+  sight did not fit into it. It now goes on under the bar by the width of a letter.
+- *A gray wiped as colour.* 248,248,249 is a palette's entry for the gray 248. In the tip of a `<` it
+  touches the blue that shows through the bar's edge, was taken off the page with it, and white
+  paper refuted the sign. A pixel with hardly a colour of its own (spread under 4) that touches
+  neutral ink stays.
+- *An edge a byte lighter than predicted.* 1,405 signs beside a bar have 5,070 neutral cells on its soft
+  edge. The composite above, cut off and not rounded, gives 5,002 of them. The rest are mostly a byte
+  or two off, most of them in a `>` after a hidden link: the link's colour under the edge is unknown, and so is
+  what the palette step (§4) carried over from it. Such a sign is **read, and its line is not
+  certified**: its open part must be exact, half of it and 12 pixels at least, and the cells on
+  the edge count as ink left over, unless the palette step explains them.
 
 **The corner of a bar is the product of its two sides.** 187 on the top row and 135 on the
 right side leave 223 where they meet (255 − 68 · 120 / 255), and 187 with 180 leave 235, as

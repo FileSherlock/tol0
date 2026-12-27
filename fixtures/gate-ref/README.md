@@ -21,18 +21,19 @@ fresh clone can read (also at the end):
 | courier_1 | 1,552 | 114,817 | 0 |
 | courier_2 | 4,899 | 374,462 | 0 |
 | nimbusrom | 223 | 13,034 | 155 (135 coloured) |
-| nimbus791 block (3 docs) | 1,449 | 103,263 | 0 |
-| fbimemo | 1,079 | 48,424 | 3,069 (415 coloured) |
-| **total (the 10 certified)** | **30,157** | **2,183,078** | **157 (135 coloured)** |
+| nimbus791 block (3 docs) | 1,449 | 103,264 | 0 |
+| fbimemo | 1,090 | 48,569 | 3,021 (415 coloured) |
+| **total (the 10 certified)** | **30,157** | **2,183,079** | **157 (135 coloured)** |
 | synth_email | 71 | 4,127 | 0 |
-| synth_memo | 58 | 2,886 | 8 (inside its seal and its table's black header row) |
+| synth_memo | 58 | 2,886 | 12 (inside its seal and its table's black header row) |
 | synth_shapes | 12 | 252 | 1 (the point of its triangle) |
 
 ~55 s — the one number here that is *not* compared, because it is the machine's,
 not the reader's. The `nimbus791` documents also carry truth transcripts, and every one
-of them matches **every row, including spacing** — 1,449 of 1,449 rows
-letter-exact and space-exact, 0 rows differing (all 11 did, 5,028 of 5,028,
-when the block was 11). The `synth_*` pages are held to a truth too, one that
+of them matches **every row, including spacing** — 1,448 of 1,449 rows
+letter-exact and space-exact (all 11 did, 5,028 of 5,028, when the block was 11).
+The one that differs has a letter more than its truth, a `P` cut by a bar
+(below). The `synth_*` pages are held to a truth too, one that
 was computed as they were drawn: every row of all three, letter- and
 space-exact.
 
@@ -82,6 +83,18 @@ held a coloured pixel to its recovered byte and not to the range it stands for
 each gaining exactly those characters: `visacentral.com/amex`, `866-529-6553` and
 `www.adobe.com/products/acrobat/readstep.html`. The text layer another program left in
 the PDF has the same.
+
+**2026-12-27, later: a sign in plain sight at a bar is read or marked** ([LAWS §8](../../docs/LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph)).
+Three entries changed, each row looked at:
+
+- `n791_EFTA00754474`: `…LFxjpI` → `…LFxjpIP`. A bar cuts the `P`; its 16 open pixels are exact
+  and every other letter of the font has two or more wrong. The truth was taken from the
+  text layer, which ends before the bar.
+- `fbimemo`: 48,424 glyphs → 48,569, 3,069 □ → 3,021, fragments 97 → 88. Letters beside bars, most
+  of them in the banner `SENSITIVE BUT UNCLASSIFIED` and in `Date of Report`; page 22 gains the
+  `K` that stands before a bar.
+- `synth_memo`: the transcript is the same, 4 fragments are □ now: the outline of the black seal
+  with white letters is no remnant of a hidden letter.
 
 **The same day: `fbimemo` 48,206 glyphs → 48,424, 2,994 □ → 3,069, box fragments 156 → 97.**
 Three rules for bars and table borders ([LAWS §8, §14](../../docs/LAWS.md)) reach this memo, and its
