@@ -13,10 +13,13 @@
 //                      rasters, size, compositing law, font file and renderer
 //   <chunk>.glx        the glyph pictures, their owners and their 2×2 tiles
 //
-// Tier 1 holds the fonts that have read corpus documents: today the whole
-// registry (tools/glyph-registry.mjs SETS), in its order. Tier 2 is for
-// everything else and is still empty. A chunk is CHUNK sets in tier order and
-// depends on them alone: a font added at the end of SETS rebuilds one chunk.
+// Tier 1 holds the fonts that have read corpus documents: the registry
+// (tools/glyph-registry.mjs SETS), in its order. Tier 2 is asked only about the
+// rows tier 1 leaves open: stock faces at whole rows of sizes. It has a glyph
+// bundle, a directory and a manifest of its own, all made by
+// tools/lookup-sizes.mjs, so that glyphs.bin, which the app loads whole, stays
+// what it is. A chunk is CHUNK sets in tier order and depends on them alone: a
+// font added at the end of SETS rebuilds one chunk.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -53,44 +56,40 @@ const buildOne = (bundle, names) => Lookup.buildChunk(names.map(name => ({ name,
   (i, g) => { const at = bundle.dir.get(names[i]).off + g.off; return bundle.buf.subarray(at, at + g.w * g.h); });
 
 function setCard(bundle, name) {
-  const d = bundle.dir.get(name), npz = join(REPO, 'assets', 'fonts', d.font), p = PROVENANCE[name] ?? {};
+  const d = bundle.dir.get(name), npz = join(REPO, 'assets', 'fonts', d.font), p = PROVENANCE[name] ?? { font: d.font, em64: Math.trunc(d.sizePx * 64), src: 'system' };
   let meta = {};
   if (existsSync(npz)) meta = JSON.parse(Buffer.from(parseNpy(zipEntries(readFileSync(npz)).get('meta.npy')()).bytes).toString('utf8'));
   return { rasters: sha(bundle.buf.subarray(d.off, d.off + d.len)), sizePx: d.sizePx, law: d.linear ? 'linear' : 'plain',
     font: p.font ?? p.from ?? null, em64: p.em64 ?? null, licence: p.src ?? null, npz: d.font, renderer: meta.pipeline ?? null };
 }
 
-/** the tiers as the registry has them now, restricted to the sets the bundle holds */
-export function tiers(bundle = readBundle()) {
-  return [{ tier: 1, sets: SETS.map(([n]) => n).filter(n => bundle.dir.has(n)) }, { tier: 2, sets: [] }];
-}
+/** what a tier holds now: the registry's sets that the bundle has, or all of the sizes' own bundle */
+const rosterOf = (bundle, tier) => (tier === 1 ? SETS.map(([n]) => n).filter(n => bundle.dir.has(n)) : [...bundle.dir.keys()]);
 
 /** build(…) → { manifest, files: Map(name → bytes), reused } — chunks whose sets and parameters are unchanged are taken from `old` */
-export function build({ bundle = readBundle(), old = null, dir = INDEX_DIR } = {}) {
+export function build({ bundle = readBundle(), old = null, dir = INDEX_DIR, tier = 1 } = {}) {
   const manifest = { version: Lookup.PARAMS.version, params: Lookup.PARAMS, tiers: [], sets: {} }, files = new Map();
   let reused = 0;
-  for (const { tier, sets } of tiers(bundle)) {
-    const chunks = [];
-    for (let k = 0; k * CHUNK < sets.length; k++) {
-      const names = sets.slice(k * CHUNK, (k + 1) * CHUNK);
-      for (const n of names) manifest.sets[n] = old?.sets?.[n]?.rasters === sha(bundle.buf.subarray(bundle.dir.get(n).off, bundle.dir.get(n).off + bundle.dir.get(n).len)) ? old.sets[n] : setCard(bundle, n);
-      const key = sha(JSON.stringify([Lookup.PARAMS, names.map(n => [n, manifest.sets[n].rasters])]));
-      const was = old?.tiers?.find(t => t.tier === tier)?.chunks.find(c => c.key === key);
-      if (was && existsSync(join(dir, was.file)) && sha(readFileSync(join(dir, was.file))) === was.hash) { chunks.push(was); reused++; continue; }
-      const c = buildOne(bundle, names), file = `t${tier}-${String(k).padStart(3, '0')}-${key.slice(0, 8)}.glx`, bytes = Lookup.pack(c);
-      files.set(file, bytes);
-      chunks.push({ key, sets: names, pictures: c.rSet.length, glyphs: c.oSet.length, tiles: c.tR.length, file, hash: sha(bytes), bytes: bytes.length });
-    }
-    manifest.tiers.push({ tier, chunks });
+  const chunks = [], sets = rosterOf(bundle, tier);
+  for (let k = 0; k * CHUNK < sets.length; k++) {
+    const names = sets.slice(k * CHUNK, (k + 1) * CHUNK);
+    for (const n of names) manifest.sets[n] = old?.sets?.[n]?.rasters === sha(bundle.buf.subarray(bundle.dir.get(n).off, bundle.dir.get(n).off + bundle.dir.get(n).len)) ? old.sets[n] : setCard(bundle, n);
+    const key = sha(JSON.stringify([Lookup.PARAMS, names.map(n => [n, manifest.sets[n].rasters])]));
+    const was = old?.tiers?.find(t => t.tier === tier)?.chunks.find(c => c.key === key);
+    if (was && existsSync(join(dir, was.file)) && sha(readFileSync(join(dir, was.file))) === was.hash) { chunks.push(was); reused++; continue; }
+    const c = buildOne(bundle, names), file = `t${tier}-${String(k).padStart(3, '0')}-${key.slice(0, 8)}.glx`, bytes = Lookup.pack(c);
+    files.set(file, bytes);
+    chunks.push({ key, sets: names, pictures: c.rSet.length, glyphs: c.oSet.length, tiles: c.tR.length, file, hash: sha(bytes), bytes: bytes.length });
   }
+  manifest.tiers.push({ tier, chunks });
   return { manifest, files, reused };
 }
 
 export const readManifest = (dir = INDEX_DIR) => { try { return JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')); } catch { return null; } };
 
 /** build what is stale and write it; returns { manifest, built, reused } */
-export function ensureIndex({ dir = INDEX_DIR, force = false, bundle = readBundle() } = {}) {
-  const old = force ? null : readManifest(dir), r = build({ bundle, old: old?.version === Lookup.PARAMS.version ? old : null, dir });
+export function ensureIndex({ dir = INDEX_DIR, force = false, bundle = readBundle(), tier = 1 } = {}) {
+  const old = force ? null : readManifest(dir), r = build({ bundle, old: old?.version === Lookup.PARAMS.version ? old : null, dir, tier });
   mkdirSync(dir, { recursive: true });
   for (const [f, b] of r.files) writeFileSync(join(dir, f), b);
   const text = JSON.stringify(r.manifest, null, 1) + '\n';
@@ -109,8 +108,8 @@ export function ensureIndex({ dir = INDEX_DIR, force = false, bundle = readBundl
 export function loadIndex({ dir = INDEX_DIR, tier = 1, bundle = readBundle() } = {}) {
   const m = readManifest(dir);
   if (!m || m.version !== Lookup.PARAMS.version) return null;
-  const stale = why => { throw new Error(`the lookup index ${why} — run: node tools/lookup-index.mjs`); };
-  const { chunks } = m.tiers.find(t => t.tier === tier), has = chunks.flatMap(c => c.sets), want = tiers(bundle).find(t => t.tier === tier).sets;
+  const stale = why => { throw new Error(`the lookup index ${why} — run: node tools/lookup-${tier === 1 ? 'index' : 'sizes'}.mjs`); };
+  const { chunks } = m.tiers.find(t => t.tier === tier), has = chunks.flatMap(c => c.sets), want = rosterOf(bundle, tier);
   const added = want.filter(n => !has.includes(n)), gone = has.filter(n => !want.includes(n));
   if (added.length || gone.length) stale('is of another library:' + (added.length ? ` lacks ${added.join(', ')}` : '') + (gone.length ? ` still holds ${gone.join(', ')}` : ''));
   if (has.some((n, i) => n !== want[i])) stale('has the sets in another order');

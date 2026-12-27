@@ -137,6 +137,21 @@ two source documents, so they can be neither shipped nor regenerated.
 `fontgen --set` refuses them with that explanation rather than producing
 something wrong. Only the `calibri` pool needs them.
 
+## The lookup's own sizes
+
+`node tools/lookup-sizes.mjs` draws Arial, Times New Roman, Verdana, Calibri and
+Georgia, four styles each, at 20 sizes from your own fonts: 364 sets the registry
+does not have. They are for the font lookup only (`engine/lookup.js`, which asks
+them about rows its first tier leaves open) and lie in
+`assets/glyphs/lookup/sizes/`, not in `glyphs.bin`. The app, the bulk reader and
+the certified pools never see them.
+
+The class is `system`: the fonts are taken from `--fonts <dir>`, from
+`$TOL0_WINDOWS_FONTS` or from `lab/.fontstage/windows`, their hashes are kept in
+`fonts.json` beside the sets, and nothing of it is committed. `--check` draws all
+of it again and compares. A set is named by its file and em64: `arial@960` is
+`arial.ttf` at 15 px.
+
 ## Consequences to expect
 
 - `glyphs.bin` is built from whatever sets you have, so it is a **per-machine

@@ -149,9 +149,33 @@ export function buildSetFromNpz(npzPath) {
 // and every documented command line keep working)
 export const setName = s => s.replace(/^.*glyphs_/, '').replace(/\.json$/, '');
 
-let _bundle = null;
+/** a bundle file of these sets: [{ name, npz (the font field), linear, sizePx, payload }], in this order */
+export function packBundle(built) {
+  let dirLen = 8;
+  for (const s of built) dirLen += 1 + Buffer.byteLength(s.name) + 1 + Buffer.byteLength(s.npz) + 1 + 8 + 8;
+  const dir = [Buffer.from('GBF1')];
+  const cnt = Buffer.alloc(4);
+  cnt.writeUInt32LE(built.length, 0);
+  dir.push(cnt);
+  let off = dirLen;
+  for (const s of built) {
+    const nameB = Buffer.from(s.name), npzB = Buffer.from(s.npz);
+    const e = Buffer.alloc(1 + nameB.length + 1 + npzB.length + 1 + 8 + 8);
+    let p = 0;
+    e.writeUInt8(nameB.length, p); nameB.copy(e, p + 1); p += 1 + nameB.length;
+    e.writeUInt8(npzB.length, p); npzB.copy(e, p + 1); p += 1 + npzB.length;
+    e.writeUInt8(s.linear ? 1 : 0, p); p += 1;
+    e.writeDoubleLE(s.sizePx, p); p += 8;
+    e.writeUInt32LE(off, p); e.writeUInt32LE(s.payload.length, p + 4);
+    dir.push(e);
+    off += s.payload.length;
+  }
+  return Buffer.concat([...dir, ...built.map(s => s.payload)]);
+}
+
+const _bundles = new Map();                                // the reader's bundle and the lookup's sizes are open side by side
 export function readBundle(path = BUNDLE_PATH) {
-  if (_bundle && _bundle.path === path) return _bundle;
+  if (_bundles.has(path)) return _bundles.get(path);
   const buf = readFileSync(path);
   if (buf.toString('latin1', 0, 4) !== 'GBF1') throw new Error(`bad GBF1 magic: ${path}`);
   const dir = new Map();
@@ -164,7 +188,9 @@ export function readBundle(path = BUNDLE_PATH) {
     const off = buf.readUInt32LE(o), len = buf.readUInt32LE(o + 4); o += 8;
     dir.set(name, { name, font, linear: !!(flags & 1), sizePx, off, len });
   }
-  return _bundle = { path, buf, dir };
+  const bundle = { path, buf, dir };
+  _bundles.set(path, bundle);
+  return bundle;
 }
 
 // -> { name, sizePx, linear, font, byPhy, maxAsc, maxDesc }; trimInk is the

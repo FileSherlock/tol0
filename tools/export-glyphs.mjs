@@ -20,7 +20,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSetFromNpz } from './glyph-bundle.mjs';
+import { buildSetFromNpz, packBundle } from './glyph-bundle.mjs';
 import { SETS } from './glyph-registry.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,29 +45,7 @@ const buildSet = npzBase => buildSetFromNpz(join(FONTS, npzBase));
 const AVAILABLE = SETS.filter(([, npz]) => existsSync(join(FONTS, npz)));
 const MISSING = SETS.filter(([, npz]) => !existsSync(join(FONTS, npz)));
 
-function buildBundle() {
-  const built = AVAILABLE.map(([name, npz]) => ({ name, npz, ...buildSet(npz) }));
-  let dirLen = 8;
-  for (const s of built) dirLen += 1 + Buffer.byteLength(s.name) + 1 + Buffer.byteLength(s.npz) + 1 + 8 + 8;
-  const dir = [Buffer.from('GBF1')];
-  const cnt = Buffer.alloc(4);
-  cnt.writeUInt32LE(built.length, 0);
-  dir.push(cnt);
-  let off = dirLen;
-  for (const s of built) {
-    const nameB = Buffer.from(s.name), npzB = Buffer.from(s.npz);
-    const e = Buffer.alloc(1 + nameB.length + 1 + npzB.length + 1 + 8 + 8);
-    let p = 0;
-    e.writeUInt8(nameB.length, p); nameB.copy(e, p + 1); p += 1 + nameB.length;
-    e.writeUInt8(npzB.length, p); npzB.copy(e, p + 1); p += 1 + npzB.length;
-    e.writeUInt8(s.linear ? 1 : 0, p); p += 1;
-    e.writeDoubleLE(s.sizePx, p); p += 8;
-    e.writeUInt32LE(off, p); e.writeUInt32LE(s.payload.length, p + 4);
-    dir.push(e);
-    off += s.payload.length;
-  }
-  return Buffer.concat([...dir, ...built.map(s => s.payload)]);
-}
+const buildBundle = () => packBundle(AVAILABLE.map(([name, npz]) => ({ name, npz, ...buildSet(npz) })));
 
 if (MISSING.length)
   console.log(`note  ${MISSING.length} of ${SETS.length} sets are not present locally — ` +

@@ -4,7 +4,9 @@
 // made once and compared with as often as the lookup changes.
 //
 //   v1    the record of that read (item.v1), its CPU time a page included
-//   lk    the lookup over the whole index
+//   lk    the lookup over the first tier
+//   xl    config.sizes: the lookup with its second tier (tools/lookup-sizes.mjs),
+//         held against `lk`: what more sizes gain, and what they cost
 //   eq    the lookup held to the fonts v1 was given (`without` = the rest), so
 //         that a gain of `lk` which `eq` does not have came from MORE FONTS and
 //         one that `eq` has came from the LOOKUP
@@ -22,12 +24,17 @@
 //   unmarked, unmarkedWhole, rightUnmarked   no □, leftover ink or not: how
 //                           read-report.mjs and every older bulk run count
 //
-// config: { glyphs: what v1 was given, recallS, parts }
+// Without a saved read (item.v1 absent: bulk.mjs compare without --against)
+// there is no v1 and no eq: lk is the measure, xl is held against it, and the
+// inventory (item.skip) says which pages to look at.
+//
+// config: { glyphs: what v1 was given, recallS, parts, sizes: directory of the second tier }
 // One record per document: { name, pages, right: { v1, lk, eq }, rightUnmarked, p: [ page ] }
 //   page = { pno, skipped | vector } | { pno, w, h, v1, lk, eq, dLk, dEq, all? }
 //   v1/lk/eq = { lines, clean, unmarked, unread, glyphs, fails, residual, whole, unmarkedWhole, cpu }, lk/eq also
 //              { ms, search, levels, fonts, offered, cut, checks, reasons, won }
-//   d…       = compare.mjs diff against v1: counts, and the changed lines
+//   xl.sizes = { set of the second tier: [certified lines it reads letters of, letters] }
+//   d…       = compare.mjs diff against v1 (dXl: against lk): counts, and the changed lines
 // Records hold text of the corpus: they stay in the run directory (bulk-out/,
 // not in git); lookup-report.mjs makes counts of them.
 import { createHash } from 'node:crypto';
@@ -41,6 +48,7 @@ import { pageRecord } from '../rasterize-mupdf.mjs';
 import { loadSet, pageFromRecord, pageResult, paletteLUTs } from '../read-core.mjs';
 import { diff } from '../lookup/compare.mjs';
 import { loadIndex } from '../lookup-index.mjs';
+import { loadSizeSet, loadSizes } from '../lookup-sizes.mjs';
 import { expandPage } from './slim.mjs';
 import { poisoned } from './job-read.mjs';
 
@@ -50,11 +58,14 @@ export { poisoned };
 export function init(config) {
   const index = loadIndex();
   if (!index) throw new Error('the lookup index is missing or stale: node tools/lookup-index.mjs');
-  const have = readBundle().dir, roster = SETS.map(([n]) => n).filter(n => have.has(n)), given = new Set(poolSetNames({ glyphs: config.glyphs.join(',') }));
+  const have = readBundle().dir, roster = SETS.map(([n]) => n).filter(n => have.has(n)), given = config.glyphs && new Set(poolSetNames({ glyphs: config.glyphs.join(',') }));
   // every set is unpacked before the first document: what a page costs is then the page's
-  const loaded = new Map(), sets = n => { if (!loaded.has(n)) loaded.set(n, loadSet(n)); return loaded.get(n); };
+  // (the second tier's as they are met: hundreds, of which a document needs a few)
+  const loaded = new Map(), sets = n => { if (!loaded.has(n)) loaded.set(n, n.includes('@') ? loadSizeSet(n, config.sizes) : loadSet(n)); return loaded.get(n); };
   roster.forEach(sets);
-  return { index, sets, roster, without: roster.filter(n => !given.has(n)), unions: new Map() };
+  const second = config.sizes ? loadSizes(config.sizes) : null;
+  if (config.sizes && !second) throw new Error('the second tier is not built: node tools/lookup-sizes.mjs');
+  return { index, sets, roster, second, without: given ? roster.filter(n => !given.has(n)) : null, unions: new Map() };
 }
 
 const PARTS = {
@@ -81,16 +92,18 @@ const slimDiff = d => ({ ...d, changes: d.changes.map(({ kind, row, was, now }) 
 
 export async function run(item, config, ctx) {
   const v1 = item.v1, bytes = readFileSync(item.path);
-  if (createHash('sha256').update(bytes).digest('hex').slice(0, 16) !== v1.sha) throw new Error('not the file the saved read is of (same name, other bytes)');
+  if (v1 && createHash('sha256').update(bytes).digest('hex').slice(0, 16) !== v1.sha) throw new Error('not the file the saved read is of (same name, other bytes)');
   const doc = mupdf.PDFDocument.openDocument(bytes, 'application/pdf');
   try {
     const luts = await paletteLUTs(item.path), p = [];
     let recall = config.recallS > 0;
-    for (const [k, P] of v1.p.entries()) {
-      if (!P.lines) { p.push(P); continue; }
+    const pages = v1 ? v1.p : Array.from({ length: doc.countPages() }, (_, i) => (item.skip?.[i + 1] ? { pno: i + 1, skipped: item.skip[i + 1] } : { pno: i + 1, look: true }));
+    for (const [k, P] of pages.entries()) {
+      if (!P.lines && !P.look) { p.push(P); continue; }
+      if (P.look && !pageRecord(doc, P.pno)) { p.push({ pno: P.pno, vector: true }); continue; }
       const open = () => { const r = pageRecord(doc, P.pno); return pageFromRecord(r.mode, r.w, r.h, r.body, () => {}); };
-      const page = open(), quant = luts?.get(P.pno) ?? null, was = recordsOf(expandPage(P));
-      const out = { pno: P.pno, w: page.w, h: page.h, v1: { ...count(was), cpu: v1.pms[k], pass: P.pass, ...(P.budget ? { budget: true } : {}) } };
+      const page = open(), quant = luts?.get(P.pno) ?? null, was = v1 && recordsOf(expandPage(P));
+      const out = { pno: P.pno, w: page.w, h: page.h, ...(v1 ? { v1: { ...count(was), cpu: v1.pms[k], pass: P.pass, ...(P.budget ? { budget: true } : {}) } } : {}) };
       const look = async (without, more = {}) => {
         const t = cpu(), r = await Lookup.readPage(ctx.index, open(), { quant, sets: ctx.sets, unions: ctx.unions, without, ...more });
         const now = recordsOf(pageResult(P.pno, r.lines, r.objects).json), { report: R } = r, reasons = {};
@@ -99,8 +112,13 @@ export async function run(item, config, ctx) {
           search: R.search, levels: R.levels, pens: R.pens, refusedUnderBars: R.refusedUnderBars, ambiguousUnderBars: R.ambiguousUnderBars,
           unprovenUnderBars: R.unprovenUnderBars, fonts: R.fonts.map(f => [f.set, f.evidence, f.rows, f.mark ? 1 : 0]), offered: R.offered, cut: R.cut, checks: R.checks, bands: R.bands, bandsRead: R.bandsRead, reasons, won: R.won, passes: R.passes.map(x => [x.kind, x.bands, Math.round(x.ms)]) } };
       };
-      const lk = await look([]), eq = await look(ctx.without);
-      Object.assign(out, { lk: lk.s, eq: eq.s, dLk: slimDiff(diff(was, lk.now)), dEq: slimDiff(diff(was, eq.now)) });
+      const lk = await look([]); out.lk = lk.s;
+      if (v1) { const eq = await look(ctx.without); Object.assign(out, { eq: eq.s, dLk: slimDiff(diff(was, lk.now)), dEq: slimDiff(diff(was, eq.now)) }); }
+      if (ctx.second) {
+        const xl = await look([], { more: () => ctx.second }), by = {};
+        for (const L of xl.r.lines) if (L.set) for (const n of new Set(L.glyphs.map(g => g.src ?? L.font))) if (n.includes('@')) { const e = by[n] ??= [0, 0]; if (L.clean) e[0]++; e[1] += L.glyphs.filter(g => (g.src ?? L.font) === n).length; }
+        Object.assign(out, { xl: { ...xl.s, second: xl.r.report.second, sizes: by }, dXl: slimDiff(diff(lk.now, xl.now)) });
+      }
       if (config.parts) {
         out.parts = {};
         for (const [name, more] of Object.entries(PARTS)) { const x = await look([], more), { changes, ...d } = diff(lk.now, x.now); out.parts[name] = { ...count(x.now), ms: Math.round(x.r.report.ms.total), d, changes: slimDiff({ changes }).changes.slice(0, 8) }; }
@@ -111,8 +129,8 @@ export async function run(item, config, ctx) {
     // a document is right as read-report.mjs has it: a whole page, and nothing else on it but empty and blank ones
     const right = {}, rightUnmarked = {};
     for (const [to, whole] of [[right, 'whole'], [rightUnmarked, 'unmarkedWhole']])
-      for (const m of ['v1', 'lk', 'eq']) to[m] = p.some(x => x[m]?.[whole]) && p.every(x => (x[m] ? x[m][whole] || !(x[m].lines + x[m].unread) : x.skipped === 'blank'));
-    return { name: v1.name, pages: v1.pages, right, rightUnmarked, p };
+      for (const m of ['v1', 'lk', 'eq', 'xl']) if (p.some(x => x[m])) to[m] = p.some(x => x[m]?.[whole]) && p.every(x => (x[m] ? x[m][whole] || !(x[m].lines + x[m].unread) : x.skipped === 'blank'));
+    return { name: item.name, pages: p.length, right, rightUnmarked, p };
   } finally { doc.destroy?.(); }
 }
 
@@ -141,5 +159,5 @@ async function unrestricted(page, quant, lk, config, ctx) {
   return { bands: only.length, done, cut: done < only.length, cpu: Math.round(cpu() - t), lk: count(rec(was)), all: count(rec(read)), d: slimDiff(diff(rec(was), rec(read))) };
 }
 
-/** the index row: pages, right with v1, right with the lookup, right with the lookup on v1's fonts (certified, all three) */
-export const brief = r => [r.pages, +r.right.v1, +r.right.lk, +r.right.eq];
+/** the index row: pages; right with v1, with the lookup, with the lookup on v1's fonts, with the second tier (certified; - = not asked) */
+export const brief = r => [r.pages, ...['v1', 'lk', 'eq', 'xl'].map(m => (r.right[m] === undefined ? '-' : +r.right[m]))];
