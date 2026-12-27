@@ -101,6 +101,78 @@ is in it by construction, so palette grays are fixpoints. Scan canvases stay in
 original space, because the producer quantized *once, at the end*, and every
 prediction-vs-page compare goes through the map.
 
+### The palette step is libimagequant
+
+*Nearest entry* is right for black text and nearly right for everything else.
+What is left over is one pixel here and there, and it was the most common reason
+why an e-mail in Times 12 pt was not certified: 176 of the 380 open lines in
+documents short by one or two, nearly all underlined blue links (2026-12-27).
+
+**The underline has nothing to do with it.** One footer, `… e-mail to
+jeevacation@gmail.com, and`, is printed at the same pens in hundreds of
+documents, so the same ideal pixels went through many palettes. Of its some 960 blue
+pixels all are exact in 433 prints of 601, and in the others nearly always all but one,
+mostly in one of two places:
+
+| place | ideal | page | when the palette has … | then | otherwise |
+|---|---|---|---|---:|---:|
+| left of the `i`-dot's last row | 255,255,255 | 254,254,254 | 208 and 213, nothing between | 94 of 102 prints | 3 of 499 |
+| the `v`'s stem | 14,14,238 | 10,10,237 | 10 and 18, nothing between | 63 of 65 | 4 of 536 |
+
+Both are what **libimagequant** does, the library in pngquant:
+
+- **Entries are compared in a gamma space**, each channel as
+  `(v/255)^(0.5499/0.45455)`, all three weighted alike. By plain distance
+  14,14,238 is nearer to 18,18,238 (32 against 33); there it is nearer to
+  10,10,237. For grays one apart the two agree, *ties toward darker* included.
+- **What an entry misses a pixel by is handed on** to the neighbours: 7/16 ahead,
+  3, 5 and 1/16 in the next row, row by row in zig-zag, the page's even rows from
+  left to right. Error diffusion, but damped twice: by 15/16 and a contrast map
+  (little at edges, more in a long run of one entry), and an incoming error whose
+  squares sum to less than 2/65536 (3.1 · 10⁻⁵) is dropped. The `i`-dot's 211 goes to
+  213; with a share from the row above, 3.2 to 6.2 · 10⁻⁵ reach the white pixel beside
+  it, and it comes out as 254.
+- **Black text passes nothing on.** A palette has 170 to 180 grays, so a gray is
+  one off at most. A blue ramp has entries 3 to 5 apart. That is why it was
+  always the links.
+
+| prints of the footer (601, in 484 documents) | reproduced to the last pixel |
+|---|---:|
+| nearest entry by plain distance | 433 |
+| nearest entry in gamma space | 488 |
+| … errors handed on, without the contrast map | 0 |
+| … with the map, but not its second step (long runs) | 464 |
+| the whole step | **598** |
+
+The three left differ in one pixel each, at the edge of the window that was
+redrawn. Nothing was fitted: the constants are the library's. Two variants are
+ruled out by the same prints: weights per channel (as in its later versions) break
+36 footers that are right without them, and running the rows the other way breaks
+all of them.
+
+**What the reader does with it** (`producerPalette`, `redrawLine`, `settleLine`).
+The strict scan stays as it is and is asked first. Only a line it leaves open, on a
+page of at most 256 colours, comes here:
+
+1. the glyphs read, or those a looser scan *proposes*, are drawn in their pens'
+   colours, and the rows go through the palette step;
+2. a pixel that comes out exactly as the page has it may take its ideal byte;
+3. the **strict** scan reads the line again. The result stands if the line is then
+   certified (or gaps are filled and nothing else moved) and if its own redrawing
+   still gives every pixel it leaned on.
+
+A pixel off by one that the step does not produce stays unexplained: this is no
+tolerance. Lines that needed it carry `dithered`, the number of such pixels.
+`tools/bulk.mjs compare --lines` and `tools/lookup/runs-diff.mjs` count them.
+
+**Limits.** The palette is read off the page, so an entry no pixel uses is not
+known. Ink the reader did not read (another line, a picture) goes in as the page
+shows it. The app passes no colours to the reader yet and works as before; pages of
+the linear producer have another palette step and are left alone.
+
+**Re-measure:** `node test/engine.test.js` ("producerPalette", "a pixel the palette
+step moved"). The entries in those tests are the corpus's, the rasters made up.
+
 ## 5. Colour, and why the raster mode is not a detail
 
 The certificate only means something over ink the producer drew in neutral
@@ -196,6 +268,85 @@ under a 150 edge predicts 147 where the page holds 148, a Times-bold `g`
 under a 101 top row predicts 40 for a 41. One byte in a 0..74 range is a large
 error, so dark edges carry no evidence by default — for a single glyph; a
 list of names is judged there with that byte of slack (below).
+
+**Colour under an edge is under the bar** (2026-12-27). Of 93 open lines beside a
+bar, 57 had every letter and 7 to 20 pixels over. They were not remnants of
+letters: they were the bar's own soft edge, a whole column (165 on every row) or its
+last row (153), which `detectObjects` had not taken for one. In each case the bar
+hides a **link**. Drawn last, the bar lets blue ink show through its edge as a tint,
+`91,91,148` where the edge is 153; no pen explains a tint, so `colourInk` wiped it to
+white, and an edge with two white holes in 19 rows misses the vote (nine cells in ten
+are ink). Three rules, all of them *the bar is drawn last* carried through:
+
+- a cell that lost a colour counts as **ink** in the edge's vote. The edge must
+  still show its one byte on a third of its rows (a column) or 60 % (a row). For the
+  scan such a cell is no evidence, like the body.
+- **black with a tint stays black** beside black: `0,0,4`, in the row where the bar
+  covers a link by 98 %. Wiped to white it cut that row off the bar.
+- an **underline that ends at a bar** (`mailto:████`) stays an underline outside it.
+  The two are one dark run, and the bar's object took the run whole.
+
+**The edge's own byte went through the palette too.** A soft side is a multiple of
+15 and a soft top or bottom one of 17 (§11's 17 × 15 grid): 165, 180, 195, 210 …; 153,
+187. A palette without a 195 shows 194, and the reader, taking 194 for the edge,
+predicted every glyph cell under it one too dark (188, 137, 173 for the page's 189,
+138, 174). It now asks every k the page would show as that byte, and **one** k has to
+give all the cells the glyph has on it. That read the `<` or `>` right at the bar on
+12 of 14 lines. Those lines had certified *without* it before: a narrow blot that
+touches a bar is reported as a *fragment* of the hidden word and does not count against
+a line. That is still so, by the stricter rule below; `boxFrags` lists them.
+Coloured ink under an edge is not judged by this at all (the edge scales its colour, not
+its coverage): such cells are no evidence for a glyph read through a pen.
+
+Ink that is not the edge's is what it was: a □, leftover, or a fragment. **Re-measure:**
+`node test/engine.test.js` (the tests on a bar over a link and on its palette edge).
+
+**A fragment lies on the bar's own rows** (2026-12-27). A blot under 13 px wide beside
+a bar is the rest of the redacted word, destroyed by the document and not unread. The
+test took any bar within three rows, also the bar of the *next line*, and a whole letter
+standing on that bar's top went uncounted: `jeevacat on@gma l com` certified without its
+`i`, `i` and `.`. A fragment now has to be one of these, and everything else is a □:
+
+- ink within the rows of a bar it touches, three more above and below for the tips, and
+  reaching the bar: with white paper between, it is text;
+- ink under the baseline that hangs from this line's own bar, the tail of a hidden `g`;
+- a table's line, at most three pixels wide and running through the whole window or from
+  one object into the next, which no letter does.
+
+**The corner of a bar is the product of its two sides.** 187 on the top row and 135 on the
+right side leave 223 where they meet (255 − 68 · 120 / 255), and 187 with 180 leave 235, as
+the page has them. The mask gave the corner the byte of the row, so a `g`, `p`, `y` or
+`l` that ends at a corner was refused with every other pixel right (`Au 11, 2019`,
+`p ease`), and the old fragment rule hid it. A corner is now no evidence. So is the end
+of a row in two shades, 137 over one bar and 187 over the next, that is nobody's edge.
+
+**A rule inside a bar is the bar's own row.** The soft top row can be listed a second time,
+as a rule, and a rule is padded by two rows on each side. Over the next line's bar
+these hid the body of a comma or a full stop (`New York  NY 10022`). It has no pad now,
+if the row beside it is black: the border of a gray table head keeps its pad.
+The other way round, a link's underline with white paper between it and a bar *is* an
+underline: only a rule that touches a bar counts as its slice, and the `.` of
+`gmail.com` is read there as well. And rows of a bar with a sign glued to its side,
+listed as a rule as wide as both, are none: what sticks out by less than 16 px is
+no line. As a rule it hid the `"` of `" Mary ███"`.
+
+**A rule adds ink and takes none.** The rows of an underline are masked, and a masked
+cell was no evidence at all, so a `ç` could be read for a `c`: its hook lies on those
+rows. White paper there now refutes a glyph that needs dark ink.
+
+**A bar covers no paper** (2026-12-27). Bars of two lines that touch are fused into one
+object, and the pass that corrects its width knew one left and one right end for each
+row. Where a row has two or three bars, the white between them went under the mask,
+with whatever stands on it: `To: lvjet <███>, ███ <███>, Brice Gordon <███` was read
+without the first `>,` and the second `<` (EFTA00434817 p2 y387), and nothing said so,
+because masked ink is no leftover. An object with five rows or more of the same
+gap (3 px and up) is now cut there first, if the gap is paper: white on half its cells. White
+lettering on a dark band is a gap in the dark runs too, but 0 to 23 % white; between bars,
+letters and all, it is 62 to 100 % (70 gaps on those pages). The cut
+may uncover paper and nothing else: solid black that the object covered (a stroke of 16 px
+and more) stays covered, whichever part its rows went to. On 26 of 521 pages (the first 400 documents
+of a random 1,499, at most three pages each) the cut changes an object.
+Certified lines on such pages could lack a word.
 
 **Shadow-only reads are opt-in** (`--shadow`, `opts.shadow`): a glyph with
 no ink on the open page, read from its shadow alone (at least 3 deviating
@@ -490,6 +641,16 @@ Two consequences the reader lives with:
   would have refused; it can never lose a read. Where the page's own colours
   are dense along the ramp — an ordinary anti-aliased page — the band collapses
   to a single byte and nothing is loosened at all.
+- **A prefilter may only drop what the compare would.** The scanner's row masks
+  (which rows of a column are dark) were taken from the recovered byte, not from its
+  band. A `j` that needs 96 in its tail was thrown out for a page byte of 98, on a
+  pixel whose band is 95 to 100, and links lost their `j`, `t` or `/` before a single
+  pixel had been compared (2026-12-27; `email` 4 □ → 0). The masks now take the darkest
+  byte the pixel accepts.
+- **The lower bar of an `=` is ink.** In a blue pen it is 164 at its darkest: no dark
+  core, so it was wiped as a halo and `?id=3` kept half a sign. A pale component of up to
+  24 pixels beside converted ink, with real ink in it (≤ 200 in some channel), is held to
+  that pen like a dot.
 - **A dot is text.** The dark-core rule that separates coloured text from
   emblem residue needs four dark pixels; the dot of an `i`, a period and a
   colon carry one or two, so they were whitened while their own word was read.
@@ -1123,6 +1284,19 @@ unexplained in the re-scan, which loses, and nothing changes. Measured
 9 lost lines → 0; `fbimemo` every banner reads to its end (+578 glyphs, and
 17 □ of red banner that the voided span used to hide); a 299-document corpus
 A/B 298 identical, 1 better, 0 worse, CPU ×1.02.
+
+**A strike runs through ink** (2026-12-27). In a table the text of the next column can sit
+nine rows higher, and the border under it then lies at the height of this line's letters.
+It counted as a strike and took every □ in its columns with it: `12/19/2013 $0 $21,150`
+vanished from a row that then looked complete (EFTA00173953 p25). A rule voids a span only
+if some column of it is dark right above *and* right below. And it is **one stroke**: where no
+letter crosses it, its own byte is the lightest of its row. The tops of bold or narrow
+letters join to a dark run of 40 px as well, but with lighter seams, and `transaction`
+went that way (EFTA01252255). Counted at the light end of the row, at most 15 % of
+such a run has one byte, of a drawn line 43 % and more (57 rules in 32 documents,
+nothing between). In 3,000 random documents 156 certified
+lines had a span struck out; 6 have now.
+
 
 ## Word spacing for added text in Recto
 

@@ -786,6 +786,415 @@ test('boxBetween: a bar between two pens splits, whatever the advances do; a bar
   assert.ok(B([[482, 678]], J, lt));
 });
 
+// ---- the producer's palette step (LAWS §4: libimagequant) ----
+// What 601 prints of one e-mail footer show, in miniature. The rasters here
+// are made up; the entries and what comes of them are the corpus's.
+const blueInk = e => [(65280 - 255 * e) >> 8, (65280 - 255 * e) >> 8, (65280 - 18 * e) >> 8];   // through the pen 0,0,237
+const pack = c => c[0] << 16 | c[1] << 8 | c[2];
+const eOf = v => { for (let e = 0; e <= 256; e++) if ((65280 - 255 * e) >> 8 === v) return e; };
+// the blues of one document's palette (EFTA00420798), with `keep` for its 205, 208, 213 and 216
+const BLUES = [0, 4, 9, 14, 18, 21, 25, 31, 33, 38, 44, 49, 54, 56, 63, 67, 71, 73, 77, 80, 85, 88, 91, 95, 98, 99, 103, 109, 112, 115, 120, 125, 131, 134, 136,
+  139, 143, 146, 149, 152, 155, 157, 160, 163, 168, 170, 171, 173, 177, 181, 185, 190, 193, 196, 200, 202, 220, 224, 227, 230, 233, 234, 236, 238, 240, 242, 244, 247, 248, 250, 252, 253];
+const bluePalette = keep => [[255, 255, 255], [254, 254, 254], ...[...BLUES, ...keep].map(v => blueInk(eOf(v)))];
+function swatches(colours, W = 160) {                   // a page that holds nothing but its palette
+  const rgb = new Uint8Array(W * 40 * 3).fill(255);
+  colours.forEach((c, i) => rgb.set(c, 3 * ((30 + (i / W | 0)) * W + i % W)));
+  return { w: W, h: 40, rgb, gray: new Uint8Array(W * 40) };
+}
+
+test('producerPalette: the error of one pixel turns the paper beside it 254, by the entries and the row', () => {
+  const dot = [[253, 250], [102, 68], [211, 194]];        // the dot of a Times 12 pt `i`, pen phase ¾
+  const left = (keep, y0, at = 120) => {
+    const palette = E.pagePalette(swatches(bluePalette(keep))), W = 160, ideal = new Int32Array(W * 40).fill(0xffffff);
+    dot.forEach((row, r) => row.forEach((v, c) => { ideal[(18 + r) * W + at + c] = pack(blueInk(eOf(v))); }));
+    const out = E.producerPalette(palette, ideal, W, y0);
+    return [palette.colours[out[20 * W + at - 1]], palette.colours[out[20 * W + at]]].map(c => c >> 16);
+  };
+  // 211 between 208 and 213 goes to 213, two too light: noticeable, and handed on to the left
+  assert.deepStrictEqual(left([205, 208, 213, 216], 1), [254, 213]);
+  assert.deepStrictEqual(left([205, 208, 213, 216], 0), [255, 213], 'on the row that runs the other way it goes right');
+  assert.deepStrictEqual(left([205, 208, 211, 216], 1), [255, 211], 'its own entry: nothing is left over');
+  assert.deepStrictEqual(left([205, 208, 212, 216], 1), [255, 212], 'one off is not noticeable');
+  assert.deepStrictEqual(left([205, 209, 213, 216], 1), [255, 209], 'two too dark: paper gets no lighter than white');
+  assert.deepStrictEqual(left([205, 208, 213, 216], 1, 8), [255, 213], 'close to other ink or the margin less is handed on');
+});
+
+test('producerPalette: entries are compared in gamma space, and black text passes nothing on', () => {
+  const palette = E.pagePalette(swatches([[255, 255, 255], [0, 0, 237], [10, 10, 237], [18, 18, 238], [61, 61, 241], [51, 51, 240]])), W = 60;
+  const at = c => { const ideal = new Int32Array(W * 30).fill(0xffffff); ideal[15 * W + 30] = pack(c); return palette.colours[E.producerPalette(palette, ideal, W, 0)[15 * W + 30]]; };
+  assert.strictEqual(at([14, 14, 238]), pack([10, 10, 237]));   // by plain distance 18,18,238 (32 against 33)
+  assert.strictEqual(at([56, 56, 241]), pack([51, 51, 240]));   // by plain distance 61,61,241 (50 against 51)
+  // grays with every other entry missing: one off, everywhere, and still each at its nearest (the darker of two)
+  const grays = E.pagePalette(swatches(Array.from({ length: 128 }, (_, i) => [2 * i + 1, 2 * i + 1, 2 * i + 1])));
+  const ideal = Int32Array.from({ length: W * 30 }, (_, i) => (i * 2654435761 >>> 24) * 0x010101);
+  const out = E.producerPalette(grays, ideal, W, 0);
+  for (let i = 0; i < ideal.length; i++) { const v = ideal[i] & 255; assert.strictEqual(grays.colours[out[i]] & 255, v & 1 ? v : Math.max(1, v - 1)); }
+});
+
+test('pagePalette: a page of more than 256 colours, or without paper, has none', () => {
+  const rgb = new Uint8Array(300 * 3).fill(255);
+  for (let i = 0; i < 257; i++) rgb.set([i & 255, i >> 8, 7], 3 * i);
+  assert.strictEqual(E.pagePalette({ w: 300, h: 1, rgb, gray: new Uint8Array(300) }), null);
+  assert.strictEqual(E.pagePalette({ w: 4, h: 1, gray: Uint8Array.of(0, 9, 200, 254) }), null);
+});
+
+// a blue word and its page after the palette step. `|` has a foot of ideal 211
+// whose left neighbour the step turns 254 (see above)
+function palettePage(spoil) {
+  ALPHA[':'] = 44; ALPHA['x'] = 152; ALPHA['y'] = 186; ALPHA['z'] = 61;
+  const set = abcSet(); set.byPhy.get(0).push(makeGlyph('|', ['xy', 'xy', 'xy', 'xy', ':z'], { dy: -5, adv: 6 }));
+  const W = 160, colours = bluePalette([205, 208, 213, 216]), page = swatches(colours), palette = E.pagePalette({ ...page });
+  const ideal = new Int32Array(W * 40).fill(0xffffff), baseline = 18;               // the foot on row 17, an odd one
+  [['|', 100], ['A', 106], ['B', 112], ['C', 118]].forEach(([ch, pen]) => {
+    const g = set.byPhy.get(0).find(q => q.ch === ch);
+    for (let k = 0; k < g.inkC.length; k++) { const a = g.inkA[k]; ideal[(baseline + g.dy + g.inkR[k]) * W + pen + g.inkC[k]] = pack(blueInk(a + (a >> 7))); }
+  });
+  const out = E.producerPalette(palette, ideal, W, 0);
+  for (let i = 0; i < 24 * W; i++) { const c = palette.colours[out[i]]; page.rgb.set([c >> 16, c >> 8 & 255, c & 255], 3 * i); }
+  if (spoil) page.rgb.set([254, 254, 254], 3 * (spoil[1] * W + spoil[0]));
+  const c = E.colourInk(W, 40, page.rgb, 3);
+  const pg = { w: W, h: 40, gray: c.gray, converted: c.converted, bandLo: c.bandLo, bandHi: c.bandHi, rgb: page.rgb, pens: c.pens, penAt: c.penAt };
+  return { set, page: pg, at: (x, y) => page.rgb[3 * (y * W + x)] };
+}
+
+test('readPage: a pixel the palette step moved is proven by redrawing it, and only then', async () => {
+  const { set, page, at } = palettePage();
+  assert.strictEqual(at(99, 17), 254, 'the page has the moved pixel');
+  const read = async pg => (await E.readPage({ ...pg }, [set], { tol: 0 })).lines.find(L => L.baseline === 18);
+  const L = await read(page);
+  assert.deepStrictEqual(L.glyphs.map(g => g.ch), ['|', 'A', 'B', 'C']);
+  assert.ok(L.clean && L.dithered === 1, `□ ${L.fails.length}, left ${L.residual}, moved ${L.dithered}`);
+  // the same page without its colours: the strict scan alone leaves the line open
+  const plain = await read({ ...page, rgb: null, pens: null, penAt: null, gray: page.gray });
+  assert.ok(!plain.clean);
+  // the same pale pixel where the step does not put it is ink nobody explains
+  for (const where of [[99, 15], [105, 16], [111, 17]]) {
+    const other = palettePage(where);
+    const M = (await E.readPage(other.page, [other.set], { tol: 0 })).lines.find(q => q.baseline === 18);
+    assert.ok(!M || !M.clean, `a stray pixel at ${where} certified`);
+  }
+});
+
+test('scanLine: the prefilter asks a coloured pixel for its range, not for the byte in its middle', () => {
+  // the stem needs 95; the page's colour stands for 94 to 101 and was recovered as 98
+  ALPHA['s'] = 159;
+  const set = makeSet('stem', [makeGlyph('|', ['s', 's', 's', 's', 's'], { dy: -5, adv: 4 })]), page = makePage(20, 12);
+  assert.strictEqual(set.byPhy.get(0)[0].inkB[0], 95);
+  Object.assign(page, { converted: new Uint8Array(240), bandLo: new Uint8Array(240), bandHi: new Uint8Array(240) });
+  for (let y = 5; y < 10; y++) { const i = y * 20 + 8; page.gray[i] = 98; page.converted[i] = 1; page.bandLo[i] = 94; page.bandHi[i] = 101; }
+  const L = E.scanLine(page, zeroMask(page), set, 0, 10, 0, 20);
+  assert.deepStrictEqual(L.glyphs.map(g => g.ch), ['|']);
+  assert.strictEqual(L.fails.length + L.residual, 0);
+});
+
+test("colourInk: the pale lower bar of a blue `=` stays, a compressed page's halo goes", () => {
+  const W = 60, H = 30, rgb = new Uint8Array(W * H * 3).fill(255), put = (x, y, v) => rgb.set(blueInk(eOf(v)), 3 * (y * W + x));
+  for (let y = 10; y < 14; y++) for (let x = 5; x < 11; x++) rgb.set([0, 0, 237], 3 * (y * W + x));
+  for (let x = 14; x < 23; x++) { put(x, 10, 91); put(x, 12, 164); put(x, 13, 184); }
+  for (let x = 28; x < 44; x++) { put(x, 12, x < 32 ? 246 : 250); }                 // pale through and through
+  for (let y = 10; y < 14; y++) for (let x = 46; x < 50; x++) rgb.set([0, 0, 237], 3 * (y * W + x));
+  const c = E.colourInk(W, H, rgb, 3);
+  for (let x = 14; x < 23; x++) assert.deepStrictEqual([c.gray[12 * W + x], c.gray[13 * W + x]], [164, 184]);
+  assert.strictEqual(c.gray[12 * W + 35], 255);
+});
+
+// ---- a bar over a link (LAWS §8: colour under a bar's edge) ----
+// Black letters, then a bar that hides a blue word, drawn LAST: its right
+// column covers by 35 % (165 on paper), its bottom row by 40 % (153), and the
+// row above that by 98 %, so blue feet and a blue underline shine through.
+function barOverLink({ stray = null } = {}) {
+  const W = 120, H = 40, set = abcSet(), rgb = new Uint8Array(W * H * 3).fill(255), page = makePage(W, H), y0 = 10, y1 = 27, x0 = 40, x1 = 80;
+  drawWord(page, set, 'AB', [8, 14], 24); drawWord(page, set, 'C', [90], 24);
+  for (let i = 0; i < W * H; i++) rgb.fill(page.gray[i], 3 * i, 3 * i + 3);
+  const blue = (x, y) => rgb.set([0, 0, 237], 3 * (y * W + x));
+  for (let x = 44; x <= x1; x++) blue(x, 20);                                       // the hidden link's underline, and the arm of a letter
+  blue(x1, 14); blue(x1, 15);
+  for (const x of [50, 51, 52, 60, 61, 70, 71]) { blue(x, y1 - 1); blue(x, y1); }   // descenders reaching the bar's foot
+  const under = (x, y, k) => { for (let c = 0; c < 3; c++) { const i = 3 * (y * W + x) + c; rgb[i] = (rgb[i] * k) >> 8; } };
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+    under(x, y, y === y1 ? 154 : y === y1 - 1 ? 5 : x === x1 ? 166 : 0);
+  under(x1, y1, 166);
+  if (stray) for (const [x, y] of stray) rgb.fill(0, 3 * (y * W + x), 3 * (y * W + x) + 3);
+  const c = E.colourInk(W, H, rgb, 3);
+  return { set, W, page: { w: W, h: H, gray: c.gray, converted: c.convertedN ? c.converted : null, bandLo: c.bandLo, bandHi: c.bandHi, whitened: c.removed ? c.whitened : null, lost: c.lost, rgb, pens: c.pens, penAt: c.penAt } };
+}
+
+test('detectObjects: a bar keeps its soft edges where a link shows through them', () => {
+  const { page, W } = barOverLink(), { mask } = E.detectObjects(page);
+  assert.ok(page.whitened[27 * W + 51] && page.gray[27 * W + 51] === 255, 'the tint of a blue foot is no pen');
+  assert.strictEqual(page.gray[26 * W + 51], 1, 'black with a tint stays black: 0,0,4');
+  for (let y = 11; y < 26; y++) {
+    assert.strictEqual(mask[y * W + 80], 2, `the right column is the bar's, row ${y}`);
+    const under = [14, 15, 20].includes(y);
+    assert.strictEqual(mask._edge[y * W + 80], under ? 0 : 165, under ? 'a tinted cell is no evidence' : "the bar's own byte");
+  }
+  for (let x = 41; x < 79; x++) assert.strictEqual(mask[27 * W + x], 2, `the bottom row is the bar's, column ${x}`);
+});
+
+test('readPage: a line beside a bar over a link is certified; ink the bar does not explain still is not', async () => {
+  const read = async o => { const { set, page } = barOverLink(o); return (await E.readPage(page, [set], { tol: 0 })).lines.find(L => L.baseline === 24); };
+  const L = await read();
+  assert.deepStrictEqual(L.glyphs.map(g => g.ch), ['A', 'B', 'C']);
+  assert.ok(L.clean, `□ ${L.fails.length}, left ${L.residual}`);
+  assert.strictEqual(L.frags.length, 0);
+  // the end of a letter that reaches out from under the bar is the redacted word's:
+  // reported as a fragment, never taken for the bar's edge
+  for (const stray of [[[81, 21], [82, 21]], [[81, 21]], [[81, 19], [81, 20], [81, 21], [81, 22], [81, 23]]]) {
+    const M = await read({ stray });
+    assert.ok(!M || !M.clean || M.frags.length, `ink at ${JSON.stringify(stray)} went without a word`);
+  }
+  // and a stroke that stands apart from it is unread text
+  const M = await read({ stray: [19, 20, 21, 22, 23].map(y => [85, y]) });
+  assert.ok(!M || !M.clean);
+});
+
+test('scanLine: a glyph under the soft edge of a bar on a palette page is held to the edge the palette hides', () => {
+  // The bar leaves 195; the page has no 195 and shows 194, and the glyph's cells
+  // come out as 195 has them. One k for all of them: cells that need two are refused.
+  const set = makeSet('edge', [makeGlyph('>', ['x..', '~#.', '.+#', '~#.', 'x..'], { dy: -5, adv: 4 })]), W = 40;
+  const build = spoil => {
+    const page = makePage(W, 30), y0 = 6, y1 = 24, x = 20, base = 18;
+    for (let y = y0; y < y1; y++) { for (let k = 5; k < x; k++) page.gray[y * W + k] = 0; page.gray[y * W + x] = 194; }
+    const g = set.byPhy.get(0)[0], at = [];
+    for (let k = 0; k < g.inkC.length; k++) {
+      const i = (base + g.dy + g.inkR[k]) * W + x + g.inkC[k];
+      if (g.inkC[k] === 0) { page.gray[i] = (g.inkB[k] * 196) >> 8; at.push(i); } else page.gray[i] = g.inkB[k];
+    }
+    if (spoil) page.gray[at[0]] += spoil;
+    const quant = Uint8Array.from({ length: 256 }, (_, v) => (v === 195 ? 194 : v));
+    return { page, quant, det: E.detectObjects(page), base, at, page0: at.map(i => page.gray[i]) };
+  };
+  const read = ({ page, quant, det, base }, q) => E.scanLine(page, det.mask, set, 0, base, 0, W, Infinity, Infinity, 0, q === undefined ? quant : q);
+  const ok = build();
+  assert.strictEqual(ok.det.mask._edge[8 * W + 20], 194);
+  assert.ok(ok.page0.some((v, k) => v !== (set.byPhy.get(0)[0].inkB[k] * 195) >> 8), 'the shown edge does not give these cells');
+  assert.deepStrictEqual(read(ok).glyphs.map(g => g.ch), ['>']);
+  assert.deepStrictEqual(read(ok, null).glyphs, [], 'without a palette 194 is 194');
+  assert.deepStrictEqual(read(build(-1)).glyphs, [], 'one cell off by one is another edge than the rest');
+  // a cell DARKER than the glyph leaves it is somebody else's to darken, as on the
+  // open page — on a page with coloured ink elsewhere too, and a lighter one is not
+  const colour = o => { Object.assign(o.page, { converted: new Uint8Array(W * 30), bandLo: new Uint8Array(W * 30), bandHi: new Uint8Array(W * 30) }); return o; };
+  for (const page of [build(-60), colour(build(-60))]) assert.deepStrictEqual(read(page).glyphs.map(g => g.ch), ['>']);
+  for (const page of [build(9), colour(build(9))]) assert.deepStrictEqual(read(page).glyphs, []);
+});
+
+test('readPage: the underline of a link that ends at a bar stays an underline, and its last letter is read at the soft edge', async () => {
+  // `ABAB████`: blue letters underlined up to the bar, the last one a pixel under its soft edge
+  const W = 160, H = 44, set = abcSet(), rgb = new Uint8Array(W * H * 3).fill(255), base = 24;
+  set.byPhy.get(0).push(makeGlyph('E', ['#####', '#....', '####.', '#....', '#####'], { dy: -5, adv: 7 }));
+  const put = (x, y, e) => { for (let c = 0; c < 3; c++) { const i = 3 * (y * W + x) + c; rgb[i] = (rgb[i] * 256 - (rgb[i] - [0, 0, 237][c]) * e) >> 8; } };
+  for (let e = 1; e <= 256; e++) put(2 + e % 128, 38 + 2 * (e >> 7), e);               // the pen's ramp, as a real page has it (LAWS §9)
+  const word = [['A', 20], ['B', 26], ['C', 32], ['A', 38], ['B', 44], ['C', 50], ['E', 56]];
+  for (const [ch, pen] of word) { const g = set.byPhy.get(0).find(q => q.ch === ch); for (let k = 0; k < g.inkC.length; k++) put(pen + g.inkC[k], base + g.dy + g.inkR[k], g.inkA[k] + (g.inkA[k] >> 7)); }
+  const edge = 60;                                       // the bar's soft column: the last one of the last letter
+  for (let x = 20; x < 120; x++) for (let c = 0; c < 3; c++) rgb[3 * ((base + 3) * W + x) + c] = [0, 0, 237][c];
+  for (let y = 12; y < 32; y++) for (let x = edge; x < 120; x++) for (let c = 0; c < 3; c++) { const i = 3 * (y * W + x) + c; rgb[i] = x === edge ? (rgb[i] * 196) >> 8 : 0; }
+  const c = E.colourInk(W, H, rgb, 3);
+  const pg = { w: W, h: H, gray: c.gray, converted: c.converted, bandLo: c.bandLo, bandHi: c.bandHi, whitened: c.removed ? c.whitened : null, lost: c.lost, rgb, pens: c.pens, penAt: c.penAt };
+  const rule = E.detectObjects(pg).objects.find(o => o.type === 'rule' && o.y0 === base + 3);
+  assert.ok(rule && rule.x0 === 20 && rule.x1 >= edge, JSON.stringify(rule));
+  const L = (await E.readPage(pg, [set], { tol: 0 })).lines.find(q => q.baseline === base);
+  assert.deepStrictEqual(L.glyphs.map(g => g.ch), word.map(q => q[0]));
+  assert.ok(L.clean && !L.frags.length, `□ ${L.fails.length}, left ${L.residual}, fragments ${L.frags.length}`);
+});
+
+test('detectObjects: a bar covers no paper — what stands between two bars of a row is read, whatever the row below does', async () => {
+  // three bars with a letter in each gap, and the next line's bar, which reaches under all of them
+  const W = 300, H = 60, set = abcSet(), page = makePage(W, H), fill = (x0, x1, y0, y1) => { for (let y = y0; y < y1; y++) page.gray.fill(0, y * W + x0, y * W + x1); };
+  drawWord(page, set, 'AB', [8, 14], 24); drawWord(page, set, 'CA', [100, 166], 24);
+  fill(30, 94, 12, 30); fill(110, 162, 12, 30); fill(174, 280, 12, 30); fill(70, 200, 30, 48);
+  const { mask, objects } = E.detectObjects(page);
+  for (let y = 19; y < 24; y++) for (const x of [96, 97, 98, 99, 100, 104, 164, 165, 168, 171]) assert.strictEqual(mask[y * W + x], 0, `paper at ${x},${y} under a mask: ${JSON.stringify(objects)}`);
+  for (const [x, y] of [[31, 20], [92, 20], [111, 20], [160, 20], [175, 20], [278, 20], [72, 40], [198, 40], [100, 40]]) assert.ok(mask[y * W + x], `bar at ${x},${y}`);
+  const L = (await E.readPage(page, [set], { tol: 0 })).lines.find(q => q.baseline === 24);
+  assert.deepStrictEqual(L.glyphs.map(g => g.ch), ['A', 'B', 'C', 'A']);
+  // every bar in one piece on its own row, though a letter bridges a gap for seven rows and the bars of
+  // the row below begin a little inside the ones above (a run that only reaches in is another bar's)
+  const bridged = makePage(W, H), fill2 = (x0, x1, y0, y1) => { for (let y = y0; y < y1; y++) bridged.gray.fill(0, y * W + x0, y * W + x1); };
+  fill2(30, 94, 12, 30); fill2(100, 162, 12, 30); fill2(200, 280, 12, 30); fill2(93, 101, 17, 24); fill2(30, 80, 30, 48); fill2(90, 210, 30, 48);
+  const bars = E.detectObjects(bridged).objects.filter(q => q.type === 'box').map(q => [q.x0, q.x1, q.y0, q.y1].join()).sort();
+  for (const want of ['30,94,12,30', '100,162,12,30', '200,280,12,30', '30,80,30,48', '90,210,30,48']) assert.ok(bars.includes(want), `${want} in ${bars.join(' ')}`);
+  assert.ok(L.clean);
+});
+
+test('detectObjects: white lettering on a dark band is no paper between bars — the band stays whole', () => {
+  // a footer over the full width, white block letters in its middle
+  const W = 300, H = 60, page = makePage(W, H);
+  page.gray.fill(0, 28 * W, 56 * W);
+  for (let x = 110; x < 190; x += 8) for (let y = 36; y < 48; y++) for (let k = 0; k < 6; k++)
+    if (k < 2 || (k < 5 && (y === 36 || y === 41 || y === 47))) page.gray[y * W + x + k] = 255;
+  const { objects } = E.detectObjects(page);
+  assert.ok(objects.some(o => o.type === 'box' && o.x0 === 0 && o.x1 === W && o.y0 === 28 && o.y1 === 56), JSON.stringify(objects));
+});
+
+// bars as rows of runs: [y0, y1, 'x0-x1 x0-x1g'], g = a soft row (100)
+function barPage(W, H, rows, dx = 20, dy = 10) {
+  const page = makePage(W, H);
+  for (const [y0, y1, runs] of rows) for (const run of runs.split(' ')) {
+    const [, a, b, g] = /^(\d+)-(\d+)(g?)$/.exec(run);
+    for (let y = y0; y < y1; y++) page.gray.fill(g ? 100 : 0, (y + dy) * W + +a + dx, (y + dy) * W + +b + dx);
+  }
+  return page;
+}
+
+test('detectObjects: rows of a cut go to the bars they belong to — a word under a wide bar stays open, the next bar\'s first rows stay covered', () => {
+  // EFTA00410043: `" ███ Mary ███"` under a bar over all of it, a quote glued to
+  // each bar. The rows of the first letters went to the bar above, and the `"`
+  // went with the four rows it shares with its bar.
+  const W = 520, H = 60, page = makePage(W, H), ink = [];
+  for (const [x0, x1, y0, y1] of [[165, 414, 3, 22], [170, 209, 22, 40], [251, 307, 22, 40], [327, 502, 22, 40]]) for (let y = y0; y < y1; y++) page.gray.fill(0, y * W + x0, y * W + x1);
+  for (let y = 25; y < 36; y++) { for (const x of [215, 216, 227, 228]) ink.push([x, y]); if (y > 28) for (const x of [232, 238, 243, 247]) ink.push([x, y]); }
+  for (let y = 25; y < 29; y++) for (const x of [165, 166, 168, 169, 307, 308, 311, 312]) ink.push([x, y]);
+  for (const [x, y] of ink) page.gray[y * W + x] = 0;
+  const { mask } = E.detectObjects(page);
+  assert.deepStrictEqual(ink.filter(([x, y]) => mask[y * W + x]), []);
+  // EFTA00324374: the next line's bar (71-196) starts in the last rows of an
+  // object with a gap at 169-182; across the gap it was left as ink
+  const W2 = 260, rows = [[0, 1, '10-185 202-220'], [1, 2, '27-57g 61-128g 141-185g 202-220g'], [2, 19, '0-10 27-57 61-128 141-220'],
+    [19, 20, '0-10g 27-49g 66-115g 119-128g 141-169g 182-220g'], [20, 32, '0-49 66-115 119-168 168-169g 182-220'], [32, 37, '0-61 61-62g 66-115 119-168 168-169g 182-220'],
+    [37, 38, '7-61 61-62g 71-115g 119-168g 182-196g'], [38, 42, '7-61 61-62g 71-196'], [42, 53, '7-61 61-62g 63-209 209-210g'], [53, 55, '13-58 63-209 209-210g'], [55, 57, '63-209 209-210g'], [57, 58, '63-209g']];
+  const next = E.detectObjects(barPage(W2, 80, rows)).mask, left = [];
+  for (let y = 38; y < 42; y++) for (let x = 71; x < 196; x++) if (!next[(y + 10) * W2 + x + 20]) left.push([x, y]);
+  assert.deepStrictEqual(left, []);
+});
+
+test('detectObjects: a sign that reaches from one bar to the next is no bar — both keep their last rows', () => {
+  // EFTA00685197: `███<███`, four pixels apart, the lower arm of the `<` in the last rows of the left one
+  const W = 420, H = 50, page = makePage(W, H);
+  for (let y = 10; y < 28; y++) page.gray.fill(0, y * W + 20, y * W + 157);
+  for (let y = 12; y < 31; y++) page.gray.fill(0, y * W + 161, y * W + 367);
+  for (let y = 24; y < 28; y++) page.gray.fill(100, y * W + 158, y * W + 160);
+  const { mask } = E.detectObjects(page), left = [];
+  for (let y = 10; y < 31; y++) for (let x = 20; x < 367; x++) if (page.gray[y * W + x] === 0 && !mask[y * W + x]) left.push([x, y]);
+  assert.deepStrictEqual(left.slice(0, 4), []);
+});
+
+test('readPage: a letter over the bar of the next line is no fragment of the word under it; a tip that ends at the bar is', async () => {
+  const W = 160, H = 60, set = abcSet();
+  const read = async ink => {
+    const page = makePage(W, H);
+    drawWord(page, set, 'AB', [8, 14], 24); drawWord(page, set, 'C', [60], 24);
+    for (let y = 27; y < 45; y++) page.gray.fill(0, y * W + 6, y * W + 120);         // the next line's bar, two white rows under this one
+    for (const [x, y] of ink) page.gray[y * W + x] = 0;
+    const { lines } = await E.readPage(page, [set], { tol: 0 });
+    return { L: lines.find(q => q.baseline === 24), lines };
+  };
+  assert.ok((await read([])).L.clean);
+  const stem = [19, 20, 21, 22, 23].map(y => [40, y]);                                // an `i` no set has
+  const dot = [[40, 23], [41, 23], [40, 22], [41, 22]];                             // a `.` on the baseline, paper under it
+  for (const ink of [stem, dot]) { const { L } = await read(ink); assert.ok(!L.clean && !L.frags.length, JSON.stringify(ink)); }
+  const tip = [[40, 25], [40, 26], [41, 26]];                                       // the head of a hidden letter, touching the bar
+  const { lines } = await read(tip);
+  assert.ok(lines.every(q => !q.fails.length), 'the hidden word is not this line\'s to read');
+});
+
+test('detectObjects: the first rows of a bar that come as a slice of their own keep the bar\'s soft side', async () => {
+  // EFTA00670517: two bars with one right end, the shorter one two rows higher
+  const W = 420, H = 60, page = makePage(W, H), set = abcSet();
+  const row = (y, x0, v, side) => { page.gray.fill(v, y * W + x0, y * W + 355); page.gray[y * W + 355] = side; };
+  row(13, 196, 187, 235); row(14, 196, 0, 179); for (let y = 15; y < 30; y++) row(y, 123, 0, 179); row(30, 123, 4, 179); row(31, 123, 153, 225);
+  drawWord(page, set, 'AB', [360, 366], 26);
+  const { objects, mask } = E.detectObjects(page);
+  assert.ok(objects.some(o => o.type === 'rule' && o.y0 === 13 && o.y1 === 15), JSON.stringify(objects));
+  for (let y = 13; y < 32; y++) assert.strictEqual(mask[y * W + 355], 2, `row ${y}`);
+  const L = (await E.readPage(page, [set], { tol: 0 })).lines.find(q => q.baseline === 26);
+  assert.ok(L.clean && !L.frags.length, `□ ${L.fails.length}, left ${L.residual}`);
+});
+
+test('scanLine: a table line through the window beside a dark cell stays that cell\'s; one that ends in the window is unread text', () => {
+  // EFTA00173953 p23: a cell's side line, running into the masked border row
+  const W = 80, set = abcSet(), base = 20;
+  const read = (y0, y1) => {
+    const page = makePage(W, 40), mask = zeroMask(page);
+    drawWord(page, set, 'AB', [8, 14], base);
+    for (let y = y0; y < y1; y++) { page.gray[y * W + 50] = 196; page.gray[y * W + 51] = 166; }
+    for (let y = 4; y < 14; y++) for (let x = 40; x < 80; x++) mask[y * W + x] = 1;       // the dark cell above, over the window's first rows
+    return E.scanLine(page, mask, set, 0, base, 0, W, Infinity, Infinity, 0, null, [[38, 82, 1, 17]]);
+  };
+  const through = read(4, 40), stub = read(4, 19);
+  assert.deepStrictEqual([through.fails, through.frags], [[], [50]]);
+  assert.deepStrictEqual([stub.fails, stub.frags], [[50], []]);
+});
+
+// ---- a bar right under a line (LAWS §8): what its soft top row and corners say ----
+// Letters whose tails end in the soft top row of the next line's bar; `cover` is
+// what the bar hides, 256 = all.
+function overBar(glyphs, pens, bars, { W = 160, H = 60, base = 24, extra = null } = {}) {
+  const page = makePage(W, H), set = makeSet('tails', glyphs), by = new Map(glyphs.map(g => [g.ch, g]));
+  for (const [ch, pen] of pens) drawGlyph(page, by.get(ch), pen, base);
+  extra?.(page);
+  for (const b of bars) for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) {
+    const hide = (y === b.y0 ? b.top : 1) * (x === b.x1 - 1 ? b.right : 1), i = y * W + x;
+    page.gray[i] = Math.round(page.gray[i] * (1 - hide));
+  }
+  return { page, set, base };
+}
+const TAIL = makeGlyph('g', ['.##.', '#..#', '#..#', '.###', '...#', '#..#', '.##+'], { dy: -5, adv: 6 });
+const lineAt = async ({ page, set, base }) => (await E.readPage(page, [set], { tol: 0 })).lines.find(q => q.baseline === base);
+
+test('readPage: a tail that ends at the corner of the next line\'s bar is read — a corner holds the product of both sides', async () => {
+  // top row 0.267 and right side 0.47, as in EFTA00165228: 187, 135, and 223 where they meet
+  const bar = { x0: 10, x1: 44, y0: 25, y1: 42, top: 0.267, right: 0.47 };
+  const o = overBar([TAIL], [['g', 20], ['g', 40], ['g', 60]], [bar]);
+  assert.strictEqual(o.page.gray[25 * 160 + 15], 187);
+  assert.ok(o.page.gray[25 * 160 + 43] > 187 * 128 / 256, 'the corner is lighter than the row');
+  const L = await lineAt(o);
+  assert.deepStrictEqual(L.glyphs.map(g => g.ch), ['g', 'g', 'g']);
+  assert.ok(L.clean && !L.frags.length, `□ ${L.fails.length}, left ${L.residual}`);
+});
+
+test('readPage: …and at the corner of two fused bars, whose top row has two shades and is nobody\'s edge', async () => {
+  // EFTA00527877: 137 over the left bar, 187 over the right one
+  const o = overBar([TAIL], [['g', 20], ['g', 126], ['g', 150]], [{ x0: 10, x1: 60, y0: 25, y1: 42, top: 0.463, right: 1 }, { x0: 60, x1: 130, y0: 25, y1: 42, top: 0.267, right: 0.294 }], { W: 200 });
+  const { objects, mask } = E.detectObjects(o.page), corner = 25 * 200 + 129;
+  assert.ok(objects.some(q => q.type === 'box' && q.y0 === 25 && q.x0 <= 11), JSON.stringify(objects));
+  assert.strictEqual(mask[corner], 2); assert.strictEqual(mask._edge[corner], 0, 'no evidence at the corner');
+  assert.strictEqual(mask._edge[33 * 200 + 129], 180, 'the side keeps its byte');
+  const L = await lineAt(o);
+  assert.ok(L.glyphs.some(g => g.ch === 'g' && g.pen === 126), JSON.stringify(L.glyphs.map(g => [g.ch, g.pen])));
+});
+
+test("detectObjects: a rule inside a bar is the bar's own row and hides nothing over it", () => {
+  // EFTA00890546 p5: the soft top row, dark enough to be listed once more
+  const W = 260, H = 70, page = makePage(W, H);
+  for (let y = 31; y < 58; y++) page.gray.fill(y === 31 ? 204 : 0, y * W + 76, y * W + 192);
+  page.gray[32 * W + 191] = 25;                           // (EFTA00400658: not every cell of the body is black)
+  const comma = [[130, 29, 225], [131, 29, 117], [132, 29, 228], [130, 30, 233], [131, 30, 131], [130, 31, 194], [131, 31, 141], [132, 31, 203]];
+  for (const [x, y, v] of comma) page.gray[y * W + x] = v;
+  const { objects, mask } = E.detectObjects(page);
+  assert.ok(objects.some(o => o.type === 'box' && o.x0 === 76 && o.y1 === 58), JSON.stringify(objects));
+  assert.ok(objects.some(o => o.type === 'rule' && o.y0 === 31 && o.x0 === 132), JSON.stringify(objects));
+  for (const [x, y] of comma) if (y < 31) assert.strictEqual(mask[y * W + x], 0, `the comma's body at ${y} stands on open paper`);
+});
+
+test("readPage: the '.' that rests on a link's underline is read over the next line's bar too", async () => {
+  const dot = makeGlyph('.', ['~~', '##', '++'], { dy: -2, adv: 4 }), abc = abcSet().byPhy.get(0);
+  const pens = [['A', 10], ['B', 16], ['.', 23], ['C', 28], ['A', 34]];
+  const line = page => { page.gray.fill(0, 25 * 160 + 8, 25 * 160 + 60); };
+  for (const bars of [[], [{ x0: 14, x1: 50, y0: 28, y1: 45, top: 1, right: 1 }], [{ x0: 14, x1: 50, y0: 27, y1: 45, top: 1, right: 1 }]]) {
+    const L = await lineAt(overBar([...abc, dot], pens, bars, { extra: line }));
+    assert.deepStrictEqual(L.glyphs.map(g => g.ch), ['A', 'B', '.', 'C', 'A'], `bars: ${bars.map(b => b.y0)}`);
+    assert.ok(L.clean);
+  }
+});
+
+test('scanLine: white paper in the rows of an underline refutes a glyph that needs ink there', () => {
+  const W = 80, page = makePage(W, 30), plain = makeGlyph('c', ['.##', '#..', '#..', '#..', '.##'], { dy: -5, adv: 6 });
+  const tailed = makeGlyph('q', ['.##', '#..', '#..', '#..', '.##', '...', '.#.', '.#.'], { dy: -5, adv: 6 });
+  drawGlyph(page, plain, 20, 16); for (let x = 10; x < 70; x++) page.gray[17 * W + x] = 0;
+  const { mask } = E.detectObjects(page);
+  assert.ok(mask[18 * W + 21], "the tail's rows are the underline's");
+  assert.deepStrictEqual(E.scanLine(page, mask, makeSet('tailed', [tailed]), 0, 16, 0, W).glyphs, []);
+  assert.deepStrictEqual(E.scanLine(page, mask, makeSet('both', [tailed, plain]), 0, 16, 0, W).glyphs.map(g => g.ch), ['c']);
+});
+
+test('colourInk: dark colour that is no bar goes as it went', () => {
+  const W = 40, H = 30, rgb = new Uint8Array(W * H * 3).fill(255);
+  for (let y = 5; y < 12; y++) for (let x = 5; x < 15; x++) rgb.set([(x * 5) & 31, (y * 9) & 31, 40], 3 * (y * W + x));      // a dark emblem, no black in it
+  const c = E.colourInk(W, H, rgb, 3);
+  for (let y = 5; y < 12; y++) for (let x = 5; x < 15; x++) assert.strictEqual(c.gray[y * W + x], 255);
+});
+
 test('readPage: cells of a table row on their own baselines read as side lines', async () => {
   // one ink band, two baselines, and no split can separate them: a cell in
   // a taller face beside a shorter cell whose ink lies wholly inside the
@@ -823,6 +1232,31 @@ test('readPage: capitals whose tops join on the cap line are read, not voided as
     assert.deepStrictEqual(read.map(l => [l.glyphs.map(g => g.ch).join(''), l.fails.length, l.struck ?? null]), [[word, 0, null]], word);
     assert.strictEqual(lines.filter(l => !l.set).length, 0, `${word}: no unread band`);
   }
+});
+
+test('readPage: a table border under the next column\'s text strikes nothing out — it has to run through ink', async () => {
+  // EFTA00173953 p25: one row, two baselines; the border of the right cells lies
+  // at the height of the left line's letters, two white rows under their own text
+  const W = 200, page = makePage(W, 60), set = abcSet();
+  drawWord(page, set, 'ABCAB', [8, 14, 20, 26, 32], 29);
+  drawWord(page, set, 'CABAC', [80, 86, 92, 98, 104], 24);
+  for (let x = 60; x < 140; x++) page.gray[26 * W + x] = 0;
+  const { lines } = await E.readPage(page, [set], { tol: 0 });
+  assert.deepStrictEqual(lines.map(L => [L.baseline, L.glyphs.map(g => g.ch).join(''), !!L.struck, L.clean]), [[24, 'CABAC', false, true], [29, 'ABCAB', false, true]]);
+});
+
+test('readPage: letter tops that join to a dark run are no strike-through', async () => {
+  // bold x-heights: the tops touch in one row of 47 px, with a lighter seam between
+  // two letters, and an ascender goes through it (EFTA01252255: `transaction`)
+  const W = 140, base = 30, stem = '##..##', page = makePage(W, 50), set = abcSet();
+  const n = makeGlyph('n', ['#####~', ...Array(8).fill(stem)], { dy: -9, adv: 6 }), h = makeGlyph('h', ['##....', '##....', '##....', '#####~', ...Array(8).fill(stem)], { dy: -12, adv: 6 });
+  set.byPhy.get(0).push(n, h); set.maxAsc = 12;
+  drawWord(page, set, 'ABC', [8, 14, 20], base);
+  [n, n, h, n, n, h, n, n].forEach((g, i) => drawGlyph(page, g, 40 + 6 * i, base));
+  assert.ok(E.detectObjects(page).objects.some(o => o.type === 'rule' && o.y0 === 21), 'the tops are listed as a rule');
+  const { lines } = await E.readPage(page, [set], { tol: 0 }), L = lines.find(q => q.baseline === base);
+  assert.ok(!L.struck, 'they struck the word out');
+  assert.ok(!L.clean || L.glyphs.length === 11, `certified with ${L.glyphs.length} of 11 letters`);
 });
 
 test('readPage: a real strike-through below the cap line still voids its span', async () => {

@@ -68,7 +68,8 @@ export function pageFromRecord(mode, w, h, body, note = m => console.error(m)) {
       note(`  (colour page: ${c.convertedN} coloured px read as coverage through ${c.pens.length} pen${c.pens.length === 1 ? '' : 's'}` +
         (c.pens.length ? ` [${c.pens.map(p => p.slice(0, 3).join(',')).join(' ')}]` : '') + `, ${c.removed} whitened)`);
     return { w, h, gray: c.gray, converted: c.convertedN ? c.converted : null,
-      bandLo: c.bandLo, bandHi: c.bandHi, whitened: c.removed ? c.whitened : null, lost: c.lost };
+      bandLo: c.bandLo, bandHi: c.bandHi, whitened: c.removed ? c.whitened : null, lost: c.lost,
+      rgb, pens: c.pens, penAt: c.penAt ?? null };          // the palette step is redrawn in colour (LAWS §4)
   }
   if (mode !== 3) throw new Error(`mode ${mode} unsupported`);
   // mode 3: u16 R+G+B sums + u8 per-pixel channel spread (max−min). Real
@@ -277,6 +278,7 @@ export function pageResult(pno, lines, objects) {
       ...(L.colourFails?.length ? { colourFails: L.colourFails } : {}),
       ...(L.struck ? { struck: L.struck } : {}),
       ...(L.residual ? { residual: L.residual } : {}),       // ink no glyph explains: with it the line is not certified, □ or not
+      ...(L.dithered ? { dithered: L.dithered } : {}),       // pixels the producer's palette step moved, proven by redrawing it (LAWS §4)
       ...(barEvidence.length ? { barEvidence } : {}), glyphs });
   }
   return { json: { pno, spaceAdv, objects, lines: jsonLines }, texts, tot };

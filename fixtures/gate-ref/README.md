@@ -16,16 +16,16 @@ fresh clone can read (also at the end):
 |---|---:|---:|---:|
 | v3 | 1,785 | 122,886 | 0 |
 | big | 18,307 | 1,338,833 | 0 |
-| email | 1,908 | 113,745 | 4 (4 coloured) |
+| email | 1,908 | 113,749 | 0 |
 | report | 34 | 2,034 | 2 |
 | courier_1 | 1,552 | 114,817 | 0 |
 | courier_2 | 4,899 | 374,462 | 0 |
 | nimbusrom | 223 | 13,034 | 155 (135 coloured) |
 | nimbus791 block (3 docs) | 1,449 | 103,263 | 0 |
-| fbimemo | 1,071 | 48,206 | 2,994 (415 coloured) |
-| **total (the 10 certified)** | **30,157** | **2,183,074** | **161 (139 coloured)** |
+| fbimemo | 1,079 | 48,424 | 3,069 (415 coloured) |
+| **total (the 10 certified)** | **30,157** | **2,183,078** | **157 (135 coloured)** |
 | synth_email | 71 | 4,127 | 0 |
-| synth_memo | 58 | 2,886 | 7 (inside its seal and its table's black header row) |
+| synth_memo | 58 | 2,886 | 8 (inside its seal and its table's black header row) |
 | synth_shapes | 12 | 252 | 1 (the point of its triangle) |
 
 ~55 s — the one number here that is *not* compared, because it is the machine's,
@@ -40,10 +40,9 @@ space-exact.
 
 Since 2026-09-03 coloured ink is read as coverage ([LAWS §9](../../docs/LAWS.md#9-coloured-ink-is-coverage))
 instead of being whitened, and the summary counts the clusters that lie in
-coloured ink apart: **139 of the 161 □ are coloured** — the blue Helvetica-bold
-section headings of `nimbusrom` (a face its pool does not carry) and the
-underlined blue links of `email` (a palette-quantized ramp, exact only at the
-ladder's tolerant rungs). They were always on the page; before, the reader
+coloured ink apart: **135 of the 157 □ are coloured** — the blue Helvetica-bold
+section headings of `nimbusrom` (a face its pool does not carry). (The underlined
+blue links of `email` were the others until 2026-12-27, below.) They were always on the page; before, the reader
 said nothing about them. The 29 neutral □ are the 40 of the census below minus
 the letterhead clusters that the census itself called coloured (they are now
 counted as such; 28 with the two phantom bands below removed). The census
@@ -75,6 +74,26 @@ skip-ink gap's reach of it, are the rule's. 300 random corpus documents:
 **documents right at tolerance 0 55 → 99 (18.3 % → 33.0 %)**, pages clean
 97 → 169, 161 lines better, none worse, no text changed. The 4 that remain in
 `email` are `/` and letters inside the links.
+
+**2026-12-27: `email` 4 □ → 0.** The four were `/`, `/`, `d` and `6`, and none of them
+was hard to read: a speed filter dropped them before a pixel was compared, because it
+held a coloured pixel to its recovered byte and not to the range it stands for
+([LAWS §9](../../docs/LAWS.md#9-coloured-ink-is-coverage)). Two transcript rows changed,
+each gaining exactly those characters: `visacentral.com/amex`, `866-529-6553` and
+`www.adobe.com/products/acrobat/readstep.html`. The text layer another program left in
+the PDF has the same.
+
+**The same day: `fbimemo` 48,206 glyphs → 48,424, 2,994 □ → 3,069, box fragments 156 → 97.**
+Three rules for bars and table borders ([LAWS §8, §14](../../docs/LAWS.md)) reach this memo, and its
+transcript was compared row by row. Text that stood between two bars, or that a border
+had struck out, is there now: `and are signors for LLC.`, `HSBC Private`, `(Target 6)`,
+`Paris, 75008 France`, `Geneva 3 CH1211`, seven `Qtr. B3`, more of `UNCLASSIFIED` in six page
+heads (checked against the pixels of p22, p25 and p26). The □ grew because ink that had gone uncounted is counted. One table
+cell reads worse, with its □: `20111191187434` (p26), which was whole. Cells on three
+baselines share that row, and the text now visible beside the bars splits it at another height.
+`synth_memo` counts one blot in its
+seal or header row as a □ that was a fragment, its transcript unchanged. All other documents are
+byte-identical.
 
 A □ is ink the reader refused to guess at, so the count is only meaningful if
 someone has looked at what is under it. Censused from page pixels 2026-07-26.
