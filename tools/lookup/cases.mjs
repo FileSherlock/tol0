@@ -1,0 +1,80 @@
+// cases.mjs — the hard cases of the font lookup, fixed before it was tuned.
+//
+// Each case is a page and what a right read of it is. The drawn pages are set
+// in the free faces that ship with the repo (assets/fonts, PROVENANCE 'free'),
+// composited by the reader's own law (engine/render.js), so a fresh clone runs
+// them; the real pages need the corpus and are skipped by name without it.
+import { createRequire } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SETS } from '../glyph-registry.mjs';
+import { loadSet } from '../read-core.mjs';
+
+const Render = createRequire(import.meta.url)('../../engine/render.js');
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const kept = new Map();
+/** a set straight from its .npz: no per-machine bundle needed. Named as the registry names it. */
+export function freeSet(name) {
+  if (!kept.has(name)) kept.set(name, { ...loadSet(join(REPO, 'assets', 'fonts', SETS.find(([n]) => n === name)[1])), name });
+  return kept.get(name);
+}
+
+// the sets hold no space: a quarter em in the proportional faces, the common advance in a monospaced one
+const spaceOf = s => { const i = Render.advanceOf(s, 'i'); return i === Render.advanceOf(s, 'm') ? i : s.sizePx / 4; };
+const lay = (s, text, x) => Render.layoutLine(s, text, x, { spaceAdv: spaceOf(s) }).glyphs;
+/** draw lines of text: [{ font, text, x, y }], y = baseline, on white, through the palette map Q if given */
+export function draw(lines, { w = 720, h = 420, Q = null, sets = freeSet } = {}) {
+  const page = { w, h, gray: new Uint8Array(w * h).fill(255) };
+  for (const l of lines) {
+    const s = sets(l.font);
+    Render.paste(page, Render.renderLine(s, lay(s, l.text, l.x), l.y, {}), s);
+  }
+  if (Q) for (let i = 0; i < page.gray.length; i++) page.gray[i] = Q[page.gray[i]];
+  return { page, quant: Q, truth: lines.map(l => ({ row: l.y, text: l.text, font: l.font })) };
+}
+
+/** a palette of n evenly spaced grays, black and white included */
+export const evenGrays = n => Uint8Array.from({ length: 256 }, (_, v) => Math.round(Math.round(v / 255 * (n - 1)) * 255 / (n - 1)));
+
+const PROSE = ['The quick brown fox jumps over the lazy dog', 'while five wizards box and judge my vow', 'Quoted prices exclude tax, postage & packing;',
+  'see page 17 for the list of 2,358 items sold.'];
+const body = (font, y = 40, x = 30) => PROSE.map((text, i) => ({ font, text, x, y: y + 24 * i }));
+
+// A short field in another font stands alone on its line, below ordinary text.
+const field = (font, text) => () => draw([...body('nimbusrom1024'), { font, text, x: 340, y: 180 }]);
+
+export const DRAWN = [
+  { id: 'lone 42 in a second font', make: field('dejavuserif786', '42'), field: '42' },
+  { id: 'lone 424 in a second font', make: field('dejavuserif786', '424'), field: '424' },
+  { id: 'bold OK', make: field('nimbusrombd1024', 'OK'), field: 'OK' },
+  { id: 'a rule of dashes', make: field('nimbus791', '-----'), field: '-----' },
+  { id: 'bold label, regular value on one line', make: () => {
+    const y = 180, label = 'Subject:', s = freeSet('nimbusrombd1024'), end = lay(s, label, 30).at(-1);
+    const v = draw([...body('nimbusrom1024'), { font: 'nimbusrombd1024', text: label, x: 30, y }, { font: 'nimbusrom1024', text: 'the minutes of Tuesday', x: end.pen + end.adv + 4, y }]);
+    v.truth.splice(-2, 2, { row: y, text: `${label} the minutes of Tuesday`, font: null });
+    return v;
+  } },
+  // At 8 and 4 grays the reader itself, told the font, takes some strokes for
+  // fragments of others (`whole: false`): the lookup is held to that read, not to the truth.
+  ...[32, 16, 8, 4].map(n => ({ id: `${n} gray levels`, levels: n, whole: n >= 16, make: () => draw(body('nimbusrom1024'), { Q: evenGrays(n) }) })),
+];
+
+/** the dash collision: `–` and `—` of this set are the same pixels at every phase */
+export const DASHES = { id: 'en dash and em dash', set: 'dejavusansmonolin1024',
+  make: () => draw([{ font: 'dejavusansmonolin1024', text: 'pages 12–17 — see below', x: 30, y: 40 }]) };
+
+/** What the certified pools read on the pages an automatic pool must match: PLAN.md, exit test of step 2 */
+export const CERTIFIED = [
+  { id: 'courier_1 p1', pool: 'courierDoc', fails: 0 },
+  { id: 'courier_2 p1', pool: 'courierDoc', fails: 0 },
+  { id: 'nimbusrom p3', pool: 'nimbusrom', fails: 1 },
+];
+export const HYPHENS = { id: 'EFTA00751637 p1', font: 'nimbus791', count: 135 };
+/** a page whose only font is withheld from the library, and a free one for a fresh clone */
+export const WITHHELD = [{ id: 'EFTA00751637 p1', font: 'nimbus791' }, { id: 'synth_email', font: 'nimbus791' }];
+/** a real page put through n even grays; `whole` = the levels at which the reader, told the font, still reads it as before */
+export const FEW_GRAYS = { id: 'v3 p2', font: 'times16', levels: [32, 16, 8, 4], whole: 16 };
+
+export const baselineReport = () => { const f = join(REPO, 'docs', 'lookup', 'baseline.json'); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };
