@@ -162,6 +162,13 @@
     const vcols = [];                                     // vertical dark runs + light rules
     const vdS = new Int32Array(w).fill(-1), vdGap = new Int32Array(w);
     const vlS = new Int32Array(w).fill(-1), vlMn = new Int32Array(w), vlMx = new Int32Array(w);
+    const shortV = [];                                    // light vertical runs of 15–39 px and one byte: quote bars? (below)
+    const lightEnds = (x, y) => {                         // a light vertical run ends above row y
+      const len = y - vlS[x];
+      if (len >= 40) vcols.push({ x, y0: vlS[x], y1: y });
+      else if (len >= 15 && vlMn[x] === vlMx[x]) shortV.push({ x, y0: vlS[x], y1: y, short: true });
+      vlS[x] = -1;
+    };
     // ---- white-word fast path ----
     // A white pixel's effect on every machine is fixed: the row machines are
     // all quiescent (-1) after at most two whites (dark bridges one gap; light
@@ -192,10 +199,7 @@
         if (y - vdGap[x] + 1 - vdS[x] >= 40) vcols.push({ x, y0: vdS[x], y1: y - vdGap[x] + 1 });
         vdS[x] = -1; vdGap[x] = 0;
       }
-      if (vlS[x] >= 0) {
-        if (y - vlS[x] >= 40) vcols.push({ x, y0: vlS[x], y1: y });
-        vlS[x] = -1;
-      }
+      if (vlS[x] >= 0) lightEnds(x, y);
       if (vdS[x] < 0 && vlS[x] < 0) colAct[x >> 5] &= ~(1 << (x & 31));
     };
     for (let y = 0; y <= h; y++) {                        // y == h: column sentinel row
@@ -262,13 +266,9 @@
             vdS[x] = -1; vdGap[x] = 0;
           }
           if (v >= 255 || v < 160) {
-            if (vlS[x] >= 0 && y - vlS[x] >= 40) vcols.push({ x, y0: vlS[x], y1: y });
-            vlS[x] = -1;
+            if (vlS[x] >= 0) lightEnds(x, y);
           } else {
-            if (vlS[x] >= 0 && Math.max(vlMx[x], v) - Math.min(vlMn[x], v) > 8) {
-              if (y - vlS[x] >= 40) vcols.push({ x, y0: vlS[x], y1: y });
-              vlS[x] = -1;
-            }
+            if (vlS[x] >= 0 && Math.max(vlMx[x], v) - Math.min(vlMn[x], v) > 8) lightEnds(x, y);
             if (vlS[x] < 0) { vlS[x] = y; vlMn[x] = vlMx[x] = v; }
             else { vlMn[x] = Math.min(vlMn[x], v); vlMx[x] = Math.max(vlMx[x], v); }
           }
@@ -378,6 +378,33 @@
            (paperRow(g.y1 + 1, x0, x1) && paperRow(g.y1 + 2, x0, x1))))) continue;
       objects.push({ sb: true, y0: g.y0, y1: g.y1, x0, x1 });
     }
+    // SHORT QUOTE BARS. A mail program draws a gray bar beside a quoted mail, one
+    // pixel wide and as tall as the quote; beside one or two lines (18 or 36 px of
+    // Times 12 pt) it was under the 40-px rule and left a □ on them. Under 40 px
+    // the length alone proves nothing, so the bar has to be all of this:
+    //  - one byte from end to end, on its own column: white left and right of
+    //    every row. It ends on paper, or in something that lies right across it or
+    //    begins there and is 30 px wide: a redaction over the margin cuts the bar
+    //    of a long quote into pieces;
+    //  - with paper around it, 10 px to the left and 5 to the right (measured: the
+    //    text 7 px off or more, a redaction 6, the next bar of a quote in a quote 12);
+    //  - above the text beside it: no letter on its first two rows for 40 px. A bar
+    //    is a line box high, a letter less. (Ink that goes on for 15 rows from
+    //    there is no letter: the inner bar of a quote in a quote, a redaction.)
+    // Measured on pages and on `|`, `l`, `I`, `1` and `¶` of every set in eight
+    // grays (docs/LAWS.md §15): no letter is hidden, because its stroke fades out
+    // at the ends and stands closer to its neighbours.
+    const lostColour = page.whitened ?? null;             // colour taken off the page was ink, no paper
+    const inked = (x, y) => x >= 0 && x < w && y >= 0 && y < h && (gray[y * w + x] !== 255 || (lostColour !== null && lostColour[y * w + x] === 1));
+    for (const { x, y0, y1, short } of shortV) {
+      const across = y => { let a = x, b = x; while (b - x < 30 && inked(b, y)) b++; while (x - a < 30 && inked(a, y)) a--; return b - a > 30 || (x - a > 3 && b - x > 3); };
+      const ends = y => across(y) || !(inked(x - 1, y) || inked(x, y) || inked(x + 1, y));
+      const letter = (x, y) => { let n = 0; while (n < 15 && inked(x, y + n)) n++; return n > 0 && n < 15; };
+      let alone = ends(y0 - 1) && ends(y1);
+      for (let y = y0; alone && y < y1; y++) for (let k = -10; alone && k <= 5; k++) if (k && inked(x + k, y)) alone = false;
+      for (let y = y0; alone && y < y0 + 2; y++) for (let k = 7; alone && k <= 40; k++) if (letter(x + k, y)) alone = false;
+      if (alone) vcols.push({ x, y0, y1, short });
+    }
     // vertical rules (table/quote borders): long solid runs down a column —
     // collected in the fused pass above; the sort restores column-major order
     vcols.sort((a, b) => a.x - b.x || a.y0 - b.y0);
@@ -392,7 +419,7 @@
       const o = objects.find(o => o.vr && o.x1 === c.x &&
         Math.min(o.y1, c.y1) - Math.max(o.y0, c.y0) > 0.8 * Math.max(o.y1 - o.y0, c.y1 - c.y0));
       if (o) { o.x1 = c.x + 1; o.y0 = Math.min(o.y0, c.y0); o.y1 = Math.max(o.y1, c.y1); }
-      else objects.push({ vr: true, x0: c.x, x1: c.x + 1, y0: c.y0, y1: c.y1 });
+      else objects.push({ vr: true, x0: c.x, x1: c.x + 1, y0: c.y0, y1: c.y1, ...(c.short ? { short: true } : {}) });
     }
     // Box-extent correction. Stacked redactions of different widths merge into
     // one bbox above, and a glyph bridged into a row's run across a ≤1px AA gap
@@ -849,7 +876,8 @@
     const mRows = new Uint8Array(h);       // per-row "mask has cells here" flag —
     for (const o of objects) {             // lets scanLine's window init skip rows
       o.type = o.vr ? 'vrule' : o.y1 - o.y0 <= 4 ? 'rule' : 'box';
-      delete o.vr; delete o.sb;
+      const exact = o.short;                             // a short quote bar: its ends are known, no pad (a `,` may hang over it)
+      delete o.vr; delete o.sb; delete o.short;
       // Sample the adjacent line only where THIS object owns the pixel. Where a
       // neighbouring object overlaps it, the AA line carries that object's ink
       // too and the composite is a different value — which splits the constancy
@@ -880,9 +908,9 @@
       const inBar = o.type === 'rule' && objects.some(b => b !== o && !b.vr && b.type !== 'vrule' && b.y1 - b.y0 > 4 &&
         b.x0 <= o.x0 && b.x1 >= o.x1 && ((b.y0 === o.y0 && b.y1 > o.y1 && black(o.y1)) || (b.y1 === o.y1 && b.y0 < o.y0 && black(o.y0 - 1))));
       const y0 = o.type === 'box' ? (o.y0 > 0 && edgeRow(o.y0 - 1) ? o.y0 - 1 : o.y0)
-        : inBar ? o.y0 : Math.max(0, o.y0 - 2);
+        : inBar || exact ? o.y0 : Math.max(0, o.y0 - 2);
       const y1 = o.type === 'box' ? (o.y1 < h && edgeRow(o.y1) ? o.y1 + 1 : o.y1)
-        : inBar ? o.y1 : Math.min(h, o.y1 + 2);
+        : inBar || exact ? o.y1 : Math.min(h, o.y1 + 2);
       // A RULE's pad rows are marked 4, its own rows 1. Both are don't-care to
       // the scan exactly as before; 4 only says "the rule may have no ink
       // here": where a glyph's byte sits there EXACTLY as on white paper, that

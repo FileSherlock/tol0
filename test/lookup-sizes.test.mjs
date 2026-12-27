@@ -15,7 +15,8 @@ import Engine from '../engine/ocr-engine.js';
 import { APP_ROSTER, BULK_ROSTER, PROVENANCE, SETS } from '../tools/glyph-registry.mjs';
 import { BUNDLE_PATH, packBundle, readBundle } from '../tools/glyph-bundle.mjs';
 import { bundleFrom, ensureIndex, loadIndex, memoryIndex } from '../tools/lookup-index.mjs';
-import { FAMILIES, SIZES_DIR, faceOf, fontDir, loadSizes, payloadOf, setsOf } from '../tools/lookup-sizes.mjs';
+import { FAMILIES, SIZES_DIR, faceOf, fontDir, loadSizeSet, loadSizes, payloadOf, setsOf } from '../tools/lookup-sizes.mjs';
+import { loadSet } from '../tools/read-core.mjs';
 import { draw, freeSet, runs } from '../tools/lookup/cases.mjs';
 import { diff, records } from '../tools/lookup/compare.mjs';
 import { PAGES, missing } from '../tools/lookup/pages.mjs';
@@ -120,3 +121,27 @@ for (const id of ['courier_1 p1', 'EFTA00751637 p1', 'email p1', 'nimbusrom p5']
     assert.deepStrictEqual([d.lost, d.letters, d.worse], [0, 0, 0]);
   });
 }
+
+test('short quote bars: no upright letter of any set is taken for one, in eight grays', { skip: built }, () => {
+  // LAWS §15. Alone and before a word without a tall letter: where a bar stands.
+  const W = 120, step = 60, hidden = [];
+  const bundled = readBundle().dir;
+  let drawn = 0;
+  for (const s of [...Object.keys(SETS).filter(n => bundled.has(n)).map(loadSet), ...loadSizes().sets.map(n => loadSizeSet(n))]) {
+    if (s.sizePx > 30) continue;
+    const G = s.byPhy.get(0) ?? [...s.byPhy.values()][0], up = G.filter(g => '|lI1¶'.includes(g.ch)), n = G.find(g => g.ch === 'n');
+    for (const C of [0, 85, 119, 136, 153, 170, 187, 204]) {
+      const gray = new Uint8Array(W * step * up.length * 2).fill(255), at = [];
+      const put = (g, x, y) => { for (let k = 0; k < g.inkC.length; k++) { const i = (y + g.dy + g.inkR[k]) * W + x + g.dx + g.inkC[k], e = g.inkA[k] + (g.inkA[k] >> 7); gray[i] = ((C - gray[i]) * e + (gray[i] << 8)) >> 8; } };
+      up.forEach((g, i) => [0, 1].forEach(word => {
+        const y = (2 * i + word) * step + 40;
+        put(g, 20, y); if (word) put(n, 20 + Math.round(g.adv + s.sizePx / 4), y);
+        at.push([y, g]); drawn++;
+      }));
+      for (const o of Engine.detectObjects({ w: W, h: gray.length / W, gray }).objects)
+        if (o.type === 'vrule' && o.y1 - o.y0 < 40) hidden.push([s.name, at[Math.floor(o.y0 / step)][1].ch, C].join(' '));
+    }
+  }
+  assert.ok(drawn > 50000, `${drawn} letters drawn`);
+  assert.deepStrictEqual(hidden, []);
+});

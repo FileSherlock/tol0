@@ -1737,6 +1737,51 @@ const fillRect = (page, x0, y0, x1, y1, v) => {
 };
 const boxesOf = objects => objects.filter(o => o.type === 'box').map(o => [o.x0, o.y0, o.x1, o.y1]);
 
+// ---- short quote bars (LAWS §15): under 40 px a gray stroke is a rule only when it is all a bar is ----
+const barsOf = page => E.detectObjects(page).objects.filter(o => o.type === 'vrule').map(o => [o.x0, o.y0, o.x1, o.y1].join());
+
+test('detectObjects: a quote bar beside one or two lines is a rule — single, nested, and cut by a redaction', () => {
+  const draw = bars => { const page = makePage(200, 120); for (const [x, y0, y1, v = 204] of bars) fillRect(page, x, y0, x + 1, y1, v); return page; };
+  assert.deepStrictEqual(barsOf(draw([[50, 20, 38]])), ['50,20,51,38'], 'one line, 18 px');
+  assert.deepStrictEqual(barsOf(draw([[50, 20, 56, 203]])), ['50,20,51,56'], 'two lines, 36 px');
+  // a quote in a quote: the outer bar beside the inner one, 14 px and 19 px apart
+  assert.deepStrictEqual(barsOf(draw([[51, 37, 73], [65, 37, 73], [84, 37, 55]])), ['51,37,52,73', '65,37,66,73', '84,37,85,55']);
+  // EFTA00846727: a redaction over the margin leaves the bar of a long quote in pieces
+  const cut = draw([[56, 10, 70]]);
+  for (const [y0, y1] of [[25, 45], [62, 80]]) { fillRect(cut, 40, y0, 160, y1, 0); fillRect(cut, 40, y1, 160, y1 + 1, 170); }
+  assert.deepStrictEqual(barsOf(cut), ['56,10,57,25', '56,46,57,62']);
+  // EFTA01007504, EFTA00837128: the redaction begins at the bar, or a pixel before it
+  for (const from of [50, 49]) { const page = draw([[50, 20, 54]]); fillRect(page, from, 54, from + 38, 72, 0); assert.deepStrictEqual(barsOf(page), ['50,20,51,54'], `from ${from}`); }
+  // EFTA00967422: a redaction 6 px off, with a soft corner of its own
+  const near = draw([[50, 20, 56]]); fillRect(near, 57, 20, 150, 37, 0); fillRect(near, 56, 36, 57, 37, 223);
+  assert.deepStrictEqual(barsOf(near), ['50,20,51,56']);
+  // its own rows are masked, the row above and below it stays open
+  const page = draw([[50, 20, 38]]), { mask } = E.detectObjects(page);
+  for (let y = 20; y < 38; y++) assert.ok(mask[y * 200 + 50], `row ${y}`);
+  assert.ok(!mask[19 * 200 + 50] && !mask[38 * 200 + 50]);
+});
+
+test('detectObjects: what only looks like a short quote bar stays ink', () => {
+  const none = (what, draw) => { const page = makePage(200, 120); draw((x0, y0, x1, y1, v) => fillRect(page, x0, y0, x1, y1, v)); assert.deepStrictEqual(barsOf(page), [], what); };
+  none('14 px: a letter can be that tall', f => f(50, 20, 51, 34, 204));
+  none('two bytes: a stroke with soft ends', f => { f(50, 20, 51, 37, 204); f(50, 37, 51, 38, 208); });
+  none('a soft row above it', f => { f(50, 20, 51, 38, 204); f(50, 19, 51, 20, 100); });
+  none('ink at its side: a serif, the edge of a picture', f => { f(50, 20, 51, 38, 204); f(51, 30, 52, 31, 230); });
+  none('a letter 5 px before it: `a|`', f => { f(50, 20, 51, 38, 204); f(42, 26, 46, 34, 0); });
+  none('a letter 4 px after it: `|a`', f => { f(50, 20, 51, 38, 204); f(55, 26, 59, 34, 0); });
+  none('the stem of a gray `L`: its foot is no redaction', f => { f(50, 20, 51, 38, 204); f(50, 38, 62, 39, 204); });
+  none('a letter as high as it: `|  k`', f => { f(50, 20, 51, 38, 204); f(62, 21, 64, 34, 0); });
+});
+
+test('readPage: a line beside a short quote bar is certified, and the bar is no letter of it', async () => {
+  const I = makeGlyph('l', Array(18).fill('~'), { dy: -14, adv: 4 }), set = makeSet('synth', [...abcSet().byPhy.get(0), I]);
+  const page = makePage(120, 60);
+  fillRect(page, 20, 16, 21, 34, I.bytes[0]);            // the byte an `l` of this font has, and its height
+  drawWord(page, set, 'ABC', [30, 36, 42], 30);
+  const { lines } = await E.readPage(page, [set], { tol: 0 });
+  assert.deepStrictEqual(lines.map(L => [L.glyphs.map(g => g.ch).join(''), L.fails.length, L.residual ?? 0]), [['ABC', 0, 0]]);
+});
+
 test('detectObjects: a run that reaches the right or bottom page edge is closed — a full-width separator is a rule', () => {
   // the sentinel column (row) is one blank, and a dark run closed only on
   // its second (EFTA01987274 y218: the separator under the first header)

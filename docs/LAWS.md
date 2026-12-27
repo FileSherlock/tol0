@@ -1298,6 +1298,40 @@ nothing between). In 3,000 random documents 156 certified
 lines had a span struck out; 6 have now.
 
 
+## 15. A short gray stroke is a quote bar when it is all a bar is
+
+A mail program draws a gray bar beside a quoted mail: one pixel wide, one byte (204, in
+some documents 203), as tall as the quote. From 40 px on its length proves it a rule. Beside
+one or two lines of Times 12 pt it is 18 or 36 px tall. It was left as ink, and the line beside it
+kept a □. Since 2026-12-27 `detectObjects` masks it too, before a row is searched. Under 40 px a
+gray upright stroke is a rule when all of this holds:
+
+| condition | why it is needed |
+|---|---|
+| 15 px or more | an `l` of the common sizes is shorter |
+| one byte from end to end | a letter's stroke fades out at its ends |
+| white directly left and right of every row | a serif, the soft edge of a picture |
+| above and below it paper, or something that lies right across it or begins there and is 30 px wide | the same soft ends; and a redaction over the margin cuts a long bar into pieces (EFTA00846727 p2, EFTA00837128) |
+| no ink 10 px to the left and 5 px to the right | a letter's neighbours are closer; at a bar the text starts 7 px off or more |
+| no letter within 40 px on its first two rows | a bar is a line box high, a letter less |
+
+**Bars side by side**, a quote in a quote, are 12 px apart or more. Each is judged alone. Ink
+that goes on for 15 rows is no letter, so an inner bar does not speak against the outer one.
+The mask covers just the stroke's own rows, without the two pad rows of other rules.
+
+**Measured on pages:** in 13,826 rendered pages of 5,771 random documents it masks 241
+strokes: 188 in the gray of quote bars (203 or 204), and 53 lines of tables, drawings and scanned
+frames. The 44 on the last sample, which no rule had seen, were all looked at, and each is a
+quote bar. One was left open there, a stub of 12 px under a redaction, with no text beside it.
+
+**Measured on letters:** `|`, `l`, `I`, `1` and `¶` in all 491 sets and eight grays, alone and in lines with
+other letters. None is hidden. If the faint end rows of the letters are rounded to white, as a
+palette might do, 18 pictures of `|` are: in pale gray, at 22 px and up, with nothing close beside them.
+Without any one of the conditions it is 27 to 180. Each condition has a test that fails without it.
+
+**Not covered:** bars two pixels wide in blue or dark gray, as some mail programs draw
+them (EFTA00562609, EFTA00211199): 3 of 1,913 random documents have a short one.
+
 ## Word spacing for added text in Recto
 
 The portable entry point is `engine/word-text.mjs`. The caller supplies the
