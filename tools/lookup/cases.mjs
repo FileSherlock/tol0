@@ -92,4 +92,46 @@ export const WITHHELD = [{ id: 'EFTA00751637 p1', font: 'nimbus791' }, { id: 'sy
 /** a real page put through n even grays; `whole` = the levels at which the reader, told the font, still reads it as before */
 export const FEW_GRAYS = { id: 'v3 p2', font: 'times16', levels: [32, 16, 8, 4], whole: 16 };
 
+// ---- found by the first comparison over 300 corpus documents, 2026-12-27 ----
+
+const cuts = (n, from) => v => { const k = Math.floor((v + from) / n); return [Math.max(0, k * n - from), Math.min(239, k * n - from + n - 1)]; };
+/**
+ * Text in two colours, each cutting the grays into its own intervals (LAWS §9:
+ * page.converted, bandLo, bandHi). With one map for the page the second colour
+ * overwrote the first, whose lines were UNKNOWN_FONT (EFTA00480053 p1).
+ */
+export function twoInks() {
+  const c = draw([{ font: 'nimbusrom1024', text: PROSE[2], x: 30, y: 60 }, { font: 'nimbusrom1024', text: 'see page 17 for the list of items', x: 30, y: 90 },
+    { font: 'dejavuserif786', text: PROSE[0], x: 30, y: 140 }, { font: 'dejavuserif786', text: PROSE[1], x: 30, y: 170 }]);
+  const p = c.page, n = p.w * p.h; p.converted = new Uint8Array(n); p.bandLo = new Uint8Array(n); p.bandHi = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = p.gray[i]; if (v === 255) continue;
+    const [lo, hi] = v >= 240 ? [v, v] : (i < 115 * p.w ? cuts(5, 0) : cuts(7, 3))(v);
+    p.converted[i] = 1; p.bandLo[i] = lo; p.bandHi[i] = hi; p.gray[i] = lo ? (lo + hi) >> 1 : 0;
+  }
+  return c;
+}
+
+/**
+ * A `K` under a redaction bar, its last pixel column showing. The reader takes
+ * a clipped letter if no other character of its POOL fits; of two fonts none
+ * does, of all fonts of the size several do (EFTA00539915 p1: a letter claimed
+ * from two pixels). `pool` = the two fonts of the page.
+ */
+export function underBar() {
+  const c = draw([...runs([['nimbusrombd1024', 'From:']], 60, 68), { font: 'nimbusrom1024', text: 'K', x: 150, y: 68 }, { font: 'nimbusrom1024', text: '<office>', x: 180, y: 68 },
+    { font: 'nimbusrom1024', text: PROSE[2], x: 60, y: 110 }, { font: 'nimbusrombd1024', text: 'Subject: the list', x: 60, y: 140 }]);
+  const g = freeSet('nimbusrom1024').byPhy.get(0).find(q => q.ch === 'K' && q.phx === 0), right = 150 + g.dx + g.w - 1;
+  for (let y = 54; y < 72; y++) c.page.gray.fill(0, y * c.page.w + 110, y * c.page.w + right);
+  return { ...c, row: 68, pool: ['nimbusrom1024', 'nimbusrombd1024'] };
+}
+
+/**
+ * Two columns whose rows stand 9 pixels apart. How far above a line the reader
+ * looks is set by the tallest letter of the pool; with this font alone it
+ * leaves four marks, with 2 pixels more none (EFTA00347949 p2).
+ */
+export const closeRows = () => draw([['Expiration', 100, 213], ['08/16', 199, 222], ['Date:', 100, 231], ['Approval', 100, 254], ['108918', 199, 263], ['Code:', 100, 272]]
+  .map(([text, x, y]) => ({ font: 'nimbussanslin1023', text, x, y })));
+
 export const baselineReport = () => { const f = join(REPO, 'docs', 'lookup', 'baseline.json'); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };

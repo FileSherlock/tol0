@@ -17,7 +17,7 @@ import { PROVENANCE, SETS } from '../tools/glyph-registry.mjs';
 import { BUNDLE_PATH, readBundle } from '../tools/glyph-bundle.mjs';
 import { loadSet } from '../tools/read-core.mjs';
 import { build, bundleFrom, ensureIndex, loadIndex, memoryIndex } from '../tools/lookup-index.mjs';
-import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, evenGrays, freeSet } from '../tools/lookup/cases.mjs';
+import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, evenGrays, freeSet, twoInks, underBar } from '../tools/lookup/cases.mjs';
 import { PAGES, missing, openPage } from '../tools/lookup/pages.mjs';
 import { readCertified } from '../tools/lookup/readers.mjs';
 import { readLookup } from '../tools/lookup/read.mjs';
@@ -51,10 +51,9 @@ test('index: what is written is what is loaded; a font added at the end rebuilds
   try {
     const bundle = bundleFrom(FREE.slice(0, 6));
     const a = ensureIndex({ dir, bundle }); assert.deepStrictEqual([a.built, a.reused], [1, 0]);
-    const ix = loadIndex({ dir, bundle, kinds: ['2x2', '3x4'] }), mem = memoryIndex(bundle);
+    const ix = loadIndex({ dir, bundle }), mem = memoryIndex(bundle);
     assert.deepStrictEqual(ix.sets, FREE.slice(0, 6));
-    for (const k of ['rAt', 'rW', 'rH', 'rInk', 'oFrom', 'oSet', 'oCp', 'oPh', 'oDx', 'oDy']) assert.deepStrictEqual(ix[k], mem[k], k);
-    for (const k of ['2x2', '3x4']) for (const f of ['T', 'R', 'X', 'Y']) assert.deepStrictEqual(ix.tiles[k][f], mem.tiles[k][f], k + f);
+    for (const k of ['rAt', 'rW', 'rH', 'rInk', 'oFrom', 'oSet', 'oCp', 'oPh', 'oDx', 'oDy', 'tT', 'tR', 'tX', 'tY']) assert.deepStrictEqual(ix[k], mem[k], k);
     assert.deepStrictEqual([ensureIndex({ dir, bundle }).built, ensureIndex({ dir, bundle }).reused], [0, 1]);
     const other = { buf: Buffer.from(bundle.buf), dir: bundle.dir }; other.buf[other.buf.length - 1] ^= 1;
     assert.throws(() => loadIndex({ dir, bundle: other }), /other rasters/);
@@ -68,20 +67,49 @@ test('index: the persisted index is current and every set of the bundle is in it
 
 // ---- the drawn cases ----
 
+// the work ends within its limit, and no line comes out clean with other letters than the reader finds there knowing the font
+function bounded(r, known) {
+  assert.ok(r.report.checks < Lookup.LIMITS.maxChecks * 1.1 && r.report.fonts.length <= Lookup.LIMITS.maxSets);
+  const at = new Map(known.filter(l => !l.unread).flatMap(l => l.glyphs.map(g => [rowOf(l) + '|' + g[1], g[0]])));
+  for (const l of records(r.lines)) if (!l.unread && l.clean) for (const g of l.glyphs) assert.strictEqual(at.get(rowOf(l) + '|' + g[1]) ?? g[0], g[0], l.text);
+}
+
 for (const c of DRAWN) test(`drawn: ${c.id}`, async () => {
   const d = c.make(), r = await readFree(d), recs = records(r.lines);
+  if (c.whole === false) {                              // 8 and 4 grays: the reader itself does not read them with the font known
+    const known = records((await Engine.readPage(c.make().page, [...new Set(d.truth.map(t => t.font))].map(freeSet), { tol: 0, quant: d.quant })).lines);
+    return bounded(r, known);
+  }
   const real = new Set(c.fonts ?? d.truth.map(t => t.font));
   for (const f of real) assert.ok(r.report.fonts.some(n => n.set === f), `${f} was not nominated: ${r.report.fonts.map(f => f.set)}`);
   assert.strictEqual(r.report.search, 'SHORTLIST');
-  assert.strictEqual(r.report.tiles, c.levels <= 16 ? '3x4' : '2x2');
-  if (c.whole === false) {                              // the reader itself is no better with the font known
-    const known = records((await Engine.readPage(c.make().page, [...real].map(freeSet), { tol: 0, quant: d.quant })).lines);
-    const d2 = diff(known, recs);
-    assert.strictEqual(d2.lost + d2.worse, 0, JSON.stringify(d2.changes));
-  } else {
-    assert.deepStrictEqual(rows(recs), d.truth.map(t => [t.row, t.text, 0]));
-    assert.ok(recs.every(x => x.clean));
-  }
+  assert.deepStrictEqual(rows(recs), d.truth.map(t => [t.row, t.text, 0]));
+  assert.ok(recs.every(x => x.clean));
+});
+
+test('two colours of ink: each is looked up through its own intervals', async () => {
+  const { lines, report } = await readFree(twoInks());
+  assert.deepStrictEqual(records(lines).map(r => [r.baseline, r.fails]), [[60, 0], [90, 0], [140, 0], [170, 0]]);
+  assert.strictEqual(report.pens, 2);
+  assert.deepStrictEqual(report.fonts.map(f => f.set).sort(), ['dejavuserif786', 'nimbusrom1024']);
+});
+
+test('under a bar: a letter only the shortlist finds unique is not claimed', async () => {
+  const c = underBar(), clips = lines => lines.filter(L => L.set).flatMap(L => L.glyphs.filter(g => g.clip).map(g => g.ch));
+  const told = await Engine.readPage({ ...c.page }, [Engine.unionSets(c.pool.map(freeSet))], { tol: 0 });
+  assert.deepStrictEqual(clips(told.lines), ['K'], 'the reader, told the two fonts, claims it');
+  const { lines, report } = await readFree(underBar());
+  assert.deepStrictEqual(clips(lines), []);
+  assert.strictEqual(report.refusedUnderBars, 1);
+  assert.strictEqual(records(lines).find(r => r.baseline === c.row).text.replace(/\s+/g, ' '), 'From: <office>');
+});
+
+test('rows closer than a letter is tall: read with a taller window', async () => {
+  const c = closeRows(), alone = await Engine.readPage({ ...c.page }, [freeSet('nimbussanslin1023')], { tol: 0 });
+  assert.ok(score(records(alone.lines)).fails > 0, 'the plain read leaves marks here');
+  const { lines, report } = await readFree(closeRows());
+  assert.ok(score(records(lines)).complete);
+  assert.ok(report.won['taller window'] > 0);
 });
 
 test('dashes: the line says that – could be — and the other way round, and claims no unique reading', async () => {
@@ -145,15 +173,14 @@ test(`hyphens: all ${HYPHENS.count} of ${HYPHENS.id} are found by the lookup its
   assert.deepStrictEqual(missed, []);
 });
 
-for (const n of FEW_GRAYS.levels) test(`few grays: ${FEW_GRAYS.id} at ${n} levels — the font is found within the work limit`, { skip: lacks(FEW_GRAYS.id, FEW_GRAYS.font) }, async () => {
+for (const n of FEW_GRAYS.levels) test(`few grays: ${FEW_GRAYS.id} at ${n} levels ${n >= FEW_GRAYS.whole ? 'reads as before' : 'costs bounded work and certifies nothing false'}`, { skip: lacks(FEW_GRAYS.id, FEW_GRAYS.font) }, async () => {
   const Q = evenGrays(n), pg = async () => { const { page: q } = await openPage(page(FEW_GRAYS.id)); q.gray = Uint8Array.from(q.gray, v => Q[v]); return q; };
   const known = records((await Engine.readPage(await pg(), [loadSet(FEW_GRAYS.font)], { tol: 0, quant: Q })).lines);
-  const r = await readLookup(page(FEW_GRAYS.id), { quant: Q, page: await pg() }), recs = records(r.lines), d = diff(known, recs);
-  // at 4 grays the two builds of Times 16 are the same pixels almost everywhere
-  assert.ok((n > 4 ? [FEW_GRAYS.font] : [FEW_GRAYS.font, 'tnr8_16']).includes(r.report.fonts[0].set), r.report.fonts[0].set);
-  assert.ok(score(recs).fails <= score(known).fails && r.report.fonts.length <= Lookup.LIMITS.maxSets);
+  const r = await readLookup(page(FEW_GRAYS.id), { quant: Q, page: await pg() });
+  if (n < FEW_GRAYS.whole) return bounded(r, known);
   assert.strictEqual(r.report.search, 'SHORTLIST');
-  assert.strictEqual(d.lost, 0, JSON.stringify(d.changes.filter(c => c.kind === 'lost').slice(0, 3)));
+  assert.strictEqual(r.report.fonts[0].set, FEW_GRAYS.font);
+  assert.deepStrictEqual(rows(records(r.lines)), rows(known));
 });
 
 test('the reader the user sees does not use the lookup', () => {

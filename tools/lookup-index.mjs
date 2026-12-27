@@ -11,8 +11,7 @@
 //   manifest.json      version and indexing parameters; the tiers; per chunk its
 //                      files, their hashes and its sets; per set the hash of its
 //                      rasters, size, compositing law, font file and renderer
-//   <chunk>.glx        the glyph pictures and their owners
-//   <chunk>.22.glx     their 2×2 tiles          <chunk>.34.glx   their 3×4 tiles
+//   <chunk>.glx        the glyph pictures, their owners and their 2×2 tiles
 //
 // Tier 1 holds the fonts that have read corpus documents: today the whole
 // registry (tools/glyph-registry.mjs SETS), in its order. Tier 2 is for
@@ -77,11 +76,10 @@ export function build({ bundle = readBundle(), old = null, dir = INDEX_DIR } = {
       for (const n of names) manifest.sets[n] = old?.sets?.[n]?.rasters === sha(bundle.buf.subarray(bundle.dir.get(n).off, bundle.dir.get(n).off + bundle.dir.get(n).len)) ? old.sets[n] : setCard(bundle, n);
       const key = sha(JSON.stringify([Lookup.PARAMS, names.map(n => [n, manifest.sets[n].rasters])]));
       const was = old?.tiers?.find(t => t.tier === tier)?.chunks.find(c => c.key === key);
-      if (was && was.files.every(([f, hash]) => existsSync(join(dir, f)) && sha(readFileSync(join(dir, f))) === hash)) { chunks.push(was); reused++; continue; }
-      const c = buildOne(bundle, names), stem = `t${tier}-${String(k).padStart(3, '0')}-${key.slice(0, 8)}`;
-      const parts = [[`${stem}.glx`, Lookup.pack(c.core)], [`${stem}.22.glx`, Lookup.pack(c.t22)], [`${stem}.34.glx`, Lookup.pack(c.t34)]];
-      for (const [f, b] of parts) files.set(f, b);
-      chunks.push({ key, sets: names, pictures: c.core.rSet.length, glyphs: c.core.oSet.length, tiles: { '2x2': c.t22.R.length, '3x4': c.t34.R.length }, files: parts.map(([f, b]) => [f, sha(b), b.length]) });
+      if (was && existsSync(join(dir, was.file)) && sha(readFileSync(join(dir, was.file))) === was.hash) { chunks.push(was); reused++; continue; }
+      const c = buildOne(bundle, names), file = `t${tier}-${String(k).padStart(3, '0')}-${key.slice(0, 8)}.glx`, bytes = Lookup.pack(c);
+      files.set(file, bytes);
+      chunks.push({ key, sets: names, pictures: c.rSet.length, glyphs: c.oSet.length, tiles: c.tR.length, file, hash: sha(bytes), bytes: bytes.length });
     }
     manifest.tiers.push({ tier, chunks });
   }
@@ -97,17 +95,17 @@ export function ensureIndex({ dir = INDEX_DIR, force = false, bundle = readBundl
   for (const [f, b] of r.files) writeFileSync(join(dir, f), b);
   const text = JSON.stringify(r.manifest, null, 1) + '\n';
   if (!existsSync(join(dir, 'manifest.json')) || readFileSync(join(dir, 'manifest.json'), 'utf8') !== text) writeFileSync(join(dir, 'manifest.json'), text);
-  const keep = new Set(r.manifest.tiers.flatMap(t => t.chunks.flatMap(c => c.files.map(([f]) => f))));
+  const keep = new Set(r.manifest.tiers.flatMap(t => t.chunks.map(c => c.file)));
   for (const f of readdirSync(dir)) if (/\.glx$/.test(f) && !keep.has(f)) rmSync(join(dir, f));      // chunks of an older roster
-  return { manifest: r.manifest, built: r.files.size / 3, reused: r.reused };
+  return { manifest: r.manifest, built: r.files.size, reused: r.reused };
 }
 
 /**
- * loadIndex({ tier, without }) → an index ready for Lookup.scan, or null when
+ * loadIndex({ tier }) → an index ready for Lookup.scan, or null when
  * none is built. A set whose rasters are no longer the ones it was built from
- * stops the load. `kinds` = the tile files read now; the rest come with needTiles.
+ * stops the load.
  */
-export function loadIndex({ dir = INDEX_DIR, tier = 1, bundle = readBundle(), kinds = ['2x2'] } = {}) {
+export function loadIndex({ dir = INDEX_DIR, tier = 1, bundle = readBundle() } = {}) {
   const m = readManifest(dir);
   if (!m || m.version !== Lookup.PARAMS.version) return null;
   const { chunks } = m.tiers.find(t => t.tier === tier);
@@ -115,11 +113,7 @@ export function loadIndex({ dir = INDEX_DIR, tier = 1, bundle = readBundle(), ki
     const d = bundle.dir.get(n);
     if (!d || sha(bundle.buf.subarray(d.off, d.off + d.len)) !== m.sets[n].rasters) throw new Error(`the index was built from other rasters of ${n} — run: node tools/lookup-index.mjs`);
   }
-  const read = f => Lookup.unpack(readFileSync(join(dir, f)));
-  const ix = Lookup.joinChunks(chunks.map(c => read(c.files[0][0])), chunks.map(c => c.sets), bundle.buf, n => bundle.dir.get(n).off, n => bundle.dir.get(n));
-  ix.needTiles = kind => ix.tiles[kind] ?? Lookup.addTiles(ix, kind, chunks.map(c => read(c.files[kind === '3x4' ? 2 : 1][0])));
-  for (const k of kinds) ix.needTiles(k);
-  return ix;
+  return Lookup.joinChunks(chunks.map(c => Lookup.unpack(readFileSync(join(dir, c.file)))), chunks.map(c => c.sets), bundle.buf, n => bundle.dir.get(n).off, n => bundle.dir.get(n));
 }
 
 /** a bundle put together from .npz files, for a clone without glyphs.bin: { buf, dir } as readBundle gives it */
@@ -135,9 +129,7 @@ export function bundleFrom(names) {
 /** an index of these sets that lives in memory only */
 export function memoryIndex(bundle, names = [...bundle.dir.keys()]) {
   const chunks = []; for (let k = 0; k < names.length; k += CHUNK) chunks.push(names.slice(k, k + CHUNK));
-  const built = chunks.map(c => buildOne(bundle, c)), ix = Lookup.joinChunks(built.map(b => b.core), chunks, bundle.buf, n => bundle.dir.get(n).off, n => bundle.dir.get(n));
-  Lookup.addTiles(ix, '2x2', built.map(b => b.t22)); Lookup.addTiles(ix, '3x4', built.map(b => b.t34));
-  return ix;
+  return Lookup.joinChunks(chunks.map(c => buildOne(bundle, c)), chunks, bundle.buf, n => bundle.dir.get(n).off, n => bundle.dir.get(n));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -151,6 +143,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const t = performance.now(), r = ensureIndex({ force: arg === '--force' }), all = r.manifest.tiers.flatMap(x => x.chunks), sum = f => all.reduce((a, c) => a + f(c), 0);
   console.log(`${INDEX_DIR}: ${Object.keys(r.manifest.sets).length} sets, ${sum(c => c.glyphs)} glyphs as ${sum(c => c.pictures)} pictures, ` +
-    `${sum(c => c.tiles['2x2'])} + ${sum(c => c.tiles['3x4'])} tiles, ${(sum(c => c.files.reduce((a, f) => a + f[2], 0)) / 1e6).toFixed(1)} MB; ` +
+    `${sum(c => c.tiles)} tiles, ${(sum(c => c.bytes) / 1e6).toFixed(1)} MB; ` +
     `${r.built} chunks built, ${r.reused} kept, ${((performance.now() - t) / 1000).toFixed(1)} s`);
 }

@@ -8,8 +8,11 @@
 //
 //   1. INDEX (offline, tools/lookup-index.mjs). Every glyph picture of the
 //      library, identical pictures stored once with all their owners (set,
-//      character, phase, offset). Of each picture two or three small tiles:
-//      2×2 pixels for ordinary pages, 3×4 for pages with few gray levels.
+//      character, phase, offset). Of each picture two tiles of 2×2 pixels.
+//      (3×4 tiles find more at 8 grays and below, on a page reduced to that by
+//      hand. Of 1.06 M rendered corpus pages 692 have 3 to 16 grays, 17 of
+//      them more than two rows of ink, and no line of theirs came out clean
+//      with either tile: measured 2026-12-27, not kept.)
 //   2. PROJECT. A palette page holds Q(render), so the tiles — not the whole
 //      library — go through the page's palette, and a hash table is built of
 //      the result. A plain page uses the table built when the index was loaded.
@@ -34,10 +37,9 @@
 
   // Everything that decides what an index holds. A change here changes the
   // version, and an index of another version is not loaded.
-  const PARAMS = { version: 1, smallInk: 12, tiles2: 2, tiles3: 3, minInk: 2 };
+  const PARAMS = { version: 2, smallInk: 12, tiles: 2, minInk: 2 };
 
   const LIMITS = {
-    fewLevels: 16,        // at this many gray levels or fewer, 3×4 tiles
     minLevels: 3,         // below it (a fax, a bilevel scan) a small tile says nothing: not looked up
     maxChecks: 3e6,       // glyph comparisons per page; past it the lookup stops and says so
     maxChain: 6000,       // a tile this common in the library locates nothing: skipped
@@ -45,6 +47,8 @@
     minEvidence: 12,      // ink pixels of its own a font needs to be tried (see nominate)
     minMark: 5,           // …and a small mark on the line of a font already taken
     maxMarks: 4,          // fonts taken for their marks alone
+    shortBand: 80,        // a line this narrow is read with the page's fonts though none of their glyphs was found on it
+    maxPens: 8,           // colours of ink told apart on one page
   };
 
   // ---------------------------------------------------------------- tiles ----
@@ -52,31 +56,24 @@
   // that a glyph whose edge a neighbour touches is still found by its other
   // side. Telling = many different grays: flat and black-and-white tiles occur
   // in every font. White belongs to a tile only where the picture has no
-  // all-ink tile to offer (a hyphen one row high, a one-pixel stem), and in
-  // 3×4 tiles, which are larger than most strokes.
+  // all-ink tile to offer (a hyphen one row high, a one-pixel stem).
   // Returns [[x, y, score], …]; x and y may be −1: tiles reach one white pixel
   // beyond the picture.
-  function chooseTiles(bytes, w, h, tw, th, n) {
+  function chooseTiles(bytes, w, h, n) {
     const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 255 : bytes[y * w + x]);
     const pick = pad => {
       const best = new Array(n).fill(null);
-      for (let y = -pad; y + th <= h + pad; y++) for (let x = -pad; x + tw <= w + pad; x++) {
-        let ink = 0, mid = 0, lo = 255, hi = 0;
-        const seen = [], steps = new Set();
-        for (let r = 0; r < th; r++) for (let c = 0; c < tw; c++) {
-          const v = at(x + c, y + r);
-          if (v < 255) { ink++; if (v > 0) { mid++; if (!seen.includes(v)) seen.push(v); } }
-          if (v < lo) lo = v; if (v > hi) hi = v;
-          steps.add(v >> 6);
-        }
+      for (let y = -pad; y + 2 <= h + pad; y++) for (let x = -pad; x + 2 <= w + pad; x++) {
+        const v = [at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1)], ink = v.filter(q => q < 255).length, mid = v.filter(q => q < 255 && q > 0);
+        const lo = Math.min(...v), hi = Math.max(...v);
         if (lo === hi || ink < (pad ? 2 : 4)) continue;
-        const score = seen.length * 4 + mid + steps.size * (tw * th > 4 ? 4 : 1) + (hi - lo) / 256;
-        const z = Math.max(0, Math.min(n - 1, Math.floor(n * (x + tw / 2) / w)));
+        const score = new Set(mid).size * 4 + mid.length + new Set(v.map(q => q >> 6)).size + (hi - lo) / 256;
+        const z = Math.max(0, Math.min(n - 1, Math.floor(n * (x + 1) / w)));
         if (!best[z] || score > best[z][2]) best[z] = [x, y, score];
       }
       return best.filter(Boolean);
     };
-    const inside = w >= tw && h >= th ? pick(0) : [];
+    const inside = w >= 2 && h >= 2 ? pick(0) : [];
     return inside.length ? inside : pick(1);
   }
 
@@ -102,26 +99,21 @@
     const n = rasters.length;
     const c = { nSets: sets.length, rSet: new Uint16Array(n), rOff: new Uint32Array(n), rW: new Uint8Array(n), rH: new Uint8Array(n), rInk: new Uint16Array(n),
       oFrom: new Uint32Array(n + 1), oSet: new Uint16Array(owned), oCp: new Uint32Array(owned), oPh: new Uint8Array(owned), oDx: new Int16Array(owned), oDy: new Int16Array(owned) };
-    const tiles = (tw, th, k) => {
-      const T = [], R = [], X = [], Y = [];
-      rasters.forEach((r, i) => {
-        for (const [x, y] of chooseTiles(r.bytes, r.w, r.h, tw, th, k)) {
-          for (let q = 0; q < th; q++) for (let p = 0; p < tw; p++) {
-            const a = x + p, b = y + q;
-            T.push(a < 0 || b < 0 || a >= r.w || b >= r.h ? 255 : r.bytes[b * r.w + a]);
-          }
-          R.push(i); X.push(x); Y.push(y);
-        }
-      });
-      return { T: Uint8Array.from(T), R: Uint32Array.from(R), X: Int8Array.from(X), Y: Int8Array.from(Y) };
-    };
+    const T = [], R = [], X = [], Y = [];
+    rasters.forEach((r, i) => {
+      for (const [x, y] of chooseTiles(r.bytes, r.w, r.h, PARAMS.tiles)) {
+        for (const [a, b] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) T.push(a < 0 || b < 0 || a >= r.w || b >= r.h ? 255 : r.bytes[b * r.w + a]);
+        R.push(i); X.push(x); Y.push(y);
+      }
+    });
+    Object.assign(c, { tT: Uint8Array.from(T), tR: Uint32Array.from(R), tX: Int8Array.from(X), tY: Int8Array.from(Y) });
     let o = 0;
     rasters.forEach((r, i) => {
       c.rSet[i] = r.set; c.rOff[i] = r.off; c.rW[i] = r.w; c.rH[i] = r.h; c.rInk[i] = Math.min(65535, r.ink); c.oFrom[i] = o;
       for (const [s, cp, ph, dx, dy] of r.own) { c.oSet[o] = s; c.oCp[o] = cp; c.oPh[o] = ph; c.oDx[o] = dx; c.oDy[o] = dy; o++; }
     });
     c.oFrom[n] = o;
-    return { core: c, t22: tiles(2, 2, PARAMS.tiles2), t34: tiles(3, 4, PARAMS.tiles3) };
+    return c;
   }
 
   // ---------------------------------------------------------------- files ----
@@ -157,58 +149,38 @@
     const nR = sum(c => c.rSet.length), nO = sum(c => c.oSet.length);
     const ix = { buf, sets: names.flat(), rAt: new Uint32Array(nR), rW: new Uint8Array(nR), rH: new Uint8Array(nR), rInk: new Uint16Array(nR),
       oFrom: new Uint32Array(nR + 1), oSet: new Uint16Array(nO), oCp: new Uint32Array(nO), oPh: new Uint8Array(nO), oDx: new Int16Array(nO), oDy: new Int16Array(nO),
-      tiles: {}, _plain: {} };
-    let r0 = 0, o0 = 0, s0 = 0;
-    const rBase = [];
+      tT: new Uint8Array(sum(c => c.tT.length)), tR: new Uint32Array(sum(c => c.tR.length)), tX: new Int8Array(sum(c => c.tX.length)), tY: new Int8Array(sum(c => c.tY.length)), _plain: null };
+    let r0 = 0, o0 = 0, s0 = 0, t0 = 0;
     chunks.forEach((c, k) => {
       const q = c, at = names[k].map(base);
       for (let i = 0; i < q.rSet.length; i++) { ix.rAt[r0 + i] = at[q.rSet[i]] + q.rOff[i]; ix.oFrom[r0 + i] = o0 + q.oFrom[i]; }
       ix.rW.set(q.rW, r0); ix.rH.set(q.rH, r0); ix.rInk.set(q.rInk, r0);
       for (let i = 0; i < q.oSet.length; i++) ix.oSet[o0 + i] = q.oSet[i] + s0;
       ix.oCp.set(q.oCp, o0); ix.oPh.set(q.oPh, o0); ix.oDx.set(q.oDx, o0); ix.oDy.set(q.oDy, o0);
-      rBase.push(r0); r0 += q.rSet.length; o0 += q.oSet.length; s0 += names[k].length;
+      ix.tT.set(q.tT, t0 * 4); ix.tX.set(q.tX, t0); ix.tY.set(q.tY, t0);
+      for (let i = 0; i < q.tR.length; i++) ix.tR[t0 + i] = q.tR[i] + r0;
+      r0 += q.rSet.length; o0 += q.oSet.length; s0 += names[k].length; t0 += q.tR.length;
     });
     ix.oFrom[nR] = o0;
     // sets drawn alike: one size, one compositing law (card(name) → { sizePx, linear })
     const alike = ix.sets.map(n => { const c = card?.(n); return c ? c.sizePx + (c.linear ? 'l' : 'p') : n; });
     ix.kin = (a, b) => alike[a] === alike[b];
-    // tiles arrive with the kind of page that needs them (addTiles)
-    ix.rBase = rBase;
+    ix.sizeOf = ix.sets.map(n => card?.(n)?.sizePx ?? 0);
     return ix;
-  }
-  function addTiles(ix, kind, parts) {
-    const [tw, th] = kind === '3x4' ? [3, 4] : [2, 2], size = tw * th;
-    const n = parts.reduce((a, p) => a + p.R.length, 0);
-    const t = { tw, th, n, T: new Uint8Array(n * size), R: new Uint32Array(n), X: new Int8Array(n), Y: new Int8Array(n) };
-    let o = 0;
-    parts.forEach((p, k) => {
-      t.T.set(p.T, o * size); t.X.set(p.X, o); t.Y.set(p.Y, o);
-      for (let i = 0; i < p.R.length; i++) t.R[o + i] = p.R[i] + ix.rBase[k];
-      o += p.R.length;
-    });
-    ix.tiles[kind] = t;
-    return t;
   }
 
   // -------------------------------------------------------------- project ----
   const mix = k => { const h = Math.imul(k, 0x9E3779B1); return h ^ (h >>> 15); };
-  /** the hash table of a tier's tiles as this page's palette (Q, or null) shows them */
-  function project(t, Q) {
-    const { n, T, tw, th } = t, size = tw * th;
+  /** the hash table of an index's tiles as this page's palette (Q, or null) shows them */
+  function project(ix, Q) {
+    const T = ix.tT, n = ix.tR.length;
     let cap = 1024; while (cap < n * 2) cap <<= 1;
     const m = cap - 1, head = new Int32Array(cap).fill(-1), key = new Int32Array(cap), len = new Int32Array(cap), next = new Int32Array(n), slot = new Int32Array(n).fill(-1);
     let flat = 0;
-    for (let i = 0, o = 0; i < n; i++, o += size) {
-      let k, same = true;
-      const a = Q ? Q[T[o]] : T[o];
-      if (size === 4) {
-        const b = Q ? Q[T[o + 1]] : T[o + 1], c = Q ? Q[T[o + 2]] : T[o + 2], d = Q ? Q[T[o + 3]] : T[o + 3];
-        same = a === b && b === c && c === d; k = a | b << 8 | c << 16 | d << 24;
-      } else {
-        k = 0x811c9dc5 | 0;
-        for (let j = 0; j < size; j++) { const v = Q ? Q[T[o + j]] : T[o + j]; if (v !== a) same = false; k = Math.imul(k ^ v, 0x01000193); }
-      }
-      if (same) { flat++; continue; }                   // the palette swallowed its shape
+    for (let i = 0, o = 0; i < n; i++, o += 4) {
+      const a = Q ? Q[T[o]] : T[o], b = Q ? Q[T[o + 1]] : T[o + 1], c = Q ? Q[T[o + 2]] : T[o + 2], d = Q ? Q[T[o + 3]] : T[o + 3];
+      if (a === b && b === c && c === d) { flat++; continue; }       // the palette swallowed its shape
+      const k = a | b << 8 | c << 16 | d << 24;
       let h = mix(k) & m;
       while (head[h] !== -1 && key[h] !== k) h = (h + 1) & m;
       key[h] = k; next[i] = head[h]; head[h] = i; slot[i] = h; len[h]++;
@@ -225,6 +197,40 @@
   }
 
   /**
+   * pensOf(page, Q, most) → { of, maps }: the inks of a coloured page. A pixel
+   * read as coverage (page.converted) accepts an interval of grays, and each
+   * colour cuts 0…255 into its own intervals: one map from gray to page byte
+   * serves one colour only. Connected ink is one colour; pieces whose intervals
+   * agree share a map, the piece with most intervals first, because a dot fits
+   * several. of[i] = 1 + the map of pixel i, 0 where the page is plain gray.
+   */
+  function pensOf(page, Q, most) {
+    const { w, h, gray, converted: conv, bandLo: lo, bandHi: hi } = page, of = new Uint8Array(w * h), seen = new Uint8Array(w * h), pieces = [];
+    for (let s = 0; s < w * h; s++) {
+      if (!conv[s] || seen[s]) continue;
+      const px = [s], cuts = new Map(); seen[s] = 1;
+      for (let k = 0; k < px.length; k++) {
+        const i = px[k], x = i % w; cuts.set(gray[i] << 16 | lo[i] << 8 | hi[i], 1);
+        for (let dy = -w; dy <= w; dy += w) for (let dx = -1; dx <= 1; dx++) {
+          const j = i + dy + dx;
+          if (j < 0 || j >= w * h || (x === 0 && dx < 0) || (x === w - 1 && dx > 0) || !conv[j] || seen[j]) continue;
+          seen[j] = 1; px.push(j);
+        }
+      }
+      pieces.push({ px, cuts: [...cuts.keys()] });
+    }
+    const maps = [], clash = (m, cuts) => { let n = 0; for (const c of cuts) for (let v = c >> 8 & 255; v <= (c & 255); v++) if (m[v] >= 0 && m[v] !== c >> 16) n++; return n; };
+    for (const { px, cuts } of pieces.sort((a, b) => b.cuts.length - a.cuts.length || a.px[0] - b.px[0])) {
+      let k = maps.findIndex(m => !clash(m, cuts));
+      if (k < 0 && maps.length < most) k = maps.push(new Int16Array(256).fill(-1)) - 1;
+      if (k < 0) k = maps.reduce((b, m, i) => (clash(m, cuts) < clash(maps[b], cuts) ? i : b), 0);
+      for (const c of cuts) for (let v = c >> 8 & 255; v <= (c & 255); v++) if (maps[k][v] < 0) maps[k][v] = c >> 16;
+      for (const i of px) of[i] = k + 1;
+    }
+    return { of, maps: maps.map(m => Uint8Array.from(m, (g, v) => (g >= 0 ? g : Q ? Q[v] : v))) };
+  }
+
+  /**
    * scan(ix, page, opts) → { hits, … }: every glyph of the library that stands
    * on the page whole. opts: { quant, mask, limits }.
    *   hits   flat [raster, x, y, …], x/y the picture's top left corner
@@ -232,39 +238,33 @@
    * tile is taken from it and no comparison counts it; at least three quarters
    * of a glyph's ink must be in the open. On a coloured page a pixel accepts
    * its interval of grays (ocr-engine acceptor), and tiles over coloured ink go
-   * through the map of those intervals.
+   * through the map of their colour (pensOf).
    */
   function scan(ix, page, opts = {}) {
     const lim = { ...LIMITS, ...opts.limits }, t0 = now();
     const { w, h } = page, gray = page.gray instanceof Uint8Array ? page.gray : Uint8Array.from(page.gray);
     const Q = opts.quant || null, mask = opts.mask || null;
-    const levels = grayLevels(gray), kind = levels <= lim.fewLevels ? '3x4' : '2x2';
-    const out = { levels, tiles: kind, probes: 0, checks: 0, common: 0, hits: [], exhausted: false, projectMs: 0, scanMs: 0, gray, quant: Q, white: Q ? Q[255] : 255 };
+    const levels = grayLevels(gray), out = { levels, probes: 0, checks: 0, common: 0, hits: [], exhausted: false, projectMs: 0, scanMs: 0, gray, quant: Q, white: Q ? Q[255] : 255 };
     if (levels < lim.minLevels) { out.reason = 'too few gray levels'; return out; }
-    const t = ix.tiles[kind];
-    if (!t) throw new Error(`the ${kind} tiles of this index are not loaded`);
     const conv = page.converted && page.bandLo && page.bandHi ? page.converted : null, lo = page.bandLo, hi = page.bandHi;
-    let colour = null;
-    if (conv) {                                         // gray → the representative its interval is stored as
-      colour = Uint8Array.from({ length: 256 }, (_, i) => (Q ? Q[i] : i));
-      for (let i = 0; i < gray.length; i++) if (conv[i]) colour.fill(gray[i], lo[i], hi[i] + 1);
-    }
-    const table = Q ? project(t, Q) : (ix._plain[kind] ??= project(t, null));
-    const tints = colour ? project(t, colour) : null;
+    const pens = conv ? pensOf({ ...page, gray }, Q, lim.maxPens) : null;
+    const table = Q ? project(ix, Q) : (ix._plain ??= project(ix, null));
+    const tables = [table, ...(pens ? pens.maps.map(m => project(ix, m)) : [])], maps = [Q, ...(pens?.maps ?? [])];
+    out.pens = maps.length - 1;
     const t1 = now(); out.projectMs = t1 - t0;
-    const { tw, th } = t, size = tw * th, { T, R, X, Y } = t, { buf, rAt, rW, rH, rInk } = ix;
+    const { tT: T, tR: R, tX: X, tY: Y, buf, rAt, rW, rH, rInk } = ix;
     const hits = out.hits;
 
     // the kinds of page tile that are never looked up, or in the coloured table
     const veiled = i => mask && (mask[i] || mask[i + 1] || mask[i + w] || mask[i + w + 1]);
-    const tinted = i => conv && (conv[i] || conv[i + 1] || conv[i + w] || conv[i + w + 1]);
+    const penAt = i => (pens ? pens.of[i] || pens.of[i + 1] || pens.of[i + w] || pens.of[i + w + 1] : 0);
     // would library tile j, its corner at (x, y), have been looked up and found there?
     const foundBy = (j, x, y) => {
-      if (x < 0 || y < 0 || x + tw > w || y + th > h) return false;
-      const at = y * w + x, tab = tinted(at) ? tints : table, q = tab === tints ? colour : Q;
+      if (x < 0 || y < 0 || x + 2 > w || y + 2 > h) return false;
+      const at = y * w + x, pen = penAt(at), tab = tables[pen], q = maps[pen], o = j * 4;
       if (tab.slot[j] < 0 || tab.len[tab.slot[j]] > lim.maxChain || veiled(at)) return false;
-      for (let r = 0, o = j * size; r < th; r++) for (let c = 0; c < tw; c++, o++) if (gray[at + r * w + c] !== (q ? q[T[o]] : T[o])) return false;
-      return true;
+      return q ? gray[at] === q[T[o]] && gray[at + 1] === q[T[o + 1]] && gray[at + w] === q[T[o + 2]] && gray[at + w + 1] === q[T[o + 3]]
+        : gray[at] === T[o] && gray[at + 1] === T[o + 1] && gray[at + w] === T[o + 2] && gray[at + w + 1] === T[o + 3];
     };
     const whole = (r, gx, gy) => {
       const gw = rW[r], gh = rH[r];
@@ -295,22 +295,12 @@
         if (!seen) hits.push(r, gx, gy);
       }
     };
-    rows: for (let y = 0; y + th <= h; y++) {
-      if (out.checks > lim.maxChecks) { out.exhausted = true; break rows; }
-      for (let x = 0, i = y * w; x + tw <= w; x++, i++) {
-        const a = gray[i];
-        let k;
-        if (size === 4) {
-          const b = gray[i + 1], c = gray[i + w], d = gray[i + w + 1];
-          if (a === b && b === c && c === d) continue;
-          k = a | b << 8 | c << 16 | d << 24;
-        } else {
-          let same = true; k = 0x811c9dc5 | 0;
-          for (let r = 0; r < th; r++) for (let c = 0, j = i + r * w; c < tw; c++, j++) { const v = gray[j]; if (v !== a) same = false; k = Math.imul(k ^ v, 0x01000193); }
-          if (same) continue;
-        }
-        if (veiled(i)) continue;
-        probe(tinted(i) ? tints : table, k, x, y);
+    for (let y = 0; y + 2 <= h; y++) {
+      if (out.checks > lim.maxChecks) { out.exhausted = true; break; }
+      for (let x = 0, i = y * w; x + 2 <= w; x++, i++) {
+        const a = gray[i], b = gray[i + 1], c = gray[i + w], d = gray[i + w + 1];
+        if ((a === b && b === c && c === d) || veiled(i)) continue;
+        probe(tables[penAt(i)], a | b << 8 | c << 16 | d << 24, x, y);
       }
     }
     out.scanMs = now() - t1;
@@ -447,11 +437,13 @@
   // may be a glyph — courier_2 p1, the regular `>` after a barred name on a bold line
   const open = L => (L.set ? L.fails.length > 0 || L.residual > 0 : !L.fragOnly);
   const loose = L => open(L) || (L.frags?.length ?? 0) > 0;
-  // every clean line of `was` is in `now` and clean there: the same letters at the same pens, or more on the line
+  // every clean line of `was` is in `now`: the same letters at the same pens and
+  // no □ on the row. A line that grew may carry leftover ink the shorter one did
+  // not have, a bar's edge beside the text it now reaches (`Cc:` → `Cc: <`)
   const keepsClean = (was, now) => was.every(L => {
     if (!L.set || !L.clean) return true;
     const row = rowOf(L.baseline, L.phy), have = new Set();
-    for (const M of now) if (M.set && M.clean && rowOf(M.baseline, M.phy) === row) for (const g of M.glyphs) have.add(g.ch + '@' + g.pen);
+    for (const M of now) if (M.set && !M.fails.length && rowOf(M.baseline, M.phy) === row && (M.clean || M.glyphs.length > L.glyphs.length)) for (const g of M.glyphs) have.add(g.ch + '@' + g.pen);
     return L.glyphs.every(g => have.has(g.ch + '@' + g.pen));
   });
 
@@ -460,15 +452,18 @@
    * shortlist, at tolerance 0. lines, objects are Engine.readPage's own; a line
    * may carry `ambiguous` (see twins). The page object is not changed.
    * opts: { sets(name) → glyph set, quant, without, limits, unions: Map kept
-   * between pages so that a pool is put together once }
+   * between pages so that a pool is put together once, rungs: only these passes
+   * (for measuring what each is worth) }
    *
-   * Only bands in which a nominated font has a glyph are handed to the reader;
-   * any other is reported unread, reason UNKNOWN_FONT: no font was identified
+   * Only bands in which a nominated font has a glyph, and very short ones, are
+   * handed to the reader; any other is reported unread, reason UNKNOWN_FONT: no font was identified
    * there, which does not say the library has none. The reader first takes the
    * fonts one by one, then, on the bands still open, the pools, then all of
-   * them as one pool. A pooled read replaces a band's lines only where it
+   * them together in a taller window (taller). A pooled read replaces a band's lines only where it
    * explains more (worthOf) and keeps every clean line: a foreign font in a pool can
-   * match a fragment of a glyph (docs/METHOD.md rule 4).
+   * match a fragment of a glyph (docs/METHOD.md rule 4). Pools first would be a
+   * fifth faster and gives the same clean lines, but takes an `I` from the wrong
+   * font where two fonts draw it alike.
    */
   async function readPage(ix, page, opts) {
     const t0 = now(), lim = { ...LIMITS, ...opts.limits }, quant = opts.quant || null;
@@ -477,8 +472,6 @@
       return page._det = { gray: page.gray, mask: d.mask, objects: d.objects, bands: Engine.findBands(page, d.mask), quant: null };
     })();
     const t1 = now();
-    const levels = grayLevels(page.gray);
-    if (levels >= lim.minLevels) ix.needTiles?.(levels <= lim.fewLevels ? '3x4' : '2x2');
     const found = scan(ix, page, { quant, mask: det.mask, limits: lim });
     const t2 = now();
     const nom = nominate(ix, found, page, { mask: det.mask, without: opts.without, limits: lim });
@@ -491,7 +484,12 @@
       let ours = false; for (let o = ix.oFrom[r]; o < ix.oFrom[r + 1] && !ours; o++) ours = names.has(ix.oSet[o]);
       if (ours) rows.fill(1, found.hits[k + 2], found.hits[k + 2] + ix.rH[r]);
     }
-    const bands = det.bands, seen = bands.map(([a, b]) => { for (let y = a; y < b; y++) if (rows[y]) return true; return false; });
+    // …and the short ones: where letters touch, their pixels are both letters'
+    // and no picture stands whole (`Xxx`, `--`). A few letters cost little to
+    // try once; where that reads nothing it is not tried again, because a scrap
+    // of 78×8 pixels can cost the reader 3 s a pass.
+    const bands = det.bands, holds = bands.map(([a, b]) => { for (let y = a; y < b; y++) if (rows[y]) return true; return false; });
+    const seen = bands.map(([a, b], i) => holds[i] || (nom.fonts.length > 0 && widthOf(page, det.mask, a, b) <= lim.shortBand));
     const bandOf = L => { for (let i = 0; i < bands.length; i++) if (L.top < bands[i][1] && L.bot > bands[i][0]) return i; return -1; };
     const union = opts.unions ?? new Map();
     const pooled = list => {
@@ -499,6 +497,11 @@
       const key = list.join('+'); if (!union.has(key)) union.set(key, Engine.unionSets(list.map(opts.sets)));
       return union.get(key);
     };
+    // How far above a line the reader looks is set by the tallest letter of the
+    // pool, and rows packed closer than that are sorted out better by a taller
+    // window: Arial's `1` in two table rows 9 px apart was read only with a
+    // bigger font in the pool. The same fonts, 2 px more to look at.
+    const taller = list => { const key = list.join('+') + '^'; if (!union.has(key)) { const u = Engine.unionSets(list.map(opts.sets)); u.maxAsc += 2; union.set(key, u); } return union.get(key); };
     const passes = [];
     async function pass(kind, sets, which) {
       const t = now(), only = bands.filter((_, i) => which[i]);
@@ -510,19 +513,38 @@
     const best = new Map(), from = new Map(), tryOn = seen.slice();
     if (nom.fonts.length && seen.some(Boolean)) {
       const order = nom.fonts.map(f => f.index).sort((a, b) => a - b).map(i => ix.sets[i]);
-      const rungs = [['one by one', order.map(n => [n])]];
-      if (pools.some(p => p.length > 1)) rungs.push(['pools', pools]);
-      if (pools.length > 1) rungs.push(['one pool', [order]]);
+      const rungs = [['one by one', order.map(n => [n])], ['pools', pools], ['taller window', [order]]], ran = new Set();
       for (const [kind, lists] of rungs) {
         if (!tryOn.some(Boolean)) break;
-        const by = await pass(kind, lists.map(pooled), tryOn);
+        const same = kind === 'taller window' ? kind : lists.map(l => l.join('+')).sort().join(' ');
+        if (opts.rungs && !opts.rungs.includes(kind) || ran.has(same)) continue;
+        ran.add(same);
+        const by = await pass(kind, lists.map(kind === 'taller window' ? taller : pooled), tryOn);
         for (let i = 0; i < bands.length; i++) {
           if (!tryOn[i]) continue;
           const nowL = by.get(i) ?? [], was = best.get(i);
           if (!was || (worthOf(nowL) > worthOf(was) && keepsClean(was, nowL))) { best.set(i, nowL); from.set(i, kind); }
-          tryOn[i] = best.get(i).some(loose);
+          tryOn[i] = best.get(i).some(loose) && (holds[i] || best.get(i).some(L => L.set));
         }
       }
+    }
+    // A letter half under a redaction bar is accepted by the reader when it is
+    // the only character IN THE POOL that fits what shows. A shortlist of two
+    // fonts makes that easy: two pixels beside a bar were a `K`. So the question
+    // goes to every font of that size the index has, and a letter they do not
+    // agree on is no letter: what shows of it is the bar's own residue (`frags`).
+    let refused = 0;
+    const tBars = now();
+    for (const L of [...best.values()].flat()) {
+      const unsure = L.glyphs.filter((g, k) => g.clip && !(() => {
+        const px = ix.sizeOf[ix.sets.indexOf(g.src ?? L.font)], wide = pooled(ix.sets.filter((n, i) => ix.sizeOf[i] === px && !opts.without?.includes(n)));
+        const near = [L.glyphs[k - 1], g, L.glyphs[k + 1]].filter(q => q && Math.abs(q.pen - g.pen) < 40);       // its neighbours' ink may touch it
+        const from = Math.max(0, Math.floor(near[0].pen) - 3), to = Math.min(page.w, Math.ceil(near.at(-1).pen + near.at(-1).adv) + 3);
+        return Engine.scanLine(page, det.mask, wide, L.phy, L.baseline, from, to, Infinity, Infinity, 0, quant, null, L.top, null, L.bot).glyphs.some(q => q.ch === g.ch && q.pen === g.pen);
+      })());
+      if (!unsure.length) continue;
+      refused += unsure.length;
+      L.glyphs = L.glyphs.filter(g => !unsure.includes(g)); L.frags = [...L.frags ?? [], ...unsure.map(g => Math.floor(g.pen))];
     }
     const t4 = now();
     const lines = [], regions = [];
@@ -540,12 +562,14 @@
     const t5 = now();
     return { lines, objects: det.objects, report: {
       search: found.exhausted || nom.cut ? 'BUDGET_EXHAUSTED' : 'SHORTLIST',
-      levels: found.levels, tiles: found.tiles, probes: found.probes, checks: found.checks, hits: found.hits.length / 3, common: found.common,
+      levels: found.levels, pens: found.pens ?? 0, probes: found.probes, checks: found.checks, hits: found.hits.length / 3, common: found.common,
       fonts: nom.fonts.map(f => ({ set: f.set, evidence: f.evidence, hits: f.hits, rows: f.rows.size, ...(f.mark ? { mark: true } : {}) })), offered: nom.offered, cut: nom.cut, pools,
-      bands: bands.length, bandsRead: seen.filter(Boolean).length, passes, regions,
+      bands: bands.length, bandsRead: seen.filter(Boolean).length, refusedUnderBars: refused, passes, regions,
       won: [...from.values()].reduce((m, k) => ({ ...m, [k]: (m[k] ?? 0) + 1 }), {}),
-      ms: { objects: t1 - t0, project: found.projectMs, scan: found.scanMs, nominate: t3 - t2, read: t4 - t3, twins: t5 - t4, total: t5 - t0 } } };
+      ms: { objects: t1 - t0, project: found.projectMs, scan: found.scanMs, nominate: t3 - t2, read: tBars - t3, bars: t4 - tBars, twins: t5 - t4, total: t5 - t0 } } };
   }
+
+  const widthOf = (page, mask, top, bot) => { let x0 = page.w, x1 = -1; for (let y = top; y < bot; y++) for (let x = 0, i = y * page.w; x < page.w; x++, i++) if (page.gray[i] < 255 && !mask[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; } return x1 - x0 + 1; };
 
   // a band handed to nobody, as the reader reports one it could not read; null for dust and box spill
   function unreadBand(page, det, top, bot) {
@@ -592,7 +616,7 @@
 
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-  const api = { PARAMS, LIMITS, chooseTiles, buildChunk, pack, unpack, joinChunks, addTiles, project, grayLevels, scan, nominate, poolsOf, readPage, rowOf };
+  const api = { PARAMS, LIMITS, chooseTiles, buildChunk, pack, unpack, joinChunks, project, grayLevels, scan, nominate, poolsOf, readPage, rowOf };
   if (node) module.exports = api;
   else root.OCRLookup = api;
 })(typeof self !== 'undefined' ? self : this);
