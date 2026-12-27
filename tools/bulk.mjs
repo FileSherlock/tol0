@@ -36,6 +36,7 @@
 //            --recall S   on one page per document, what the lookup left open is
 //            read again with every font there is, for at most S CPU seconds
 //            --parts   the lookup again with each of its parts switched off
+//            --lines   keep the lines themselves, for tools/lookup/runs-diff.mjs
 //            --sizes [wide]   the lookup again with its second tier
 //            (tools/lookup-sizes.mjs), held against the lookup without it
 //            Without --against there is no saved read to compare with: only the
@@ -125,6 +126,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--page-budget') o.pageBudget = +next();
   else if (a === '--recall') o.recall = +next();
   else if (a === '--parts') o.parts = true;
+  else if (a === '--lines') o.lines = true;
   else if (a === '--sizes') { o.sizes = 'sizes'; if (argv[i + 1] === 'wide') { i++; o.sizes = 'sizes-wide'; } }
   else if (a === '--against') o.against = resolve(next());
   else if (a === '--ladder') { o.ladder = next(); if (!['tol0', 'all'].includes(o.ladder)) die('--ladder tol0 | all'); }
@@ -186,7 +188,7 @@ const nameOf = p => (o.in && p.startsWith(o.in + '/') ? p.slice(o.in.length + 1)
 // ---------------- the job's config ----------------
 const config = {};
 let was = null;                                            // compare: the read it is held against, as its run.json has it
-if (cmd === 'compare') { config.recallS = o.recall ?? 0; config.parts = !!o.parts; config.sizes = o.sizes ? join(REPO, 'assets', 'glyphs', 'lookup', o.sizes) : null; }
+if (cmd === 'compare') { config.recallS = o.recall ?? 0; config.parts = !!o.parts; if (o.lines) config.lines = true; config.sizes = o.sizes ? join(REPO, 'assets', 'glyphs', 'lookup', o.sizes) : null; }
 if (cmd === 'compare' && o.against) {
   was = JSON.parse(readFileSync(join(o.against, 'run.json'), 'utf8')).at(-1);
   if (was.config.ladder !== 'tol0') die(`${o.against} was not read with --ladder tol0`);

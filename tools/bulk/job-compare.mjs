@@ -28,7 +28,8 @@
 // there is no v1 and no eq: lk is the measure, xl is held against it, and the
 // inventory (item.skip) says which pages to look at.
 //
-// config: { glyphs: what v1 was given, recallS, parts, sizes: directory of the second tier }
+// config: { glyphs: what v1 was given, recallS, parts, sizes: directory of the second tier,
+//           lines: keep the lines of the last read (xl, else lk) as `l`, for tools/lookup/runs-diff.mjs }
 // One record per document: { name, pages, right: { v1, lk, eq }, rightUnmarked, p: [ page ] }
 //   page = { pno, skipped | vector } | { pno, w, h, v1, lk, eq, dLk, dEq, all? }
 //   v1/lk/eq = { lines, clean, unmarked, unread, glyphs, fails, residual, whole, unmarkedWhole, cpu }, lk/eq also
@@ -49,7 +50,7 @@ import { loadSet, pageFromRecord, pageResult, paletteLUTs } from '../read-core.m
 import { diff } from '../lookup/compare.mjs';
 import { loadIndex } from '../lookup-index.mjs';
 import { loadSizeSet, loadSizes } from '../lookup-sizes.mjs';
-import { expandPage } from './slim.mjs';
+import { expandPage, slimPage } from './slim.mjs';
 import { poisoned } from './job-read.mjs';
 
 const Lookup = createRequire(import.meta.url)('../../engine/lookup.js');
@@ -78,7 +79,7 @@ const PARTS = {
 
 const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
 /** pageResult's lines as compare.mjs records */
-const recordsOf = P => (P.lines ?? []).filter(L => !L.fragOnly).map(L => (L.unread
+export const recordsOf = P => (P.lines ?? []).filter(L => !L.fragOnly).map(L => (L.unread
   ? { unread: true, top: L.top, glyphs: [], fails: 1, text: '' }
   : { baseline: L.baseline, phy: L.phy, font: L.font, text: L.text, fails: L.fails, residual: L.residual ?? 0, clean: !L.fails && !L.residual, glyphs: L.glyphs }));
 export function count(recs) {
@@ -106,19 +107,21 @@ export async function run(item, config, ctx) {
       const out = { pno: P.pno, w: page.w, h: page.h, ...(v1 ? { v1: { ...count(was), cpu: v1.pms[k], pass: P.pass, ...(P.budget ? { budget: true } : {}) } } : {}) };
       const look = async (without, more = {}) => {
         const t = cpu(), r = await Lookup.readPage(ctx.index, open(), { quant, sets: ctx.sets, unions: ctx.unions, without, ...more });
-        const now = recordsOf(pageResult(P.pno, r.lines, r.objects).json), { report: R } = r, reasons = {};
+        const json = pageResult(P.pno, r.lines, r.objects).json, now = recordsOf(json), { report: R } = r, reasons = {};
         for (const g of R.regions) reasons[g.reason] = (reasons[g.reason] ?? 0) + 1;
-        return { now, r, s: { ...count(now), cpu: Math.round(cpu() - t), ms: Object.fromEntries(Object.entries(R.ms).map(([a, b]) => [a, Math.round(b * 10) / 10])),
+        return { now, r, json, s: { ...count(now), cpu: Math.round(cpu() - t), ms: Object.fromEntries(Object.entries(R.ms).map(([a, b]) => [a, Math.round(b * 10) / 10])),
           search: R.search, levels: R.levels, pens: R.pens, refusedUnderBars: R.refusedUnderBars, ambiguousUnderBars: R.ambiguousUnderBars,
           unprovenUnderBars: R.unprovenUnderBars, fonts: R.fonts.map(f => [f.set, f.evidence, f.rows, f.mark ? 1 : 0]), offered: R.offered, cut: R.cut, checks: R.checks, bands: R.bands, bandsRead: R.bandsRead, reasons, won: R.won, passes: R.passes.map(x => [x.kind, x.bands, Math.round(x.ms)]) } };
       };
-      const lk = await look([]); out.lk = lk.s;
+      const lk = await look([]); out.lk = lk.s; let last = lk;
       if (v1) { const eq = await look(ctx.without); Object.assign(out, { eq: eq.s, dLk: slimDiff(diff(was, lk.now)), dEq: slimDiff(diff(was, eq.now)) }); }
       if (ctx.second) {
         const xl = await look([], { more: () => ctx.second }), by = {};
         for (const L of xl.r.lines) if (L.set) for (const n of new Set(L.glyphs.map(g => g.src ?? L.font))) if (n.includes('@')) { const e = by[n] ??= [0, 0]; if (L.clean) e[0]++; e[1] += L.glyphs.filter(g => (g.src ?? L.font) === n).length; }
+        last = xl;
         Object.assign(out, { xl: { ...xl.s, second: xl.r.report.second, sizes: by }, dXl: slimDiff(diff(lk.now, xl.now)) });
       }
+      if (config.lines) out.l = slimPage(last.json).lines;
       if (config.parts) {
         out.parts = {};
         for (const [name, more] of Object.entries(PARTS)) { const x = await look([], more), { changes, ...d } = diff(lk.now, x.now); out.parts[name] = { ...count(x.now), ms: Math.round(x.r.report.ms.total), d, changes: slimDiff({ changes }).changes.slice(0, 8) }; }
