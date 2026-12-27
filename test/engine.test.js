@@ -1040,8 +1040,23 @@ test('edge model: a glyph clipped by a box reads from its open column plus its e
   const L = E.scanLine(page, det.mask, set, 0, 20, 0, 120, Infinity, Infinity, 0, null, halos);
   assert.deepStrictEqual(L.glyphs.map(g => [g.ch, g.pen, g.clip]), [['A', 38, 10]]);  // 16 ink px, 10 destroyed
   assert.strictEqual(L.glyphs[0].exact, 6, '4 open + 2 edge pixels, all exact');
+  assert.strictEqual(L.glyphs[0].visible, 4);
+  assert.strictEqual(L.glyphs[0].unproven, false);
   assert.strictEqual(L.fails.length + L.frags.length, 0);
   assert.strictEqual(L.residual, 0);
+});
+
+test('edge model: keep thin reads but count only open ink towards the three-pixel floor', () => {
+  for (const n of [1, 2, 3]) {
+    // Five more pixels match through the soft edge. They cannot clear the floor.
+    const rows = Array.from({ length: 5 }, (_, i) => (i < n ? '+' : '.') + '######');
+    const X = makeGlyph('X', rows, { dy: -5, adv: 8 });
+    const { set, page, det, halos } = boxPage(38, [X], 'X');
+    const L = E.scanLine(page, det.mask, set, 0, 20, 0, 120, Infinity, Infinity, 0, null, halos);
+    assert.deepStrictEqual(L.glyphs.map(g => [g.ch, g.clip, g.exact, g.visible, g.unproven]),
+      [['X', 25, n + 5, n, n < 3]]);
+    assert.strictEqual(L.fails.length + L.frags.length + L.residual, 0);
+  }
 });
 
 test('edge model: two glyphs that agree on the visible columns are ambiguous — refused, never guessed', () => {
@@ -1061,6 +1076,8 @@ test('edge model: a shadow-only fit is refused by default, and reads flagged und
   const L = E.scanLine(page, det.mask, set, 0, 20, 0, 120, Infinity, Infinity, 0, null, halos, null, null, null, { shadow: true });
   assert.deepStrictEqual(L.glyphs.map(g => [g.ch, g.pen, g.clip, g.shadow]), [['A', 39, 12, true]]);
   assert.strictEqual(L.glyphs[0].exact, 4, 'the four shadow pixels of the first column');
+  assert.strictEqual(L.glyphs[0].visible, 0);
+  assert.strictEqual(L.glyphs[0].unproven, true);
   assert.strictEqual(L.fails.length, 0);
   assert.strictEqual(L.residual, 0);
 });
@@ -1080,6 +1097,7 @@ test('edge model: a glyph merely touching the edge is judged on the composite, e
   const L = E.scanLine(page, det.mask, set, 0, 20, 0, 120, Infinity, Infinity, 0, null, halos);
   assert.deepStrictEqual(L.glyphs.map(g => [g.ch, g.pen, g.clip ?? null]), [['A', 36, null]]);
   assert.strictEqual(L.glyphs[0].exact, 10, '8 open + 2 edge pixels');
+  assert.ok(!('unproven' in L.glyphs[0]));
   assert.strictEqual(L.glyphs[0].pending, 0);
   assert.strictEqual(L.residual, 0);
 });

@@ -55,8 +55,11 @@ else if (hdr[1] === 4) {                                   // colour page: LAWS 
 
 const sets = o.glyphs.split(',').map(g => { const p = g.split('+'); return p.length > 1 ? E.unionSets(p.map(n => materializeSet(n))) : materializeSet(g); });
 const base = await E.readPage(page, sets, { tol: o.readTol });
-const spaceAdv = E.spaceCalib(base.lines);
-const certified = base.lines.filter(L => L.set && L.clean);
+// Keep tentative readings out of the measurements used to test a claim.
+const measured = base.lines.filter(L => !L.glyphs.some(g => g.unproven));
+const spaceAdv = E.spaceCalib(measured);
+const certified = measured.filter(L => L.set && L.clean);
+const explainedInk = L => R.renderLine(L.set, L.glyphs.filter(g => !g.unproven), L.baseline, { phy: L.phy });
 // the producer's metrics are measured from pens the reader certified
 // byte-exactly; a tolerance page's pens are not that (Calibri 1.02 at tol 2
 // gave "Lesley Groff" 76.08 px on one page and 77.91 on another, the font
@@ -64,7 +67,7 @@ const certified = base.lines.filter(L => L.set && L.clean);
 const metrics = o.fontMetrics || o.readTol > 0 ? null : R.pageMetrics(certified, spaceAdv);
 const det = E.detectObjects(page);
 const boxes = det.objects.filter(b => b.type === 'box');
-console.log(`${o.pdf.replace(/.*[\\/]/, '')} p${o.page} (tol ${o.readTol}): ${base.lines.length} lines, ${certified.length} certified, ${boxes.length} boxes, space ${spaceAdv.toFixed(2)}, metrics ${metrics ? `${metrics.adv.size} advances / ${metrics.kern.size} kern pairs` : 'the font\'s'}`);
+console.log(`${o.pdf.replace(/.*[\\/]/, '')} p${o.page} (tol ${o.readTol}): ${base.lines.length} lines, ${certified.length} certified lines used for measurements, ${boxes.length} boxes, space ${spaceAdv?.toFixed(2) ?? 'unknown'}, metrics ${metrics ? `${metrics.adv.size} advances / ${metrics.kern.size} kern pairs` : 'the font\'s'}`);
 
 const truths = JSON.parse(readFileSync(o.truth, 'utf8'));
 const pool = [];
@@ -88,6 +91,7 @@ function medianGap(L) {
   const gaps = [];
   for (let i = 1; i < L.glyphs.length; i++) {
     const p = L.glyphs[i - 1], g = L.glyphs[i];
+    if (p.unproven || g.unproven) continue;
     const gap = g.pen - p.pen - p.adv;
     if (gap <= 0.55 * spaceAdv) continue;
     if (boxes.some(b => b.y0 <= L.baseline && b.y1 >= L.baseline - 2 && b.x0 >= p.pen && b.x1 <= g.pen + 2)) continue;   // a bar sits in this gap
@@ -96,7 +100,7 @@ function medianGap(L) {
   gaps.sort((a, b) => a - b);
   return gaps.length >= 2 ? (gaps.length % 2 ? gaps[gaps.length >> 1] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2) : spaceAdv;
 }
-const fmt = v => `${v.verdict.padEnd(12)} open ${v.open.match}/${v.open.ink} edge ${v.edge.match}/${v.edge.ink} dark ${v.dark.match}/${v.dark.ink}${v.rows && v.rows.ink ? ` (rows ${v.rows.match}/${v.rows.ink})` : ''} unexplained ${v.unexplained} pen ${v.pen0} fit ${v.penFit?.toFixed(2)}${v.reason ? ' ' + v.reason : ''}`;
+const fmt = v => `${v.verdict.padEnd(12)} open ${v.open.match}/${v.open.ink} edge ${v.edge.match}/${v.edge.ink} dark ${v.dark.match}/${v.dark.ink}${v.rows && v.rows.ink ? ` (rows ${v.rows.match}/${v.rows.ink})` : ''} unexplained ${v.unexplained} pen ${v.pen0} fit ${v.penFit?.toFixed(2) ?? 'unknown'}${v.reason ? ' ' + v.reason : ''}`;
 const cellTag = i => det.mask[i] ? (det.mask._edgeV[i] ? 'v' + det.mask._edge[i] : det.mask._edge[i] ? 'e' + det.mask._edge[i] : 'm') : '';
 let truthBad = 0;
 for (const t of truths) {
@@ -105,17 +109,16 @@ for (const t of truths) {
   const L = lineOf(box, t.y ?? box.y1);
   if (!L) { console.log(`?? '${t.text}' box ${JSON.stringify(box)}: no certified line`); continue; }
   const set = L.set;
-  const prev = L.glyphs.filter(g => g.pen + g.adv <= box.x0 + 2).pop() || null;
-  const next = L.glyphs.find(g => g.pen >= box.x1 - 2) || null;
+  const { prev, next, widthUnproven } = Hy.barNeighbours(L.glyphs, box);
   const spaceLine = medianGap(L);
   const closes = ch => /[,.;:!?'"’”)\]}]/.test(ch), opens = ch => /[('"‘“(\[{]/.test(ch);
-  const line = { baseline: L.baseline, phy: L.phy, tol: o.readTol, spaceLine, penLeft: prev ? prev.pen + prev.adv : null, penRight: next ? next.pen : null,
+  const line = { baseline: L.baseline, phy: L.phy, tol: o.readTol, spaceLine, widthUnproven, penLeft: prev ? prev.pen + prev.adv : null, penRight: next ? next.pen : null,
     gapLeft: prev && opens(prev.ch) ? 0 : spaceLine, gapRight: next && closes(next.ch) ? 0 : spaceLine, top: L.top, bot: L.bot, metrics };
-  const explained = [R.renderLine(set, L.glyphs.map(g => ({ ch: g.ch, pen: g.pen })), L.baseline, { phy: L.phy })];
+  const explained = [explainedInk(L)];
   for (const M of base.lines) {
     if (M === L || !M.set || !M.glyphs.length) continue;
     if (M.baseline + M.set.maxDesc <= L.baseline - set.maxAsc || M.baseline - M.set.maxAsc >= L.baseline + set.maxDesc) continue;
-    explained.push(R.renderLine(M.set, M.glyphs.map(g => ({ ch: g.ch, pen: g.pen })), M.baseline, { phy: M.phy }));
+    explained.push(explainedInk(M));
   }
   const truthAdv = advOf(set, t.text);
   const inner = box.x1 - box.x0;
@@ -123,7 +126,8 @@ for (const t of truths) {
   const opts = { explained, minInk: o.minInk, trace: o.debug === box.x0 ? [] : null };
   const tv = Hy.testHypothesis(page, det, set, line, box, t.text, opts);
   const ctx = (prev ? prev.ch : '|') + '...' + (next ? next.ch : '|');
-  console.log(`\n== '${t.text}' box x${box.x0}-${box.x1} y${box.y0}-${box.y1} (w ${inner}, adv ${truthAdv.toFixed(2)}) line y${L.baseline} band ${L.top}-${L.bot} '${ctx}' penLeft ${line.penLeft?.toFixed(2)} penRight ${line.penRight?.toFixed(2)} space ${spaceLine.toFixed(2)}`);
+  console.log(`\n== '${t.text}' box x${box.x0}-${box.x1} y${box.y0}-${box.y1} (w ${inner}, adv ${truthAdv.toFixed(2)}) line y${L.baseline} band ${L.top}-${L.bot} '${ctx}' penLeft ${line.penLeft?.toFixed(2) ?? 'unknown'} penRight ${line.penRight?.toFixed(2) ?? 'unknown'} space ${spaceLine?.toFixed(2) ?? 'unknown'}`);
+  if (widthUnproven) console.log('   Width unknown. An adjacent clipped character is unproven.');
   console.log(`   TRUTH  ${fmt(tv)}${tv.verdict !== 'consistent' ? '   <-- ' + tv.verdict.toUpperCase() : ''}`);
   if (tv.verdict === 'contradicted') truthBad++;
   if (opts.trace && opts.trace.length) console.log('   trace:', opts.trace.slice(0, 16).map(c => `(${c.x},${c.y}) ev=${c.ev} g=${c.g} pv=${c.pv} ${c.kind}`).join(' '));
@@ -156,6 +160,6 @@ for (const t of truths) {
     else res.none++;
   }
   if (decoys.length) console.log(`   decoys ${decoys.length} (±${o.tol} px): ${res.consistent.length} consistent, ${res.contradicted} contradicted, ${res.none} no-evidence${res.consistent.length ? ' · ' + res.consistent.join(o.verbose ? '\n      ' : ', ') : ''}` +
-    (tv.verdict !== 'contradicted' && res.consistent.length === 0 && res.none === 0 ? '   => the truth is the SOLE SURVIVOR' : ''));
+    (tv.verdict === 'consistent' && res.consistent.length === 0 && res.none === 0 ? '   => the truth is the SOLE SURVIVOR' : ''));
 }
 console.log(`\ntruth contradicted: ${truthBad}`);

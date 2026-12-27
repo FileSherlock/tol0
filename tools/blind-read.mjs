@@ -59,6 +59,8 @@
 // edge (docs/LAWS.md §8) — off by default, measured wrong more often than
 // right on real boxes; the JSON marks such glyphs with a 3rd tuple element
 // (pixels the box destroyed) and `shadow` reads carry no open ink at all.
+// A line's barEvidence gives the open pixel count and unproven flag by
+// zero-based glyph index. The plain transcript keeps the character.
 //
 // Debug envs (see ../engine/ocr-engine.js scanLine): BR_DEBUG=1 (fail pixels),
 // BR_LINE=<baseline> (accept trace), BR_PIX=<col> (per-pixel rejection detail),
@@ -160,6 +162,9 @@ async function main() {
     process.stderr.write(`\r  page ${pno}: ${lines.length} bands`);
   }
   process.stderr.write('\n');
+  for (const P of jsonPages) for (const L of P.lines) for (const b of L.barEvidence ?? []) {
+    if (b.unproven) console.error(`  page ${P.pno} y${L.baseline} x${L.glyphs[b.index][1]} unproven clipped character (${b.visible} open pixel${b.visible === 1 ? '' : 's'})`);
+  }
   console.log(`\n${totLines} lines, ${totGlyphs} glyphs, ${totFails} unreadable clusters (□)` +
     (totColour ? ` of which ${totColour} coloured ink` : '') +
     (totFrags ? `, ${totFrags} box fragments` : '') +

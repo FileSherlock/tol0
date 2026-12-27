@@ -321,10 +321,11 @@ Ported from a larger private working repo, one certified layer at a time.
       a glyph mostly under a box now reads when every visible pixel is exact
       and it is the only character in the pool that fits (`including S████`
       on `report`, an `a` and a `J` on one Courier document), and is refused as
-      ambiguous otherwise. The JSON marks such glyphs with the count of pixels
-      the box destroyed. A bar always splits a line: one separator space in
-      the transcript, two text boxes in Recto, the same `boxBetween` rule in
-      both. `tools/clip-bench.mjs` measures the rule on certified
+      ambiguous otherwise. The JSON records the hidden pixel count and the
+      open pixel count. Fewer than three open pixels mark the character
+      `unproven` in `barEvidence`. The transcript keeps it. A bar always splits
+      a line: one separator space in the transcript, two text boxes in Recto,
+      the same `boxBetween` rule in both. `tools/clip-bench.mjs` measures the rule on certified
       pages (158 right, 0 wrong, 1,777 refused over two pages); shadow-only reads under boxes are
       opt-in (`--shadow`) because on real boxes they came back wrong more often
       than right.

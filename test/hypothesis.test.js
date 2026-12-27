@@ -100,6 +100,27 @@ function rowPage(set, hidden, E, xe, W = 160, y1 = 29) {
 }
 const E_detect = page => E.detectObjects(page);
 
+test('a doubtful endpoint leaves the width unknown without skipping over it', () => {
+  const box = { x0: 30, x1: 70 };
+  const left = { pen: 20, adv: 6 }, right = { pen: 70, adv: 4 };
+  const glyphs = [{ pen: 13, adv: 6 }, left, right, { pen: 77, adv: 6 }];
+  assert.deepStrictEqual(Hy.barNeighbours(glyphs, box), { prev: left, next: right, widthUnproven: false });
+  right.unproven = true;
+  assert.deepStrictEqual(Hy.barNeighbours(glyphs, box), { prev: left, next: null, widthUnproven: true });
+  left.unproven = true;
+  right.unproven = false;
+  const { prev, next, widthUnproven } = Hy.barNeighbours(glyphs, box);
+  assert.deepStrictEqual([prev, next, widthUnproven], [null, right, true]);
+
+  // The sound right neighbour still locates a pixel test. Estimating the
+  // start from that same neighbour cannot establish the fit of the width.
+  const set = testSet(), { page, det, boxObj, line, neighbours } = rowPage(set, 'ABABAB', 74, 31);
+  const v = Hy.testHypothesis(page, det, set, { ...line, penLeft: null, widthUnproven }, boxObj, 'ABABAB',
+    { explained: [neighbours], minInk: 4 });
+  assert.strictEqual(v.verdict, 'consistent');
+  assert.strictEqual(v.penFit, null);
+});
+
 test('the A/Æ tie: a bar that hides the difference leaves both consistent, and the tie is reported', () => {
   const set = testSet();
   // the page holds "ÆB…"; the bar starts at column 31 with a DARK edge (74)

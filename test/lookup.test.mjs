@@ -14,9 +14,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Engine from '../engine/ocr-engine.js';
+import Blind from '../engine/blindocr.js';
 import { PROVENANCE, SETS } from '../tools/glyph-registry.mjs';
 import { BUNDLE_PATH, readBundle } from '../tools/glyph-bundle.mjs';
-import { loadSet } from '../tools/read-core.mjs';
+import { loadSet, pageResult } from '../tools/read-core.mjs';
+import { expandPage, slimPage } from '../tools/bulk/slim.mjs';
 import { build, bundleFrom, ensureIndex, loadIndex, memoryIndex } from '../tools/lookup-index.mjs';
 import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, draw, eitherLetter, evenGrays, freeSet, mostlyHidden, twoInks, underBar } from '../tools/lookup/cases.mjs';
 import { PAGES, missing, openPage } from '../tools/lookup/pages.mjs';
@@ -105,13 +107,32 @@ test('two colours of ink: each is looked up through its own intervals', async ()
   assert.deepStrictEqual(report.fonts.map(f => f.set).sort(), ['dejavuserif786', 'nimbusrom1024']);
 });
 
+test('under a bar: the one-pixel K stays marked in the UI, JSON and compact bulk read', async () => {
+  const c = underBar();
+  const { lines, objects } = await Blind.readPage(c.page, c.pool.map(freeSet), { tol: 0, union: true });
+  const L = lines.find(l => l.baseline === c.row), entry = L.entries.find(e => e.unproven);
+  assert.deepStrictEqual([entry.ch, entry.visible, L.text[entry.i]], ['K', 1, 'K']);
+  const { json, texts, tot } = pageResult(1, lines, objects);
+  assert.strictEqual(tot.unproven, 1);
+  const saved = expandPage(JSON.parse(JSON.stringify(slimPage(json))));
+  const row = saved.lines.find(l => l.baseline === c.row);
+  assert.deepStrictEqual(row.barEvidence, [{ index: 5, visible: 1, unproven: true }]);
+  assert.deepStrictEqual(row.glyphs[5], ['K', entry.pen, entry.clip]);
+  assert.ok(texts.includes(row.text) && row.text.includes('K'));
+  assert.ok(saved.lines.every(l => l === row || !l.barEvidence));
+});
+
 test('under a bar: a letter only the shortlist finds unique is not claimed', async () => {
   const c = underBar(), clips = lines => lines.filter(L => L.set).flatMap(L => L.glyphs.filter(g => g.clip).map(g => g.ch));
   const told = await Engine.readPage({ ...c.page }, [Engine.unionSets(c.pool.map(freeSet))], { tol: 0 });
   assert.deepStrictEqual(clips(told.lines), ['K'], 'the reader, told the two fonts, claims it');
+  const narrow = await Lookup.readPage(memoryIndex(bundleFrom(c.pool)), underBar().page, { sets: freeSet });
+  assert.deepStrictEqual(clips(narrow.lines), ['K']);
+  assert.strictEqual(narrow.report.unprovenUnderBars, 1);
   const { lines, report } = await readFree(underBar());
   assert.deepStrictEqual(clips(lines), []);
   assert.strictEqual(report.refusedUnderBars, 1);
+  assert.strictEqual(report.unprovenUnderBars, 0, 'a refusal is not also a retained warning');
   assert.strictEqual(records(lines).find(r => r.baseline === c.row).text.replace(/\s+/g, ' '), 'From: <office>');
 });
 

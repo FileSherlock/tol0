@@ -1747,6 +1747,7 @@
       // must explain the anchor column itself (hoisted: cheap reject)
       if (col < gx || col >= gx + g.w) return null;
       let exact = 0, pending = 0, skipped = 0, foreign = false, padExact = 0, padAnchor = 0, boxN = 0;
+      let skippedEdges = 0;
       const linG = g.lin ?? lin;
       const { inkC, inkR, inkB, inkA } = g, nInk = inkC.length;
       const rowBase = gy * W + gx, canBase = (gy - y0) * bw + (gx - xFrom);
@@ -1799,7 +1800,11 @@
         // tol mode: a neighbour may have absorbed this pixel's composite
         // already (within-tol steal); a FAINT own-contribution proves
         // nothing either way — skip instead of predicting double ink
-        if (TOL && cv !== 255 && gb >= 255 - 2 * TOL) { skipped++; continue; }
+        if (TOL && cv !== 255 && gb >= 255 - 2 * TOL) {
+          skipped++;
+          if (isEdge[ci]) skippedEdges++;
+          continue;
+        }
         // ONE prediction from the stored true alpha (the old e-ambiguity loop
         // is gone: the lone byte collision, gb 0, predicts identically for
         // either coverage); composite pixels (canvas already inked) get double
@@ -1886,7 +1891,10 @@
         shadow = !leaks;
       } else if (exact < considered * 0.5 || pending > considered * 0.35) return null;
       if (accepted.has(`${g.ch}@${pi + g.phx}`)) return null;  // after the pixel work: rare
-      return { g, pi, gx, gy, exact, pending, score: exact - pending * 0.25, clipped, shadow, hidden: skipped };
+      // A clipped fit has no pending ink. Only its matches on the open page
+      // count towards identification. Edge composites still count in the score.
+      return { g, pi, gx, gy, exact, pending, score: exact - pending * 0.25, clipped, shadow, hidden: skipped,
+        visible: exact - (edgeN - skippedEdges) };
     };
     // SHADOW anchors: a column-edge cell (the bar's left or right AA column)
     // whose page byte is not the bar's own — a glyph under the bar is showing
@@ -2058,10 +2066,9 @@
           }
       }
       // A clipped candidate is accepted only when it is the only CHARACTER
-      // in the pool that explains every visible pixel — uniqueness is the
-      // whole guard: little ink fits many glyphs and is refused as ambiguous,
-      // never guessed; a full leaked column plus its composite in the edge
-      // fits one.
+      // in the pool that explains every visible pixel. A narrow pool can
+      // leave a single candidate even on one pixel. Preserve the reading
+      // but flag that weak evidence when emitting the glyph below.
       if (!best && clipped.length) {
         const chs = new Set(clipped.map(r => r.g.ch));
         if (chs.size === 1)
@@ -2294,7 +2301,8 @@
         console.log(`    accept '${g.ch}' pen ${pi + g.phx} exact ${best.exact} pend ${best.pending} (anchor ${col})` +
           (best.clipped ? ` CLIPPED ${best.hidden} px under a box${best.shadow ? ', SHADOW only' : ''}` : ''));
       glyphs.push({ ch: g.ch, pen: pi + g.phx, adv: g.adv, exact: best.exact, pending: best.pending,
-        ...(g.src ? { src: g.src } : {}), ...(best.clipped ? { clip: best.hidden } : {}),
+        ...(g.src ? { src: g.src } : {}),
+        ...(best.clipped ? { clip: best.hidden, visible: best.visible, unproven: best.visible < 3 } : {}),
         ...(best.shadow ? { shadow: true } : {}) });
       accepted.add(`${g.ch}@${pi + g.phx}`);
       chainPenQ = Math.round((pi + g.phx + g.adv) * 4);  // expected next pen on the ¼-px lattice

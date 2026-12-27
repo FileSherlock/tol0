@@ -245,12 +245,12 @@ export function withSpaces(L, spaceAdv) {
 // ---------------- one page's read, as the JSON and the transcript carry it ----------------
 // lines, objects: Engine.readPage's. Returns {json: {pno, spaceAdv, objects,
 // lines}, texts: one transcript row per line that is not a bare box fragment,
-// tot: {lines, glyphs, fails, frags, colour}} — the CLI sums tot over a
+// tot: {lines, glyphs, fails, frags, colour, unproven}} — the CLI sums tot over a
 // document, the bulk runner keeps json.
 export function pageResult(pno, lines, objects) {
   const spaceAdv = Engine.spaceCalib(lines);
   const jsonLines = [], texts = [];
-  const tot = { lines: 0, glyphs: 0, fails: 0, frags: 0, colour: 0 };
+  const tot = { lines: 0, glyphs: 0, fails: 0, frags: 0, colour: 0, unproven: 0 };
   for (const L of lines) {
     if (!L.set) {
       if (L.fragOnly) { tot.frags++; jsonLines.push({ top: L.top, fragOnly: true }); continue; }
@@ -261,6 +261,15 @@ export function pageResult(pno, lines, objects) {
     tot.frags += (L.frags ?? []).length;
     const sp = withSpaces(L, spaceAdv);
     texts.push(sp.text);
+    // Preserve the [character, pen, hidden?] tuples used by existing tools.
+    // Evidence is sparse and indexed by glyph, before spaces and ligatures.
+    const barEvidence = [];
+    const glyphs = L.glyphs.map((g, index) => {
+      if (g.clip == null) return [g.ch, g.pen];
+      if (g.unproven) tot.unproven++;
+      barEvidence.push({ index, visible: g.visible, unproven: g.unproven });
+      return [g.ch, g.pen, g.clip];
+    });
     jsonLines.push({ baseline: L.baseline, phy: L.phy, font: L.font,
       text: sp.text, fails: L.fails.length,
       failCols: L.fails, boxes: L.boxes, oddGaps: sp.oddGaps,
@@ -268,7 +277,7 @@ export function pageResult(pno, lines, objects) {
       ...(L.colourFails?.length ? { colourFails: L.colourFails } : {}),
       ...(L.struck ? { struck: L.struck } : {}),
       ...(L.residual ? { residual: L.residual } : {}),       // ink no glyph explains: with it the line is not certified, □ or not
-      glyphs: L.glyphs.map(g => g.clip ? [g.ch, g.pen, g.clip] : [g.ch, g.pen]) });   // 3rd = px under a redaction box
+      ...(barEvidence.length ? { barEvidence } : {}), glyphs });
   }
   return { json: { pno, spaceAdv, objects, lines: jsonLines }, texts, tot };
 }

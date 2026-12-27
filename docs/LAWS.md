@@ -167,8 +167,27 @@ own lies on the open page, it accounts for every unexplained pixel of its
 anchor column, and it is the *only character in the pool* that fits — 4,516
 candidates were tried against `report`'s S and one fitted. Edge composites
 support a read but never make a glyph *visible*: a `.` whose whole body sits
-in an edge column is not a visible period. Little ink fits many glyphs and is
-refused as ambiguous.
+in an edge column is not a visible period. If two characters in the pool fit,
+the reader refuses the reading.
+
+**A clipped character with fewer than three open pixels is unproven.** A
+small pool can leave just one match even when only one pixel shows. Keep the
+character in the transcript and flag it, including punctuation. On a clipped
+glyph, `exact` includes matches through the edge, `visible` counts only
+matches on the open page, and `unproven` is true when `visible < 3`. A
+false flag only means the character cleared this floor. Neither that nor
+a pixel-clean line proves identity.
+
+The app's reader exposes these counts as `clip` (hidden) and `visible`
+alongside `unproven` on the entry. Saved reads keep the existing
+`[character, pen, hidden]` tuples. A line's `barEvidence` lists
+`{index, visible, unproven}` for each clipped character. The zero-based
+index refers to `glyphs`, before spaces are added or ligatures expanded.
+An older clipped tuple without this field needs a fresh read to tell.
+
+The claim tester leaves a width unknown if either neighbour is unproven.
+It can still use the other neighbour to place a pixel test. Skipping the
+doubtful character and measuring to the next one would change the gap.
 
 **Dark edges are body.** An edge byte under 160 means the bar covers the
 column by 40 % or more; the glyph survives compressed into 0..edge, and there

@@ -113,12 +113,18 @@ export function addUp(dir) {
     selection: { documents: run.documents, unmatched: run.unmatched?.length ?? 0, workers: run.workers, glyphs: run.config.glyphs.length }, status, documents: docs.size, pages: 0, read: 0, notText: {}, right: { v1: 0, lookup: 0, sameFonts: 0, gained: [], lost: [] },
     rightUnmarked: { v1: 0, lookup: 0, sameFonts: 0 }, bars: { refused: 0, refusedDocuments: 0, ambiguous: 0, ambiguousDocuments: 0 } };
   const sum = {}, cpu = { v1: [], lookup: [], sameFonts: [] }, project = [], lines = { lookup: {}, sameFonts: {} }, extra = {}, reasons = {}, search = {}, won = {}, parts = {}, nFonts = [], lostBy = {}, recall = { limitS: run.config.recallS, documents: 0, cut: 0, cpuMaxMs: 0, bands: 0, done: 0, lookupClean: 0, allClean: 0, gained: 0, gainedLong: 0, fonts: {} };
+  // Runs made before open pixels were counted cannot report zero warnings.
+  const barCounts = [['refused', 'refusedUnderBars'], ['ambiguous', 'ambiguousUnderBars']];
+  if ([...docs.values()].every(d => d.p.every(p => !p.lk || p.lk.unprovenUnderBars != null))) {
+    barCounts.push(['unproven', 'unprovenUnderBars']);
+    out.bars.unproven = out.bars.unprovenDocuments = 0;
+  }
   const worse = [];
   for (const d of docs.values()) {
     if (d.right.v1) out.right.v1++; if (d.right.lk) out.right.lookup++; if (d.right.eq) out.right.sameFonts++;
     if (d.right.lk && !d.right.v1) out.right.gained.push(d.name); if (d.right.v1 && !d.right.lk) out.right.lost.push(d.name);
     if (d.rightUnmarked.v1) out.rightUnmarked.v1++; if (d.rightUnmarked.lk) out.rightUnmarked.lookup++; if (d.rightUnmarked.eq) out.rightUnmarked.sameFonts++;
-    for (const [k, f] of [['refused', 'refusedUnderBars'], ['ambiguous', 'ambiguousUnderBars']]) { const n = d.p.reduce((n, p) => n + (p.lk?.[f] ?? 0), 0); out.bars[k] += n; if (n) out.bars[k + 'Documents']++; }
+    for (const [k, f] of barCounts) { const n = d.p.reduce((n, p) => n + (p.lk?.[f] ?? 0), 0); out.bars[k] += n; if (n) out.bars[k + 'Documents']++; }
     for (const p of d.p) {
       out.pages++;
       if (!p.v1) { add(out.notText, p.skipped ?? 'vector'); continue; }

@@ -60,10 +60,12 @@ if (sets.some(s => s.linear)) { console.error('standard-law pools only'); proces
 
 // ground truth: the certified read of the untouched page
 const base = await E.readPage({ w: W, h: H, gray: Uint8Array.from(gray) }, sets, { tol: 0 });
-const spaceAdv = E.spaceCalib(base.lines);
-const lines = base.lines.filter(L => L.set && L.clean && L.glyphs.length >= 6);
+const measured = base.lines.filter(L => !L.glyphs.some(g => g.unproven));
+const spaceAdv = E.spaceCalib(measured);
+const certified = measured.filter(L => L.set && L.clean);
+const lines = certified.filter(L => L.glyphs.length >= 6);
 // the producer's metrics, measured from the page's own pens (render.js pageMetrics)
-const metrics = R.pageMetrics(base.lines.filter(L => L.set && L.clean), spaceAdv);
+const metrics = R.pageMetrics(certified, spaceAdv);
 console.log('page metrics: ' + metrics.adv.size + ' advances, ' + metrics.kern.size + ' kern pairs' +
   (metrics.kern.size ? ' (' + [...metrics.kern.entries()].slice(0, 6).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', ') + ')' : ''));
 const recOf = (L, g) => {

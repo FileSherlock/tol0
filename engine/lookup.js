@@ -563,14 +563,15 @@
     // accepted for being the one character of a small pool that fits: it goes,
     // and what shows of it is the bar's own residue (`frags`). Half or more of
     // it visible, it stays, and the line says what else it could be.
-    let refused = 0, unsure = 0;
+    let refused = 0, unsure = 0, unproven = 0;
     const barred = det.objects.some(o => o.type === 'box');
     const tBars = now(), kept = opts.without?.length ? new Set(ix.sets.flatMap((n, i) => (opts.without.includes(n) ? [] : [i]))) : null;
     for (const L of [...best.values()].flat()) {
       const gone = new Set();
       for (const g of barred ? L.glyphs : []) {
         const also = rivalsAtBar(ix, page, det.mask, found.accept, L, g, kept);
-        if (!also) continue;
+        // Count thin evidence only on characters that survive this check.
+        if (!also) { if (g.unproven) unproven++; continue; }
         if (g.clip) gone.add(g); else { (L.ambiguous ??= []).push({ pen: g.pen, ch: g.ch, also }); unsure++; }
       }
       if (!gone.size) continue;
@@ -597,7 +598,8 @@
       search: limited ? 'BUDGET_EXHAUSTED' : 'SHORTLIST',
       levels: found.levels, pens: found.pens ?? 0, probes: found.probes, checks: found.checks, hits: found.hits.length / 3, common: found.common,
       fonts: nom.fonts.map(f => ({ set: f.set, evidence: f.evidence, hits: f.hits, rows: f.rows.size, ...(f.twins ? { twins: f.twins } : {}), ...(f.mark ? { mark: true } : {}) })), offered: nom.offered, cut: nom.cut, pools,
-      bands: bands.length, bandsRead: seen.filter(Boolean).length, refusedUnderBars: refused, ambiguousUnderBars: unsure, passes, regions,
+      bands: bands.length, bandsRead: seen.filter(Boolean).length, refusedUnderBars: refused, ambiguousUnderBars: unsure,
+      unprovenUnderBars: unproven, passes, regions,
       won: [...from.values()].reduce((m, k) => ({ ...m, [k]: (m[k] ?? 0) + 1 }), {}),
       ms: { objects: t1 - t0, project: found.projectMs, scan: found.scanMs, nominate: t3 - t2, read: tBars - t3, bars: t4 - tBars, twins: t5 - t4, total: t5 - t0 } } };
   }

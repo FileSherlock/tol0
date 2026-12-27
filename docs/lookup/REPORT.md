@@ -1,9 +1,9 @@
 # Looking the fonts up first: what it gains and what it misses
 
-Measured on 27 December 2026, branch `v2-lookup`. The numbers come from
-[comparison.json](comparison.json); [baseline.json](baseline.json) holds the
-current reader before any change. The lookup runs beside the reader. Nothing a
-user sees has changed.
+Measured on 27 December 2026, branch `v2-lookup`. The original comparison is in
+[comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
+The lookup still runs separately. The [bar check](#letters-at-a-redaction-bar)
+below measures the warnings added since that comparison.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -171,18 +171,52 @@ once took 35 ms on a median page (with 20 characters of each).
 - One of the 300 documents is missing here: 33 pages in an unknown font, on which the
   current reader hit the limit of 25 minutes.
 
+## Letters at a redaction bar
+
+**Keep the character and flag it as unproven if fewer than three matching
+ink pixels lie clear of the bar.** Matches through a soft edge help the
+reader fit the image. Counting them here would miss six warnings. A line
+can account for all its pixels and still contain a doubtful character.
+
+| Open pixels matched | Bulk characters | Also fit another character of that size | Kept by the lookup in its own read |
+|---|---:|---:|---:|
+| 1 | 4 | 4 | 0 |
+| 2 | 29 | 0 | 30 |
+| 3 or more | 37 | 1 | 36 |
+
+- **Bulk** flagged 33 of 70 clipped characters in 28 of the 299 saved
+  documents. Of the 29 two-pixel reads, 24 were `j` or `f`. Rereading
+  the saved pass on all 49 pages with clipped characters reproduced the
+  old reads apart from the new evidence. All 14 gate transcripts matched
+  byte for byte, with no warnings in 619 pages. All 29 baseline pages
+  also reproduced their saved reads.
+- **Other fonts of the same size** gave alternatives for five bulk readings,
+  including the pixel between two bars on EFTA00511060 p17.
+  EFTA00149603 p2 had 13 open matches and four alternatives.
+  Three pixels do not prove identity.
+- **The lookup** chooses its own fonts. On the same 541 rendered pages it
+  refused 18 clipped readings in 11 documents and kept 66, flagging 30 in
+  25 documents. Separately it marked 19 characters at least half visible
+  with alternatives. The counts of certified lines were unchanged.
+
+To repeat the narrow-pool test, run `node tools/clip-pixels.mjs`. On
+7,544 placements of letters and digits from 29 other fonts at 16 px,
+the reader had only Times and Times Bold to choose from. It claimed 520
+characters. It got 253 of 320 one-pixel readings wrong, 16 of 126 on two
+pixels, and none of 74 on three pixels.
+The warning caught all 269 errors and also marked 177 correct readings.
+The test counts pixels the reader matched. In 30 cases it matched just
+one of several pixels left exposed. This test used hard edges only.
+
+**Claims check.** All 332 verdicts on 32 bars held. On EFTA00038617 p2,
+bar F, the right-hand comma had two open matches and four through the
+edge in the certified Calibri pool at tolerance 2. Its reported −0.30 px
+width fit is now unknown. Leaving that comma out of the spacing estimate
+also moved width fits on that line by up to 0.28 px on E and 0.03 px on J.
+See [how to read the warning](../LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph).
+
 ## Noticed on the way
 
-These are in the current reader and were not touched.
-
-- **A letter beside a redaction bar can rest on one or two pixels.** Given only a
-  page's own fonts, the reader accepts it if no other letter *of those fonts* fits.
-  The lookup compares its visible pixels with every letter of that size in the
-  library and refuses it if another one fits: 18 letters in 11 documents. A letter
-  at least half visible stays, but is marked where another would fit too: 19 letters in
-  4 documents, mostly an accent that could be under the bar. A letter without a
-  rival is still not proven when it stands on one or two pixels. Anyone who bases a
-  claim about a redaction on such a letter should know this.
 - A quote bar beside a mail is read as letters (EFTA00562609 p1).
 - A letter crossing an underline is off by one gray value in one pixel, which
   leaves a □ in many links.

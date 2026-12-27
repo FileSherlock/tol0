@@ -60,10 +60,13 @@ export function pageStatus(P) {
 const byName = new Map();                                  // last record of a name wins (sink.mjs)
 for await (const r of records(dir)) byName.set(r.name, r);
 const T = { docs: 0, right: 0, pages: 0, status: new Map(), rungs: new Map(), skipped: new Map(), budget: 0, rightRendered: 0, strict: 0, strictPages: 0, strictRight: 0, lacksStrict: 0, lines: 0, clean: 0, unread: 0, glyphs: 0, fails: 0, fonts: new Map() };
+let unproven = 0, affected = 0, unchecked = 0;
 const perPage = new Map();                                 // name → [status per page, lines, clean, unread]
 for (const r of byName.values()) {
   T.docs++; T.lines += r.tot.lines; T.clean += r.tot.clean; T.unread += r.tot.unread; T.glyphs += r.tot.glyphs; T.fails += r.tot.fails;
   if (r.tot.strict === undefined) T.lacksStrict++; else T.strict += r.tot.strict;
+  if (r.tot.unproven == null) unchecked++;
+  else { unproven += r.tot.unproven; if (r.tot.unproven) affected++; }
   const st = [];
   for (const P of r.p) {
     const s = pageStatus(P); st.push({ n: P.pno, s, why: P.skipped, cert: certified(P), lines: 0, clean: 0, unread: 0 });
@@ -100,6 +103,9 @@ out.push(`RIGHT AT TOLERANCE 0   documents ${T.right} of ${T.docs} (${pct(T.righ
 out.push('pages                  ' + ['clean', 'tolerant', 'partial', 'unread', 'empty', 'vector', 'skipped'].map(k => `${k} ${T.status.get(k) ?? 0}`).join(' · '));
 out.push(T.lacksStrict ? `                       (${T.lacksStrict} documents were read before leftover ink was kept: how much of this is certified is not known)`
   : `of that CERTIFIED       documents ${T.strictRight} · pages ${T.strictPages} · lines ${T.strict}: no □ and no ink left over; the rest have ink no glyph explains`);
+out.push(unchecked === T.docs ? 'clipped characters      unproven count unknown (no reads with this check)'
+  : `clipped characters      ${unproven} marked unproven in ${affected} document${affected === 1 ? '' : 's'}` +
+  (unchecked ? ` (${unchecked} older document${unchecked === 1 ? ' lacks' : 's lack'} this check)` : ''));
 if (T.skipped.size || T.budget) out.push(`                       skipped: ${[...T.skipped].map(([k, v]) => `${k} ${v}`).join(' · ') || '–'} · pages that ran out their time budget: ${T.budget}`);
 const readable = T.pages - (T.status.get('skipped') ?? 0) - (T.status.get('vector') ?? 0);
 out.push(`of what is rendered text: documents right on every rendered page ${T.rightRendered} of ${T.docs} (${pct(T.rightRendered, T.docs)}) · pages ${T.status.get('clean') ?? 0} of ${readable} (${pct(T.status.get('clean') ?? 0, readable)})`);
@@ -143,4 +149,5 @@ if (invDir) {
 }
 console.log(out.join('\n'));
 if (jsonOut) writeFileSync(resolve(jsonOut), JSON.stringify({ dir, docs: T.docs, right: T.right, pages: T.pages, status: Object.fromEntries(T.status),
+  unproven: unchecked === T.docs ? null : unproven, unprovenDocuments: unchecked === T.docs ? null : affected, uncheckedDocuments: unchecked,
   lines: T.lines, clean: T.clean, unread: T.unread, glyphs: T.glyphs, fails: T.fails, fonts: top(T.fonts, 100), workerHours: ms / 3.6e6, msPerPage: ms / (pgs || 1), groups }, null, 1) + '\n');

@@ -29,7 +29,7 @@
 // sharing the cores looked like an engine regression.
 // config: { glyphs: [set | a+b union, …], ladder, pageBudgetS, tol, quant, palette, shadow, matchcols, union }
 // One record per document:
-//   { name, sha, pages, tot: { lines, clean, strict, unread, glyphs, fails, frags, colour },
+//   { name, sha, pages, tot: { lines, clean, strict, unread, glyphs, fails, frags, colour, unproven },
 //     p: [ slim pages — tools/bulk/slim.mjs expandPage gives blind-read's JSON back;
 //          { pno, vector: true } where a page has no embedded image ] }
 // clean = lines read with no unexplained cluster (□), as every bulk run has counted;
@@ -69,7 +69,7 @@ async function read(item, config, sets, bytes, doc) {
   const docCarry = {};                                // the ladder scopes its hints per rung inside this
   let lastPass = null;
   const carry = { last: null, picks: new Map() };     // cross-page layout hints, per document
-  const tot = { lines: 0, clean: 0, strict: 0, unread: 0, glyphs: 0, fails: 0, frags: 0, colour: 0 };
+  const tot = { lines: 0, clean: 0, strict: 0, unread: 0, glyphs: 0, fails: 0, frags: 0, colour: 0, unproven: 0 };
   const p = [], pms = [];                              // pms: CPU ms per page of `p`, in order (the speed work reads it; null = not read)
   for (let pno = 1; pno <= pages; pno++) {
     if (item.skip?.[pno]) { p.push({ pno, skipped: item.skip[pno] }); pms.push(null); continue; }
@@ -118,7 +118,7 @@ async function read(item, config, sets, bytes, doc) {
     if (pass) r.json.pass = pass;
     if (overBudget) r.json.budget = true;
     pms.push(pageMs());
-    for (const k of ['lines', 'glyphs', 'fails', 'frags', 'colour']) tot[k] += r.tot[k];
+    for (const k of ['lines', 'glyphs', 'fails', 'frags', 'colour', 'unproven']) tot[k] += r.tot[k];
     for (const L of r.json.lines) { if (L.unread) tot.unread++; else if (L.baseline !== undefined && !L.fails) { tot.clean++; if (!L.residual) tot.strict++; } }
     p.push(slimPage(r.json));
   }
