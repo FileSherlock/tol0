@@ -16,6 +16,7 @@
     "synth:check": "node synth/build.mjs --check",
     "read": "node tools/blind-read.mjs",
     "bulk": "node tools/bulk.mjs",
+    "lookup:baseline": "node tools/lookup-baseline.mjs",
     "ladder": "node tools/ladder-bench.mjs",
     "rasterize": "node tools/rasterize-mupdf.mjs",
     "glyphs": "node tools/export-glyphs.mjs",
