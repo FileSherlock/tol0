@@ -28,11 +28,11 @@ export const BASELINE = join(REPO, 'docs', 'lookup', 'baseline.json');
 export const FULL = join(REPO, 'gate-out', 'lookup', 'baseline.full.json');
 const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 16);
 
-/** what a report rests on: revision, machine, library */
+/** what a report rests on: revision (and whether the files had moved on from it), machine, library */
 export function provenance() {
   const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8' }).trim();
   const have = readBundle().dir;
-  return { revision: git('rev-parse', 'HEAD'), reader: Object.fromEntries(['ocr-engine', 'blindocr'].map(f => [f + '.js', sha(join(REPO, 'engine', f + '.js'))])),
+  return { revision: git('rev-parse', 'HEAD'), uncommitted: git('status', '--porcelain', '--', 'engine', 'tools') !== '', reader: Object.fromEntries(['ocr-engine', 'blindocr'].map(f => [f + '.js', sha(join(REPO, 'engine', f + '.js'))])),
     node: process.version, cpu: cpus()[0].model, threads: cpus().length, memoryGB: Math.round(totalmem() / 2 ** 30),
     bundle: sha(BUNDLE_PATH), registrySets: SETS.length, setsHere: rosterHere(), setsAbsent: SETS.map(([n]) => n).filter(n => !have.has(n)) };
 }

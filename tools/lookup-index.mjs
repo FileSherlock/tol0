@@ -101,19 +101,22 @@ export function ensureIndex({ dir = INDEX_DIR, force = false, bundle = readBundl
 }
 
 /**
- * loadIndex({ tier }) → an index ready for Lookup.scan, or null when
- * none is built. A set whose rasters are no longer the ones it was built from
- * stops the load.
+ * loadIndex({ tier }) → an index ready for Lookup.scan, or null when none is
+ * built. One that is not the library as it is now stops the load: another
+ * roster (a font added since would silently never be searched), other rasters
+ * of a set, or a chunk file that is not the one the manifest names.
  */
 export function loadIndex({ dir = INDEX_DIR, tier = 1, bundle = readBundle() } = {}) {
   const m = readManifest(dir);
   if (!m || m.version !== Lookup.PARAMS.version) return null;
-  const { chunks } = m.tiers.find(t => t.tier === tier);
-  for (const c of chunks) for (const n of c.sets) {
-    const d = bundle.dir.get(n);
-    if (!d || sha(bundle.buf.subarray(d.off, d.off + d.len)) !== m.sets[n].rasters) throw new Error(`the index was built from other rasters of ${n} — run: node tools/lookup-index.mjs`);
-  }
-  return Lookup.joinChunks(chunks.map(c => Lookup.unpack(readFileSync(join(dir, c.file)))), chunks.map(c => c.sets), bundle.buf, n => bundle.dir.get(n).off, n => bundle.dir.get(n));
+  const stale = why => { throw new Error(`the lookup index ${why} — run: node tools/lookup-index.mjs`); };
+  const { chunks } = m.tiers.find(t => t.tier === tier), has = chunks.flatMap(c => c.sets), want = tiers(bundle).find(t => t.tier === tier).sets;
+  const added = want.filter(n => !has.includes(n)), gone = has.filter(n => !want.includes(n));
+  if (added.length || gone.length) stale('is of another library:' + (added.length ? ` lacks ${added.join(', ')}` : '') + (gone.length ? ` still holds ${gone.join(', ')}` : ''));
+  if (has.some((n, i) => n !== want[i])) stale('has the sets in another order');
+  for (const n of has) { const d = bundle.dir.get(n); if (sha(bundle.buf.subarray(d.off, d.off + d.len)) !== m.sets[n].rasters) stale(`was built from other rasters of ${n}`); }
+  const files = chunks.map(c => { const f = join(dir, c.file); if (!existsSync(f)) stale(`lacks its file ${c.file}`); const b = readFileSync(f); if (sha(b) !== c.hash) stale(`has a damaged file ${c.file}`); return b; });
+  return Lookup.joinChunks(files.map(Lookup.unpack), chunks.map(c => c.sets), bundle.buf, n => bundle.dir.get(n).off, n => bundle.dir.get(n));
 }
 
 /** a bundle put together from .npz files, for a clone without glyphs.bin: { buf, dir } as readBundle gives it */

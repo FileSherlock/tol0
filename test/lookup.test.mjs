@@ -7,7 +7,8 @@
 // name where a document or a set is missing.
 import test from 'node:test';
 import assert from 'node:assert';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -17,11 +18,14 @@ import { PROVENANCE, SETS } from '../tools/glyph-registry.mjs';
 import { BUNDLE_PATH, readBundle } from '../tools/glyph-bundle.mjs';
 import { loadSet } from '../tools/read-core.mjs';
 import { build, bundleFrom, ensureIndex, loadIndex, memoryIndex } from '../tools/lookup-index.mjs';
-import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, evenGrays, freeSet, twoInks, underBar } from '../tools/lookup/cases.mjs';
+import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, draw, eitherLetter, evenGrays, freeSet, mostlyHidden, twoInks, underBar } from '../tools/lookup/cases.mjs';
 import { PAGES, missing, openPage } from '../tools/lookup/pages.mjs';
 import { readCertified } from '../tools/lookup/readers.mjs';
 import { readLookup } from '../tools/lookup/read.mjs';
-import { diff, records, rowOf, score } from '../tools/lookup/compare.mjs';
+import { diff, digest, records, rowOf, score } from '../tools/lookup/compare.mjs';
+import { openSink } from '../tools/bulk/sink.mjs';
+import { count, run as compareOne } from '../tools/bulk/job-compare.mjs';
+import { addUp } from '../tools/lookup-report.mjs';
 
 const Lookup = createRequire(import.meta.url)('../engine/lookup.js');
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,6 +62,13 @@ test('index: what is written is what is loaded; a font added at the end rebuilds
     const other = { buf: Buffer.from(bundle.buf), dir: bundle.dir }; other.buf[other.buf.length - 1] ^= 1;
     assert.throws(() => loadIndex({ dir, bundle: other }), /other rasters/);
     assert.strictEqual(build({ bundle: other, old: a.manifest, dir }).reused, 0);
+    // another library than the one it was built from: a font more, a font fewer
+    assert.throws(() => loadIndex({ dir, bundle: bundleFrom(FREE.slice(0, 7)) }), new RegExp(`lacks ${FREE[6]}.*run: node tools/lookup-index`));
+    assert.throws(() => loadIndex({ dir, bundle: bundleFrom(FREE.slice(0, 5)) }), new RegExp(`still holds ${FREE[5]}`));
+    // a chunk file that is not the one the manifest names
+    const file = join(dir, a.manifest.tiers[0].chunks[0].file), bytes = readFileSync(file); bytes[bytes.length - 8] ^= 1; writeFileSync(file, bytes);
+    assert.throws(() => loadIndex({ dir, bundle }), /damaged file/);
+    rmSync(file); assert.throws(() => loadIndex({ dir, bundle }), /lacks its file/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -69,7 +80,7 @@ test('index: the persisted index is current and every set of the bundle is in it
 
 // the work ends within its limit, and no line comes out clean with other letters than the reader finds there knowing the font
 function bounded(r, known) {
-  assert.ok(r.report.checks < Lookup.LIMITS.maxChecks * 1.1 && r.report.fonts.length <= Lookup.LIMITS.maxSets);
+  assert.ok(r.report.checks <= Lookup.LIMITS.maxChecks && r.report.fonts.length <= Lookup.LIMITS.maxSets);
   const at = new Map(known.filter(l => !l.unread).flatMap(l => l.glyphs.map(g => [rowOf(l) + '|' + g[1], g[0]])));
   for (const l of records(r.lines)) if (!l.unread && l.clean) for (const g of l.glyphs) assert.strictEqual(at.get(rowOf(l) + '|' + g[1]) ?? g[0], g[0], l.text);
 }
@@ -104,6 +115,55 @@ test('under a bar: a letter only the shortlist finds unique is not claimed', asy
   assert.strictEqual(records(lines).find(r => r.baseline === c.row).text.replace(/\s+/g, ' '), 'From: <office>');
 });
 
+// Hand-made pictures, two sets of one size. `Y` is `X` with other ink everywhere
+// but in its last two columns; only `a` has pictures at the ½-row phase, where a
+// picture is the whole-row one a row further down.
+function twoSets() {
+  const X = [90, 200, 40, 170, 60, 30, 150, 220, 110, 80, 250, 120, 70, 210, 140, 20], Y = X.map((v, i) => (i % 4 < 2 ? 255 - v : v)), W = X.map((v, i) => (i === 15 ? 21 : v));
+  const buf = Uint8Array.from([...X, ...Y, ...W]), glyph = (ch, off, ph) => ({ off, cp: ch.codePointAt(0), ph: ph << 2, dx: 0, dy: ph ? -3 : -4, w: 4, h: 4 });
+  const sets = [{ name: 'a', glyphs: [glyph('X', 0, 0), glyph('X', 0, 1), glyph('W', 32, 0)] }, { name: 'b', glyphs: [glyph('Y', 16, 0)] }];
+  return { X, Y, ix: Lookup.joinChunks([Lookup.buildChunk(sets, (i, g) => buf.subarray(g.off, g.off + g.w * g.h))], [['a', 'b']], buf, () => 0, () => ({ sizePx: 16 })) };
+}
+
+test('under a bar: rivals are asked in both row phases, whichever the line was read in', () => {
+  const { X, Y, ix } = twoSets(), w = 20, h = 12, at = (x, y) => (4 + y) * w + 6 + x;             // both stand on row 8
+  for (const drawn of [X, Y]) for (const hide of [2, 0]) {
+    const gray = new Uint8Array(w * h).fill(255), mask = new Uint8Array(w * h);
+    drawn.forEach((v, i) => { gray[at(i % 4, i >> 2)] = v; });
+    for (let y = 0; y < 4; y++) for (let x = 0; x < hide; x++) { gray[at(x, y)] = 0; mask[at(x, y)] = 2; }
+    const accept = (i, p) => gray[i] === p, line = (baseline, phy, ch, font) => ({ baseline, phy, font, glyphs: [{ ch, pen: 6, adv: 4 }] });
+    const ask = (...l) => { const L = line(...l); return Lookup.rivalsAtBar(ix, { w, h, gray }, mask, accept, L, L.glyphs[0]); };
+    if (!hide) { assert.strictEqual(ask(8, 0, drawn === X ? 'X' : 'Y', drawn === X ? 'a' : 'b'), null, 'nothing hidden, nothing to ask'); continue; }
+    assert.deepStrictEqual(ask(8, 0, 'X', 'a'), ['Y']);
+    assert.deepStrictEqual(ask(7, .5, 'X', 'a'), ['Y'], 'b has no picture at this phase, and is a rival all the same');
+    assert.deepStrictEqual(ask(8, 0, 'Y', 'b'), ['X']);
+  }
+});
+
+test('under a bar: the line above does not decide which letter is claimed', { skip: ['arial16', 'nimbusromilin1024'].some(n => !have.has(n)) ? 'needs arial16 and nimbusromilin1024' : false }, async () => {
+  const ix = memoryIndex(readBundle(), ['arial16', 'nimbusromilin1024']), sets = loadSet;
+  for (const above of [false, true]) {
+    assert.deepStrictEqual(eitherLetter({ sets, above }).page.gray, eitherLetter({ sets, above, other: true }).page.gray, 'the page does not say which was drawn');
+    const { lines, report } = await Lookup.readPage(ix, eitherLetter({ sets, above }).page, { sets });
+    assert.strictEqual(report.refusedUnderBars, 1);
+    assert.ok(lines.every(L => !L.glyphs.some(g => g.clip)));
+  }
+});
+
+test('beside a bar: a letter half or more visible stays, and the line says what else it could be', async () => {
+  const make = text => draw([{ font: 'nimbusrom1024', text, x: 60, y: 68 }, { font: 'nimbusrom1024', text: 'the office of the list', x: 60, y: 110 }]), c = make('Alone');
+  const { mask } = Engine.detectObjects(c.page), L = (await Engine.readPage(c.page, [freeSet('nimbusrom1024')], { tol: 0 })).lines[0], A = L.glyphs[0];
+  const ask = () => Lookup.rivalsAtBar(freeIndex(), c.page, mask, (i, p) => c.page.gray[i] === p, L, A);
+  assert.strictEqual(ask(), null);
+  for (let y = 50; y < 59; y++) mask.fill(2, y * c.page.w + 55, y * c.page.w + 80);                 // over the letter's tip: an accent could stand there
+  assert.ok(['À', 'Á', 'Ä'].every(ch => ask().includes(ch)) && !ask().includes('A'));
+});
+
+test('ink under a bar is no evidence for a font', async () => {
+  const c = mostlyHidden(), r = await readFree(c);
+  assert.deepStrictEqual(r.report.fonts, []);
+});
+
 test('rows closer than a letter is tall: read with a taller window', async () => {
   const c = closeRows(), alone = await Engine.readPage({ ...c.page }, [freeSet('nimbussanslin1023')], { tol: 0 });
   assert.ok(score(records(alone.lines)).fails > 0, 'the plain read leaves marks here');
@@ -118,6 +178,13 @@ test('dashes: the line says that – could be — and the other way round, and c
   assert.strictEqual(L.identity, 'AMBIGUOUS');
   assert.deepStrictEqual(L.ambiguous.map(a => [a.ch, a.also]).map(([ch, also]) => [ch, ...also].sort().join('')), ['–—', '–—']);
   assert.ok(lines.every(l => !/UNIQUE/.test(l.identity)));
+});
+
+test('twins: of two versions of Times that explain the same letters, the one that reads the rest is found', { skip: lacks('email p1', 'times16', 'tnr8_16') }, async () => {
+  const p = page('email p1'), { page: pg, quant } = await openPage(p), was = records((await Engine.readPage(pg, [loadSet('times16')], { tol: 0, quant })).lines);
+  const { lines, report } = await readLookup(p), [f] = report.fonts;
+  assert.ok([['times16', 'tnr8_16'], ['tnr8_16', 'times16']].some(([a, b]) => f.set === a && f.twins.includes(b)), JSON.stringify(report.fonts));
+  assert.strictEqual(diff(was, records(lines)).lost, 0);
 });
 
 // ---- withheld fonts: bounded, honest ----
@@ -144,10 +211,62 @@ for (const w of WITHHELD) test(`withheld: ${w.id} without ${w.font} costs bounde
 test('a page over its work limit says so', async () => {
   const r = await readFree(DRAWN[0].make(), { limits: { maxChecks: 5 } });
   assert.strictEqual(r.report.search, 'BUDGET_EXHAUSTED');
+  assert.strictEqual(r.report.checks, 5);
+  // …inside one row of pixels too: a page of two rows, one pattern of the library all along it
+  const ix = memoryIndex(bundleFrom(['nimbusrombd1024'])), [a, b, d, e] = ix.tT;
+  const strip = { w: 256, h: 2, gray: Uint8Array.from({ length: 512 }, (_, i) => (i < 256 ? (i % 2 ? a : b) : (i % 2 ? d : e))) };
+  const s = Lookup.scan(ix, strip, { limits: { maxChecks: 5 } });
+  assert.deepStrictEqual([s.checks, s.exhausted], [5, true]);
+  const all = Lookup.scan(ix, strip), just = Lookup.scan(ix, strip, { limits: { maxChecks: all.checks } });
+  assert.deepStrictEqual([all.exhausted, just.exhausted], [false, false], 'a limit just met cut nothing off');
+});
+
+test('a font left out by a limit: its rows say the search was cut short, not that the font is unknown', async () => {
+  const ix = memoryIndex(bundleFrom(['nimbusrom1024', 'dejavuserif786'])), r = await Lookup.readPage(ix, twoInks().page, { sets: freeSet, limits: { maxSets: 1 } });
+  assert.deepStrictEqual([r.report.search, r.report.cut], ['BUDGET_EXHAUSTED', 1]);
+  assert.ok(r.report.regions.length > 0 && r.report.regions.every(g => g.reason === 'BUDGET_EXHAUSTED'));
+});
+
+// ---- counting ----
+
+test('a line with ink left over is not certified: not in the counts, not in the saved baseline', () => {
+  const line = residual => ({ baseline: 10, phy: 0, text: 'a', fails: 0, failCols: [], residual, clean: !residual, glyphs: [['a', 1]] });
+  const [a, b] = [0, 1].map(r => [line(r)]);
+  assert.deepStrictEqual([count(a), count(b)].map(s => [s.whole, s.clean, s.unmarkedWhole, s.unmarked]), [[true, 1, true, 1], [false, 0, true, 1]]);
+  assert.strictEqual(diff(a, b).lost, 1);
+  const [x, y] = [digest(a), digest(b)];
+  assert.notStrictEqual(x.certificate, y.certificate);
+  assert.deepStrictEqual({ ...x, certificate: 0 }, { ...y, certificate: 0 });
+});
+
+test('a document is compared with the read of the same bytes, not of the same name', async () => {
+  const path = join(REPO, 'synth', 'out', 'email.pdf');
+  await assert.rejects(compareOne({ path, name: 'email.pdf', v1: { name: 'email.pdf', sha: 'another file', p: [] } }, {}, {}), /not the file/);
+});
+
+test('the second look with every font stops at its time, and a row it did not finish is not counted', async () => {
+  // the memo without its fonts in the index: every row is left open, and the plain reader has them
+  const path = join(REPO, 'synth', 'out', 'memo.pdf'), roster = JSON.parse(readFileSync(path.replace('.pdf', '.answer.json'), 'utf8')).read.sets;
+  const sha = createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 16);
+  const v1 = { name: 'memo.pdf', sha, pages: 1, p: [{ pno: 1, lines: [] }], pms: [0] }, ctx = { index: memoryIndex(bundleFrom(['dejavuserif786'])), sets: freeSet, roster, without: [], unions: new Map() };
+  const look = async recallS => (await compareOne({ path, v1 }, { recallS }, ctx)).p[0].all;
+  const none = await look(1e-6), all = await look(60);
+  assert.deepStrictEqual([none.done, none.cut], [0, true]);
+  assert.ok(all.bands > 0 && all.done === all.bands && !all.cut && all.d.gained > 0, JSON.stringify({ ...all, d: 0 }));
+});
+
+test('the report counts a run whose parts were closed and compressed, each document once', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lookup-run-'));
+  try {
+    const sink = openSink(dir, { partBytes: 1 }), no = { v1: false, lk: false, eq: false };
+    sink.logRun({ job: 'compare', config: { glyphs: ['nimbus791'], recallS: 0 }, documents: 3, workers: 1, versions: { lookup: 'x' } });
+    for (const name of ['a', 'b', 'c', 'a']) sink.write(name, 'ok', 1, { name, pages: 1, right: no, rightUnmarked: no, p: [{ pno: 1, skipped: 'blank' }] }, []);
+    await sink.close();
+    assert.strictEqual(addUp(dir).documents, 3);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('a bilevel page is not looked up', async () => {
-  const { draw } = await import('../tools/lookup/cases.mjs');
   const r = await readFree(draw([{ font: 'nimbusrom1024', text: 'black and white', x: 30, y: 40 }], { Q: evenGrays(2) }));
   assert.strictEqual(r.report.levels, 2);
   assert.strictEqual(r.report.checks, 0);

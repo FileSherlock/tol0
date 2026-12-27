@@ -191,6 +191,7 @@ test('bulk read IS blind-read: same pages from a persistent worker, no raster ca
   assert.strictEqual(JSON.stringify(rec.p.map(expandPage)), JSON.stringify(cli));
   assert.strictEqual(rec.tot.fails, 0, 'a gate document with 0 □');
   assert.strictEqual(rec.tot.clean, rec.tot.lines);
+  assert.strictEqual(rec.tot.strict, rec.p.flatMap(P => P.lines).filter(L => L.baseline !== undefined && !L.fails && !L.residual).length, 'certified lines are counted apart from those merely without a □');
   // the ladder on a page the first rung reads whole: the same lines, and the record says which rung
   execFileSync(process.execPath, ['tools/bulk.mjs', 'read', '--list', list, '--out', join(dir, 'ladder'), '--glyphs', 'nimbus791', '--ladder', 'tol0', '--workers', '1', '--cap-gb', '0'], { cwd: REPO, stdio: 'ignore' });
   const lad = readRecords(join(dir, 'ladder')).get('EFTA00751637.pdf');

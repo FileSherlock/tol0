@@ -267,6 +267,7 @@ export function pageResult(pno, lines, objects) {
       ...(L.frags?.length ? { boxFrags: L.frags } : {}),
       ...(L.colourFails?.length ? { colourFails: L.colourFails } : {}),
       ...(L.struck ? { struck: L.struck } : {}),
+      ...(L.residual ? { residual: L.residual } : {}),       // ink no glyph explains: with it the line is not certified, □ or not
       glyphs: L.glyphs.map(g => g.clip ? [g.ch, g.pen, g.clip] : [g.ch, g.pen]) });   // 3rd = px under a redaction box
   }
   return { json: { pno, spaceAdv, objects, lines: jsonLines }, texts, tot };

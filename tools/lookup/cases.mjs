@@ -127,6 +127,28 @@ export function underBar() {
 }
 
 /**
+ * Under a bar the last column of Arial's `î` and of Nimbus Roman Italic's `ã`
+ * are the same pixels: which of the two was drawn (`other`) cannot be seen. The
+ * row of `+` above (`above`) changes no pixel of it, only the phase it is read
+ * in, and the italic has no pictures at that phase. Needs licensed sets.
+ */
+export function eitherLetter({ other = false, above = false, sets }) {
+  const [font, text, phase] = other ? ['nimbusromilin1024', 'ã', 0.25] : ['arial16', 'î', 0.75], right = 157;
+  const g = sets(font).byPhy.get(0).find(q => q.ch === text && q.phx === phase);
+  const c = draw([...(above ? [{ font: 'arial16', text: '+++++', x: 30, y: 40 }] : []), { font: 'arial16', text: 'From:', x: 12, y: 68 },
+    { font, text, x: right - g.dx - g.w + 1 + phase, y: 68 }, { font: 'arial16', text: 'office text', x: 180, y: 68 }], { w: 330, h: 120, sets });
+  for (let y = 50; y < 77; y++) c.page.gray.fill(0, y * c.page.w + 85, y * c.page.w + right);
+  return c;
+}
+
+/** A bold `t` with 25 of its 97 ink pixels beside a black bar, the rest under it. */
+export function mostlyHidden() {
+  const c = draw([{ font: 'nimbussansbdlin1536', text: 't', x: 150.75, y: 68 }], { w: 350, h: 130 });
+  for (let y = 42; y < 78; y++) c.page.gray.fill(0, y * c.page.w + 80, y * c.page.w + 156);
+  return c;
+}
+
+/**
  * Two columns whose rows stand 9 pixels apart. How far above a line the reader
  * looks is set by the tallest letter of the pool; with this font alone it
  * leaves four marks, with 2 pixels more none (EFTA00347949 p2).

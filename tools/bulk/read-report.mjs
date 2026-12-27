@@ -44,6 +44,9 @@ const bump = (m, k, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
 const top = (m, n = 12) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 const pct = (a, b) => (b ? (100 * a / b).toFixed(1) + ' %' : '–');
 
+/** a page status 'clean' whose lines leave no ink over either: certified, not only free of □ (records since 2026-12-27 say) */
+export const certified = P => pageStatus(P) === 'clean' && P.lines.every(L => !L.residual);
+
 export function pageStatus(P) {
   if (P.vector) return 'vector';
   if (P.skipped) return 'skipped';
@@ -56,13 +59,15 @@ export function pageStatus(P) {
 // ---- the read run ----
 const byName = new Map();                                  // last record of a name wins (sink.mjs)
 for await (const r of records(dir)) byName.set(r.name, r);
-const T = { docs: 0, right: 0, pages: 0, status: new Map(), rungs: new Map(), skipped: new Map(), budget: 0, rightRendered: 0, lines: 0, clean: 0, unread: 0, glyphs: 0, fails: 0, fonts: new Map() };
+const T = { docs: 0, right: 0, pages: 0, status: new Map(), rungs: new Map(), skipped: new Map(), budget: 0, rightRendered: 0, strict: 0, strictPages: 0, strictRight: 0, lacksStrict: 0, lines: 0, clean: 0, unread: 0, glyphs: 0, fails: 0, fonts: new Map() };
 const perPage = new Map();                                 // name → [status per page, lines, clean, unread]
 for (const r of byName.values()) {
   T.docs++; T.lines += r.tot.lines; T.clean += r.tot.clean; T.unread += r.tot.unread; T.glyphs += r.tot.glyphs; T.fails += r.tot.fails;
+  if (r.tot.strict === undefined) T.lacksStrict++; else T.strict += r.tot.strict;
   const st = [];
   for (const P of r.p) {
-    const s = pageStatus(P); st.push({ n: P.pno, s, why: P.skipped, lines: 0, clean: 0, unread: 0 });
+    const s = pageStatus(P); st.push({ n: P.pno, s, why: P.skipped, cert: certified(P), lines: 0, clean: 0, unread: 0 });
+    if (st.at(-1).cert) T.strictPages++;
     T.pages++; bump(T.status, s); if (P.skipped) bump(T.skipped, P.skipped); if (P.budget) T.budget++; if (P.pass) bump(T.rungs, P.pass);
     for (const L of P.lines ?? []) {
       const e = st.at(-1);
@@ -70,7 +75,7 @@ for (const r of byName.values()) {
     }
   }
   perPage.set(r.name, st);
-  if (st.some(x => x.s === 'clean') && st.every(x => x.s === 'clean' || x.s === 'empty' || (x.s === 'skipped' && x.why === 'blank'))) T.right++;
+  if (st.some(x => x.s === 'clean') && st.every(x => x.s === 'clean' || x.s === 'empty' || (x.s === 'skipped' && x.why === 'blank'))) { T.right++; if (st.every(x => x.s !== 'clean' || x.cert)) T.strictRight++; }
   if (st.some(x => x.s === 'clean') && st.every(x => x.s === 'clean' || x.s === 'empty' || x.s === 'skipped')) T.rightRendered++;
 }
 
@@ -93,6 +98,8 @@ out.push('');
 out.push(`RIGHT AT TOLERANCE 0   documents ${T.right} of ${T.docs} (${pct(T.right, T.docs)}) · pages ${T.status.get('clean') ?? 0} of ${T.pages} (${pct(T.status.get('clean') ?? 0, T.pages)})` +
   ` · lines ${T.clean} of ${T.lines + T.unread} (${pct(T.clean, T.lines + T.unread)})`);
 out.push('pages                  ' + ['clean', 'tolerant', 'partial', 'unread', 'empty', 'vector', 'skipped'].map(k => `${k} ${T.status.get(k) ?? 0}`).join(' · '));
+out.push(T.lacksStrict ? `                       (${T.lacksStrict} documents were read before leftover ink was kept: how much of this is certified is not known)`
+  : `of that CERTIFIED       documents ${T.strictRight} · pages ${T.strictPages} · lines ${T.strict}: no □ and no ink left over; the rest have ink no glyph explains`);
 if (T.skipped.size || T.budget) out.push(`                       skipped: ${[...T.skipped].map(([k, v]) => `${k} ${v}`).join(' · ') || '–'} · pages that ran out their time budget: ${T.budget}`);
 const readable = T.pages - (T.status.get('skipped') ?? 0) - (T.status.get('vector') ?? 0);
 out.push(`of what is rendered text: documents right on every rendered page ${T.rightRendered} of ${T.docs} (${pct(T.rightRendered, T.docs)}) · pages ${T.status.get('clean') ?? 0} of ${readable} (${pct(T.status.get('clean') ?? 0, readable)})`);

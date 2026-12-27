@@ -173,10 +173,11 @@ const nameOf = p => (o.in && p.startsWith(o.in + '/') ? p.slice(o.in.length + 1)
 
 // ---------------- the job's config ----------------
 const config = {};
+let was = null;                                            // compare: the read it is held against, as its run.json has it
 if (cmd === 'compare') {
-  const was = JSON.parse(readFileSync(join(o.against, 'run.json'), 'utf8')).at(-1).config;
-  if (was.ladder !== 'tol0') die(`${o.against} was not read with --ladder tol0`);
-  config.glyphs = was.glyphs; config.recallS = o.recall ?? 0; config.parts = !!o.parts;
+  was = JSON.parse(readFileSync(join(o.against, 'run.json'), 'utf8')).at(-1);
+  if (was.config.ladder !== 'tol0') die(`${o.against} was not read with --ladder tol0`);
+  config.glyphs = was.config.glyphs; config.recallS = o.recall ?? 0; config.parts = !!o.parts;
 }
 if (cmd === 'read') {
   const reg = await import('./glyph-registry.mjs');
@@ -195,10 +196,15 @@ if (cmd === 'read') {
 const sink = openSink(o.out);
 let items = paths.filter(p => !sink.done.has(nameOf(p))).map(p => { const bytes = statSync(p).size; return { name: nameOf(p), path: p, bytes, big: bytes > o.bigMB * 1048576 }; });
 const skipped = paths.length - items.length;
+let unmatched = [];
 if (cmd === 'compare') {                                   // each document with the record it is compared with
   const want = new Map(items.map(it => [it.name, it]));
   for await (const r of streamRecords(o.against)) { const it = want.get(r.name); if (it) it.v1 = r; }
+  // The names are only names: job-compare checks the bytes against the saved read's hash.
+  unmatched = items.filter(it => !it.v1).map(it => it.name);
+  if (unmatched.length) console.error(`${unmatched.length} of the selected documents are not in ${o.against} and are left out: ${unmatched.slice(0, 5).join(', ')}${unmatched.length > 5 ? ', …' : ''}`);
   items = items.filter(it => it.v1);
+  if (items.some(it => it.v1.tot?.strict === undefined)) die(`${o.against} was read before leftover ink was kept (tot.strict): its clean lines cannot be told from certified ones — read it again`);
 }
 // the inventory's word on each page: what is not rendered text is not read
 let notText = 0;
@@ -227,9 +233,9 @@ const guard = [JOBS[cmd], join(HERE, 'bulk', 'worker.mjs'), join(HERE, 'rasteriz
 sink.logRun({ job: cmd, started: new Date().toISOString(), host: hostname(), node: process.version, workers: o.workers,
   limits: { nice: o.nice, maxRssMB: o.maxRssMB, minFreeGB: o.minFreeGB, bigMB: o.bigMB, capGB: process.env.TOL0_BULK_SCOPED ? o.capGB : 0 },
   source: o.in ?? o.list, selection: { sample: o.sample || undefined, seed: o.sample ? o.seed : undefined, limit: o.limit || undefined, shard: o.shard?.join('/') },
-  documents: paths.length, alreadyDone: skipped, config,
+  documents: paths.length, alreadyDone: skipped, ...(cmd === 'compare' ? { unmatched } : {}), config,
   versions: { job: sha(JOBS[cmd]), engine: sha(join(REPO, 'engine', 'ocr-engine.js')), readCore: sha(join(HERE, 'read-core.mjs')),
-    ...(cmd === 'compare' ? { lookup: sha(join(REPO, 'engine', 'lookup.js')) } : {}),
+    ...(cmd === 'compare' ? { lookup: sha(join(REPO, 'engine', 'lookup.js')), index: sha(join(REPO, 'assets', 'glyphs', 'lookup', 'manifest.json')), compare: sha(join(HERE, 'lookup', 'compare.mjs')), against: was.versions } : {}),
     ...(reads && existsSync(bundle) ? { bundle: sha(bundle) } : {}) } });
 
 console.error(`${cmd}: ${paths.length} documents${skipped ? `, ${skipped} already done` : ''}, ${items.length} to go · ${o.workers} workers → ${o.out}`);

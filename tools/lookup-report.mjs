@@ -13,12 +13,14 @@
 // timed again here on the prototype's eight pages, so that its time and the
 // lookup's come from one process on one machine state.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBundle } from './glyph-bundle.mjs';
-import { FULL, provenance } from './lookup-baseline.mjs';
+import { BASELINE, FULL, provenance } from './lookup-baseline.mjs';
+import { readRecords } from './bulk/sink.mjs';
 import { INDEX_DIR, loadIndex, memoryIndex } from './lookup-index.mjs';
 import { FEW_GRAYS, evenGrays } from './lookup/cases.mjs';
 import { diff, digest, records, score } from './lookup/compare.mjs';
@@ -33,6 +35,7 @@ const r1 = x => Math.round(x * 10) / 10;
 const at = (xs, f) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * f))] : 0; };
 const spread = xs => ({ median: r1(at(xs, .5)), p95: r1(at(xs, .95)), max: r1(Math.max(...xs)), sum: r1(xs.reduce((a, b) => a + b, 0)) });
 const small = s => ({ lines: s.lines, clean: s.clean, unread: s.unread, glyphs: s.glyphs, fails: s.fails, whole: s.complete });
+const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 16);
 const turns = d => Object.fromEntries(['same', 'lost', 'gained', 'worse', 'better', 'letters', 'spacing', 'pens', 'font', 'baseline'].map(k => [k, d[k]]));
 
 // a process that has read nothing yet: the bundle, the index, the first page; then what building the index costs
@@ -53,7 +56,7 @@ async function measurePages() {
   if (!existsSync(FULL)) throw new Error('no saved v1 lines: node tools/lookup-baseline.mjs');
   const v1 = JSON.parse(readFileSync(FULL, 'utf8')), base = JSON.parse(readFileSync(join(REPO, 'docs', 'lookup', 'baseline.json'), 'utf8'));
   // the saved lines must be the ones the committed baseline counted
-  for (const p of here) for (const r of ['all', 'pool']) if (v1[p.id]?.[r] && digest(v1[p.id][r]).pens !== base.pages[p.id][r].hash.pens) throw new Error(`${p.id}: the saved v1 lines are not the committed baseline's`);
+  for (const p of here) for (const r of ['all', 'pool']) if (v1[p.id]?.[r] && JSON.stringify(digest(v1[p.id][r])) !== JSON.stringify(base.pages[p.id][r].hash)) throw new Error(`${p.id}: the saved v1 lines are not the committed baseline's`);
   const cold = JSON.parse(execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--cold'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n').at(-1));
   const ix = loadIndex(), unions = new Map(), look = async (p, o = {}) => { const { page, quant } = await openPage(p); return Lookup.readPage(ix, o.page ?? page, { quant, sets: setOf, unions, ...o }); };
   // ---- warm: every page three times, the middle one ----
@@ -102,21 +105,25 @@ async function measurePages() {
 
 // ---------------------------------------------------------------- corpus ----
 export function addUp(dir) {
-  const run = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')).at(-1), docs = new Map();
-  for (const f of readdirSync(dir).filter(f => /^part-\d+\.jsonl$/.test(f)).sort()) for (const l of readFileSync(join(dir, f), 'utf8').split('\n')) if (l) { const r = JSON.parse(l); docs.set(r.name, r); }
+  // a run resumed is several starts: what each ran is said, and whether they ran the same
+  const runs = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')), run = runs.at(-1), docs = readRecords(dir), of = r => JSON.stringify([r.versions, r.config]);
   const status = {}; for (const l of readFileSync(join(dir, 'done.tsv'), 'utf8').split('\n')) { const c = l.split('\t'); if (c[0]) status[c[1]] = (status[c[1]] ?? 0) + 1; }
   const inRoster = new Set(BULK_ROSTER), add = (m, k, n = 1) => { m[k] = (m[k] ?? 0) + n; };
-  const out = { selection: { documents: run.documents, workers: run.workers, glyphs: run.config.glyphs.length }, status, documents: docs.size, pages: 0, read: 0, notText: {}, right: { v1: 0, lookup: 0, sameFonts: 0, gained: [], lost: [] } };
-  const sum = {}, cpu = { v1: [], lookup: [], sameFonts: [] }, project = [], lines = { lookup: {}, sameFonts: {} }, extra = {}, reasons = {}, search = {}, won = {}, parts = {}, nFonts = [], lostBy = {}, recall = { documents: 0, bands: 0, done: 0, lookupClean: 0, allClean: 0, gained: 0, gainedLong: 0, fonts: {} };
+  const out = { run: { started: runs.map(r => r.started), node: run.node, versions: run.versions, sameThroughout: runs.every(r => of(r) === of(run)) },
+    selection: { documents: run.documents, unmatched: run.unmatched?.length ?? 0, workers: run.workers, glyphs: run.config.glyphs.length }, status, documents: docs.size, pages: 0, read: 0, notText: {}, right: { v1: 0, lookup: 0, sameFonts: 0, gained: [], lost: [] },
+    rightUnmarked: { v1: 0, lookup: 0, sameFonts: 0 }, bars: { refused: 0, refusedDocuments: 0, ambiguous: 0, ambiguousDocuments: 0 } };
+  const sum = {}, cpu = { v1: [], lookup: [], sameFonts: [] }, project = [], lines = { lookup: {}, sameFonts: {} }, extra = {}, reasons = {}, search = {}, won = {}, parts = {}, nFonts = [], lostBy = {}, recall = { limitS: run.config.recallS, documents: 0, cut: 0, cpuMaxMs: 0, bands: 0, done: 0, lookupClean: 0, allClean: 0, gained: 0, gainedLong: 0, fonts: {} };
   const worse = [];
   for (const d of docs.values()) {
     if (d.right.v1) out.right.v1++; if (d.right.lk) out.right.lookup++; if (d.right.eq) out.right.sameFonts++;
     if (d.right.lk && !d.right.v1) out.right.gained.push(d.name); if (d.right.v1 && !d.right.lk) out.right.lost.push(d.name);
+    if (d.rightUnmarked.v1) out.rightUnmarked.v1++; if (d.rightUnmarked.lk) out.rightUnmarked.lookup++; if (d.rightUnmarked.eq) out.rightUnmarked.sameFonts++;
+    for (const [k, f] of [['refused', 'refusedUnderBars'], ['ambiguous', 'ambiguousUnderBars']]) { const n = d.p.reduce((n, p) => n + (p.lk?.[f] ?? 0), 0); out.bars[k] += n; if (n) out.bars[k + 'Documents']++; }
     for (const p of d.p) {
       out.pages++;
       if (!p.v1) { add(out.notText, p.skipped ?? 'vector'); continue; }
       out.read++;
-      for (const [k, m] of [['v1', 'v1'], ['lookup', 'lk'], ['sameFonts', 'eq']]) { const s = sum[k] ??= { whole: 0 }; for (const f of ['lines', 'clean', 'unread', 'glyphs', 'fails']) add(s, f, p[m][f]); if (p[m].whole) s.whole++; cpu[k].push(p[m].cpu); }
+      for (const [k, m] of [['v1', 'v1'], ['lookup', 'lk'], ['sameFonts', 'eq']]) { const s = sum[k] ??= { whole: 0, unmarkedWhole: 0 }; for (const f of ['lines', 'clean', 'unmarked', 'unread', 'glyphs', 'fails', 'residual']) add(s, f, p[m][f]); if (p[m].whole) s.whole++; if (p[m].unmarkedWhole) s.unmarkedWhole++; cpu[k].push(p[m].cpu); }
       if (p.v1.budget) add(out, 'v1OverBudget');
       if (p.lk.ms.project > 1) project.push(p.lk.ms.project);
       for (const [k, m] of [['lookup', 'dLk'], ['sameFonts', 'dEq']]) for (const [f, n] of Object.entries(turns(p[m]))) add(lines[k], f, n);
@@ -128,7 +135,7 @@ export function addUp(dir) {
       for (const [k, n] of Object.entries(p.lk.won)) add(won, k, n);
       add(search, p.lk.levels < Lookup.LIMITS.minLevels ? 'NOT_LOOKED_UP' : p.lk.search); nFonts.push(p.lk.fonts.length);
       if (p.parts) for (const [k, x] of Object.entries(p.parts)) { const q = parts[k] ??= { clean: 0, unread: 0, glyphs: 0, fails: 0, whole: 0, lost: 0, gained: 0, ms: 0 }; for (const f of ['clean', 'unread', 'glyphs', 'fails', 'ms']) q[f] += x[f]; if (x.whole) q.whole++; q.lost += x.d.lost; q.gained += x.d.gained; }
-      if (p.all) { const g = p.all.d.changes.filter(c => c.kind === 'gained' && c.now); recall.documents++; recall.bands += p.all.bands; recall.done += p.all.done; recall.lookupClean += p.all.lk.clean; recall.allClean += p.all.all.clean; recall.gained += g.length; recall.gainedLong += g.filter(c => c.now[2].replace(/\s/g, '').length >= 3).length; for (const c of g) add(recall.fonts, c.now[0]); }
+      if (p.all) { const g = p.all.d.changes.filter(c => c.kind === 'gained' && c.now); recall.documents++; if (p.all.cut) recall.cut++; recall.cpuMaxMs = Math.max(recall.cpuMaxMs, p.all.cpu); recall.bands += p.all.bands; recall.done += p.all.done; recall.lookupClean += p.all.lk.clean; recall.allClean += p.all.all.clean; recall.gained += g.length; recall.gainedLong += g.filter(c => c.now[2].replace(/\s/g, '').length >= 3).length; for (const c of g) add(recall.fonts, c.now[0]); }
     }
   }
   for (const k of Object.keys(lostBy)) lostBy[k] = Math.round(lostBy[k]);
@@ -142,9 +149,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
   const was = existsSync(COMPARISON) ? JSON.parse(readFileSync(COMPARISON, 'utf8')) : {}, { setsHere, ...from } = provenance();
   const out = { report: 'font lookup against the v1 reader', limits: Lookup.LIMITS, params: Lookup.PARAMS, measured: was.measured, corpus: was.corpus };
-  const stamp = () => ({ made: new Date().toISOString(), ...from, sets: setsHere.length });
+  // what was measured here is this checkout's; a corpus run says itself what it ran (addUp: run)
+  const stamp = () => ({ made: new Date().toISOString(), ...from, sets: setsHere.length,
+    files: { lookup: sha(join(REPO, 'engine', 'lookup.js')), index: sha(join(INDEX_DIR, 'manifest.json')), baseline: sha(BASELINE) } });
   if (!argv.includes('--only-bulk')) out.measured = { ...stamp(), ...await measurePages() };
-  if (opt('--bulk')) out.corpus = { ...stamp(), ...addUp(resolve(opt('--bulk'))) };
+  if (opt('--bulk')) out.corpus = { made: new Date().toISOString(), ...addUp(resolve(opt('--bulk'))) };
   writeFileSync(COMPARISON, JSON.stringify(out, null, 1) + '\n');
   const { perPage, ...head } = out.measured ?? {}; void perPage;
   console.log(JSON.stringify({ measured: argv.includes('--only-bulk') ? undefined : head, corpus: opt('--bulk') ? { ...out.corpus, pagesThatLost: out.corpus.pagesThatLost.length } : undefined }, null, 1));

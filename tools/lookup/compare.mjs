@@ -45,6 +45,7 @@ export const digest = recs => ({
   letters: h(recs.map(letters).join('\n')),
   pens: h(recs.map(r => (r.unread ? `unread ${r.top}` : rowOf(r) + ' ' + pens(r))).join('\n')),
   fails: h(recs.map(r => (r.unread ? `unread ${r.top}` : rowOf(r) + ' ' + r.failCols.join(','))).join('\n')),
+  certificate: h(recs.map(r => (r.unread ? `unread ${r.top}` : `${rowOf(r)} ${r.residual} ${r.clean ? 'clean' : 'open'}`)).join('\n')),
 });
 
 /**
@@ -61,7 +62,7 @@ export function diff(a, b) {
   b.forEach((r, i) => { if (r.unread) return; const k = rowOf(r); if (!byRow.has(k)) byRow.set(k, []); byRow.get(k).push(i); });
   const used = new Set(), changes = [], n = { same: 0, lost: 0, gained: 0, worse: 0, better: 0, letters: 0, spacing: 0, pens: 0, font: 0, baseline: 0 };
   const note = (kind, row, was, now) => { n[kind]++; changes.push({ kind, row, was, now }); };
-  const brief = r => r && { text: r.text, fails: r.fails, font: r.font, baseline: r.baseline, phy: r.phy, clean: r.clean };
+  const brief = r => r && { text: r.text, fails: r.fails, residual: r.residual, font: r.font, baseline: r.baseline, phy: r.phy, clean: r.clean };
   for (const r of a) {
     if (r.unread) continue;
     const row = rowOf(r), at = (byRow.get(row) ?? []).filter(i => !used.has(i));
