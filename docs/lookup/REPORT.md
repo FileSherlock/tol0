@@ -2,11 +2,11 @@
 
 Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. Three parts came later the same day: the
+The lookup still runs separately. Four parts came later the same day: the
 [second tier](#more-sizes-the-second-tier) with more sizes, the
 [bar check](#letters-at-a-redaction-bar), and the reader's own rules for
-[links and bars](#links-and-bars-on-the-common-e-mail-page). Everything else describes
-the first tier.
+[links and bars](#links-and-bars-on-the-common-e-mail-page) and for
+[short quote bars](#short-quote-bars). Everything else describes the first tier.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -31,6 +31,8 @@ at the end.
 - **Two of three common e-mails are now certified in full:** 190 → 281 of 426 documents in a
   random sample no rule had seen, 45 → 66 %. The links were a palette effect, the bars
   faults in the reader. Some earlier certificates were wrong and are gone.
+- **Short quote bars are cleaned off the page** before it is read. In another sample no rule had seen, 550 →
+  573 of 873 common e-mails are certified in full. No line is lost and no letter changed.
 
 ## The 300 documents
 
@@ -125,7 +127,42 @@ Which style of which family a size turns up in is chance: in the fresh sample 74
 the 364 sets read something, 35 of them in a single document. So every family has
 the whole row.
 
-### What it costs
+### Short quote bars
+
+A gray bar beside one or two quoted lines was too short to be known as a line and left a □ on
+each. It is now removed in the page cleanup, with the longer ones, before any row is
+searched. What makes a stroke a bar and never a letter: [LAWS §15](../LAWS.md#15-a-short-gray-stroke-is-a-quote-bar-when-it-is-all-a-bar-is).
+
+"Before" is the code of the section above. Documents whose main font is Times New Roman at 16 px:
+
+| sample | documents | certified in full, before | after | lines certified, before | after |
+|---|---:|---:|---:|---:|---:|
+| first (seed 5077) | 866 | 582 | 610 | 27,929 | 27,973 |
+| second (6113) | 871 | 584 | 606 | 28,959 | 28,995 |
+| third (7919) | 426 | 281 | 295 | 14,330 | 14,359 |
+| fourth (8111) | 852 | 577 | 598 | 27,550 | 27,594 |
+| **last (9241), read only with the finished code** | 873 | 550 | **573** | 30,408 | 30,454 |
+
+*All fonts,* the five samples together: 3,278 → 3,390 of 5,771 documents certified in full. The number of
+documents with nothing certified stays the same in each. (The main font is taken from the run
+before; three borderline documents are why the first row starts six lines higher than the table above ends.)
+
+- **Nothing lost.** In all five samples no certified line is gone and no letter of one changed. 215 lines
+  are new. 55 others, mostly `On … wrote:` right above a bar, had a baseline half a pixel off and now
+  agree with their page. One line has another name for the same font.
+- **The fourth sample was meant as the confirmation** and gave 595. It also showed three bars the rule missed at
+  redactions. They were added (598), so a new sample was drawn. In the first three the
+  addition masks only lines of tables and drawings, and the reading stays the same.
+- **Time:** the 74 pages with such a bar in the last two samples took 57 s in place of 68, the median page
+  a quarter less. They are too few to show in the total: 3,888 → 3,860 s, both versions
+  side by side under the same load.
+- **One line reads less.** In EFTA00493731 the comma of `вт,` touches a Cyrillic letter the fonts lack. It was
+  read and is now part of that letter's □. The line was not certified before either.
+- **Left as they are:** blue or dark bars two pixels wide, in 3 of 1,913 documents.
+
+The gate is byte-identical on all 14 entries.
+
+## What it costs
 
 | | first tier | second tier |
 |---|---:|---:|
@@ -365,7 +402,8 @@ See [how to read the warning](../LAWS.md#8-redaction-boxes-a-black-body-and-edge
 
 ## Noticed on the way
 
-- A quote bar beside a mail is read as letters (EFTA00562609 p1).
+- A blue quote bar, two pixels wide, is read as `I` (EFTA00562609 p1). Gray ones no longer are:
+  [short quote bars](#short-quote-bars).
 - A letter crossing an underline seemed to be off by one gray value in one pixel. It was the
   palette step, not the underline: [see above](#links-and-bars-on-the-common-e-mail-page).
 - How far above a row the reader looks depends on the tallest font in the pool, so
