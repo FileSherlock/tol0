@@ -5,16 +5,23 @@ Measured on 27 December 2026, branch `v2-lookup`. The numbers come from
 current reader before any change. The lookup runs beside the reader. Nothing a
 user sees has changed.
 
+**Corrected the same day after a review.** The first version counted a line as
+clean when it had no □, even if ink was left over that no letter explains. Below,
+"certified" means neither; the old count is given beside it. What else changed is
+at the end.
+
 ## In short
 
 - **Same text, a fraction of the time.** On 299 documents (541 rendered
-  pages) the lookup gets 116 documents fully right, the current bulk reader
-  114. It needs 7 minutes of CPU time in place of 120 minutes: 16 times less.
+  pages) the lookup certifies 91 documents in full, the current bulk reader
+  88. It needs 9 minutes of CPU time in place of 134 minutes: 15 times less.
 - **It puts the right fonts together by itself.** On the 29 test pages its
   automatic pools lose no line against the hand-made, certified pools, and read
   a few more.
-- **It misses almost nothing the library can read.** Rows it left open were read
-  again with all 127 fonts: 1,260 rows, one more clean line.
+- **It misses almost nothing the library can read.** Of the rows it left
+  open, 977 were read again with all 127 fonts: 2 of them certified
+  that way, and those because less of the row is read. (274 more rows were not reached
+  within 20 seconds a document.)
 - **It does not read many more documents by itself.** What is still unread lacks
   its font in the library, and mostly not a new family: a *size* of Arial, Times
   or Verdana that nobody has added.
@@ -27,34 +34,38 @@ sample are also on the internal disk. Both readers accept exact pixels only.
 | | current reader | lookup |
 |---|---:|---:|
 | fonts to choose from | 48 | 127 |
-| documents fully right | 114 | 116 |
-| pages with nothing left open | 198 | 204 |
-| clean lines | 8,923 | 9,725 |
-| rows without any reading | 3,337 | 2,439 |
-| CPU per page, median | 7.1 s | 441 ms |
-| CPU per page, slowest 5 % from | 51.3 s | 2.8 s |
-| CPU, slowest page | 224.9 s | 9.0 s |
+| documents certified in full | 88 | 91 |
+| pages certified in full | 162 | 171 |
+| certified lines | 8,803 | 9,663 |
+| counted the old way, without □: documents | 114 | 116 |
+| … pages | 198 | 204 |
+| … lines | 8,899 | 9,758 |
+| rows without any reading | 3,345 | 2,426 |
+| CPU per page, median | 7.9 s | 613 ms |
+| CPU per page, slowest 5 % from | 52.8 s | 3.3 s |
+| CPU, slowest page | 247.7 s | 12.3 s |
 
-Of the current reader's 8,923 clean lines the lookup returns 8,903, with the same
-letters (41 of them with a different number of spaces in a wide gap), and 808 more. The 20 lost ones, looked at one by one:
+Of the current reader's 8,803 certified lines the lookup certifies 8,792 as well, with the same
+letters (35 of them with a different number of spaces in a wide gap), and 865 more. The 11 lost ones, looked at one by one:
 
-- 11 end in one or two letters beside a redaction bar that the lookup refuses (see
-  "Noticed on the way");
-- 6 contain strokes that are no text: a ruled line read as dashes, a bar's edge as `|`;
-- 2 were wrong before and are right now: a name with a missing letter
-  (EFTA00511060 p5), an address with a dot too many (EFTA00694278 p3);
+- 4 end in a letter beside a bar that the lookup refuses because another would fit too;
+- 2 have one character more than before beside a bar, and 1 the same letters: what is
+  left over there are remnants of the bars, not of text;
+- 2 contain strokes that are no text;
+- 1 was wrong before and is right now: a name with a missing letter (EFTA00511060 p5);
 - 1 is a real loss: one word in a table whose rows are 9 px apart (EFTA00511060 p5).
 
-The gain comes from the wider choice of fonts. 619 of the 808 lines are one
+Most of the gain comes from the wider choice of fonts. 617 of the 865 lines are one
 21-page document in Times at 24 px, 101 are in Calibri at 14 px; both sizes are in
 the library but not among the bulk reader's 48 fonts, which are few because each one
-costs it time. Held to the same 48 fonts the lookup reads the same text: 22 lines
-more, 20 fewer. The times are CPU time with several processes running at once, so
-the factor is approximate.
+costs it time. Held to the same 48 fonts the lookup certifies 82 lines more and 11 fewer.
+The times are CPU time with several processes running at once, so the factor is
+approximate.
 
 Rows that were unfinished before and still are can differ in single letters. The
 one pattern in them: in underlined links the current reader gets a `j` or `/`
-from a look-alike Times, and the lookup leaves a gap there. Such a row is marked unfinished by both.
+from a look-alike Times, and the lookup leaves a gap there. Such a row is marked
+unfinished by both.
 
 ## What it costs
 
@@ -63,18 +74,18 @@ One process on the Ryzen 7 3800X, 29 test pages:
 | | |
 |---|---:|
 | index on disk, 127 fonts | 3.6 MB |
-| building it (offline) | 1.3 s |
-| loading it | 28 ms |
-| first page, everything cold | 527 ms |
-| a page once warm, median | 208 ms |
-| a page once warm, 95 % below | 1.0 s |
-| of that, sending the index through the page's palette, median | 31 ms |
-| of that, finding the fonts (scan and choice), median | 29 ms |
+| building it (offline) | 1.2 s |
+| loading it | 32 ms |
+| first page, everything cold | 543 ms |
+| a page once warm, median | 247 ms |
+| a page once warm, 95 % below | 1.2 s |
+| of that, sending the index through the page's palette, median | 23 ms |
+| of that, finding the fonts (scan and choice), median | 44 ms |
 
 Eight of these pages with every font, as the plan's prototype measured it:
-15.1 s without the lookup, 2.2 s with it.
+14.3 s without the lookup, 2.7 s with it.
 
-In the 300 documents the palette step took 22 ms (median) and 408 ms at worst, so
+In the 300 documents the palette step took 38 ms (median) and 505 ms at worst, so
 palettes need no cache. What is left is the exact reader itself: a single scrap
 of 78 × 8 pixels can cost it three seconds.
 
@@ -111,8 +122,8 @@ pixels only. It finds their fonts, but no line of them is exact.
 | time for one row | none | 3.5 s a pass | 1 s, then mark it as cut off |
 
 No page reached a limit, so tighter ones change no result here. They matter once
-the library grows. A page cut off by a limit says `BUDGET_EXHAUSTED`; it is never
-reported as "font not found".
+the library grows. On a page cut off by a limit every unread row says
+`BUDGET_EXHAUSTED`, never "font not found".
 
 ## Tried and dropped
 
@@ -165,11 +176,13 @@ once took 35 ms on a median page (with 20 characters of each).
 These are in the current reader and were not touched.
 
 - **A letter beside a redaction bar can rest on one or two pixels.** Given only a
-  page's own fonts, the reader accepts it if no other letter *of those fonts* fits:
-  a `K` from two pixels, a `j` from one. The lookup asks all fonts of that size and
-  refused 27 such letters in 19 documents. Some are probably right (the first letter
-  of a known address), but the pixels do not prove them. Anyone who bases a claim
-  about a redaction on a narrow font list should know this.
+  page's own fonts, the reader accepts it if no other letter *of those fonts* fits.
+  The lookup compares its visible pixels with every letter of that size in the
+  library and refuses it if another one fits: 18 letters in 11 documents. A letter
+  at least half visible stays, but is marked where another would fit too: 19 letters in
+  4 documents, mostly an accent that could be under the bar. A letter without a
+  rival is still not proven when it stands on one or two pixels. Anyone who bases a
+  claim about a redaction on such a letter should know this.
 - A quote bar beside a mail is read as letters (EFTA00562609 p1).
 - A letter crossing an underline is off by one gray value in one pixel, which
   leaves a □ in many links.
@@ -182,9 +195,36 @@ These are in the current reader and were not touched.
 
 ```
 npm run lookup:index
-node tools/bulk.mjs read --list <300 paths> --roster bulk --ladder tol0 --out <A>
+node tools/lookup-baseline.mjs                       # writes gate-out/lookup/baseline.full.json, which git ignores
+node tools/bulk.mjs inventory --in <corpus> --out <I>   # says which pages are scans, blank, small or drawn
+node tools/bulk.mjs read --list <300 paths> --roster bulk --ladder tol0 --inventory <I> --timeout 1500 --out <A>
 node tools/bulk.mjs compare --list <300 paths> --against <A> --out <B> --recall 20
 node tools/lookup-report.mjs --bulk <B>
 ```
 
+Without the inventory the 82 pages that are not rendered text would be read
+too. `comparison.json` names the versions of the lookup, the index, the job and the
+saved read that the run itself recorded.
+
 `compare --parts` also switches the parts of the lookup off one at a time.
+
+## Corrections after the review
+
+An outside review found these on the same day. Each has a test now.
+
+- **Clean was not certified.** See the table: 25 of the 116 documents that have no □ do have
+  ink left over, 26 of 114 with the current reader. The older bulk reports count the same
+  way; `read-report.mjs` now prints both numbers.
+- **The check of letters beside bars was wrong in both directions.** It missed rivals
+  that a font has only at the other half-row position, and it lost letters that
+  nothing speaks against, because it read a narrow window again: 9 of the "27
+  refused letters" of the first version. It is now a direct comparison of pixels.
+- **Ink under a bar counted as evidence for a font.** It no longer does. That exposed
+  a tie between two versions of Times, 5 pixels in 54,000 apart, of which the wrong
+  one won: the near twin of a font is now tried on the rows that stay open.
+- **Limits were not kept.** The search now stops at the exact number of comparisons,
+  and the second look with all fonts at its 20 seconds or a moment later (longest: 21 s,
+  before: 161 s; 20 of 167 documents cut off).
+- **An outdated index loaded without a word.** It now stops with the command to run.
+- The report skipped compressed results, the saved baseline did not notice leftover
+  ink, and the comparison went by file names alone. All three are fixed.
