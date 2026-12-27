@@ -4,6 +4,8 @@
 //   node tools/lookup-report.mjs                        the measured pages, in ONE process (run it on a quiet machine)
 //   node tools/lookup-report.mjs --bulk <run dir>       add up a `bulk.mjs compare` run as well
 //   node tools/lookup-report.mjs --bulk <run dir> --only-bulk      …or that alone, the pages kept as last measured
+//   … --sizes known=<run dir>,fresh=<run dir>           add up `bulk.mjs compare --sizes` runs: the lookup before and
+//                                                       after its second tier, on each of these samples
 //
 // Writes docs/lookup/comparison.json: counts, times and page names, never text
 // of a document. docs/lookup/REPORT.md is the same in words.
@@ -16,12 +18,14 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBundle } from './glyph-bundle.mjs';
 import { BASELINE, FULL, provenance } from './lookup-baseline.mjs';
 import { readRecords } from './bulk/sink.mjs';
-import { INDEX_DIR, loadIndex, memoryIndex } from './lookup-index.mjs';
+import { INDEX_DIR, loadIndex, memoryIndex, readManifest } from './lookup-index.mjs';
+import { SIZES_DIR, loadSizes } from './lookup-sizes.mjs';
+import { anySet } from './lookup/read.mjs';
 import { FEW_GRAYS, evenGrays } from './lookup/cases.mjs';
 import { diff, digest, records, score } from './lookup/compare.mjs';
 import { PAGES, missing, openPage } from './lookup/pages.mjs';
@@ -49,6 +53,25 @@ async function measureCold() {
   a = t(); memoryIndex(bundle, rosterHere()); cold.buildMs = r1(t() - a);
   cold.indexBytes = readdirSync(INDEX_DIR).reduce((n, f) => n + statSync(join(INDEX_DIR, f)).size, 0); cold.sets = ix.sets.length;
   return cold;
+}
+
+// the second tier in a process of its own: what loading it costs in time and
+// memory, and what it adds to a page that asks it. The documents are the same
+// measured pages, each read once without it and once with it, both warm.
+async function measureSizes() {
+  const mb = () => { globalThis.gc?.(); return Math.round(process.memoryUsage().rss / 1e6); }, t = () => performance.now(), out = {};
+  const ix = loadIndex(), here = PAGES.filter(p => !missing(p)), unions = new Map(), ms = [[], []];
+  const look = async (p, more) => { const { page, quant } = await openPage(p); return Lookup.readPage(ix, page, { quant, sets: anySet, unions, more }); };
+  for (const p of here) await look(p);
+  for (const p of here) ms[0].push((await look(p)).report.ms.total);
+  out.rssBeforeMB = mb();
+  const a = t(), second = loadSizes(); if (!second) return null;
+  out.loadMs = r1(t() - a); out.rssLoadedMB = mb(); out.sets = second.sets.length; out.pictures = second.rAt.length;
+  out.bundleBytes = statSync(join(SIZES_DIR, 'sizes.bin')).size; out.indexBytes = readManifest(SIZES_DIR).tiers[0].chunks.reduce((n, c) => n + c.bytes, 0);
+  for (const p of here) await look(p, () => second);
+  const asked = []; for (const p of here) { const { report: R } = await look(p, () => second); ms[1].push(R.ms.total); if (R.second) asked.push(R.ms.sizesProject + R.ms.sizes); }
+  out.rssUsedMB = mb(); out.pages = here.length; out.pagesAsking = asked.length; out.searchMs = spread(asked); out.pageMsBefore = spread(ms[0]); out.pageMsAfter = spread(ms[1]);
+  return out;
 }
 
 async function measurePages() {
@@ -103,6 +126,35 @@ async function measurePages() {
     fewGrays: { page: FEW_GRAYS.id, rows: grays }, rssMB: Math.round(process.memoryUsage().rss / 1e6), perPage: pages };
 }
 
+// ----------------------------------------------------------------- sizes ----
+/** a `bulk.mjs compare --sizes` run: the lookup without its second tier (`before`) and with it (`after`) */
+export function addUpSizes(dir) {
+  const run = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')).at(-1), docs = [...readRecords(dir).values()], add = (m, k, n = 1) => { m[k] = (m[k] ?? 0) + n; };
+  const modes = { before: 'lk', after: 'xl' }, F = ['lines', 'clean', 'unmarked', 'unread', 'glyphs', 'fails', 'residual'], B = { refused: 'refusedUnderBars', ambiguous: 'ambiguousUnderBars', unproven: 'unprovenUnderBars' };
+  const out = { run: { started: run.started, versions: run.versions, sample: { ...run.selection, ...(run.selection.except ? { except: run.selection.except.map(d => basename(d)) } : {}) } }, documents: docs.length, renderedDocuments: 0, pages: 0, asked: 0, before: {}, after: {}, gained: [], lost: [], lines: {}, bars: { before: {}, after: {} } };
+  // The two looks at a page run one after the other, and the second finds the
+  // pools of the first already put together: its whole time is not comparable.
+  // What the tier adds is what its own steps took, 0 on a page that did not ask it.
+  const before = [], added = [], search = [], used = {}, pagesThatLost = [];
+  for (const [k, m] of Object.entries(modes)) out[k].documents = docs.filter(d => d.right[m]).length;
+  for (const d of docs) {
+    if (d.right.xl && !d.right.lk) out.gained.push(d.name); if (d.right.lk && !d.right.xl) out.lost.push(d.name);
+    if (d.p.some(p => p.xl)) out.renderedDocuments++;
+    for (const p of d.p) {
+      if (!p.xl) continue;
+      out.pages++;
+      for (const [k, m] of Object.entries(modes)) { for (const f of F) add(out[k], f, p[m][f]); if (p[m].whole) add(out[k], 'whole'); for (const [b, f] of Object.entries(B)) add(out.bars[k], b, p[m][f]); }
+      const own = (p.xl.ms.sizesProject ?? 0) + (p.xl.ms.sizes ?? 0); before.push(p.lk.cpu); added.push(own + (p.xl.ms.sizesRead ?? 0));
+      if (p.xl.second) { out.asked++; search.push(own); }
+      for (const [f, n] of Object.entries(turns(p.dXl))) add(out.lines, f, n);
+      if (p.dXl.lost) pagesThatLost.push(`${d.name} p${p.pno}`);
+      for (const [n, [c, g]] of Object.entries(p.xl.sizes)) { const e = used[n] ??= { documents: new Set(), certifiedLines: 0, letters: 0 }; e.documents.add(d.name); e.certifiedLines += c; e.letters += g; }
+    }
+  }
+  return { ...out, cpuMs: { before: spread(before), added: spread(added) }, searchMs: spread(search), pagesThatLost,
+    used: Object.fromEntries(Object.entries(used).map(([n, e]) => [n, { ...e, documents: e.documents.size }]).sort((a, b) => b[1].documents - a[1].documents || b[1].certifiedLines - a[1].certifiedLines)) };
+}
+
 // ---------------------------------------------------------------- corpus ----
 export function addUp(dir) {
   // a run resumed is several starts: what each ran is said, and whether they ran the same
@@ -152,14 +204,20 @@ export function addUp(dir) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv[2] === '--cold') { console.log(JSON.stringify(await measureCold())); process.exit(0); }
+  if (process.argv[2] === '--cold-sizes') { console.log(JSON.stringify(await measureSizes())); process.exit(0); }
   const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
   const was = existsSync(COMPARISON) ? JSON.parse(readFileSync(COMPARISON, 'utf8')) : {}, { setsHere, ...from } = provenance();
-  const out = { report: 'font lookup against the v1 reader', limits: Lookup.LIMITS, params: Lookup.PARAMS, measured: was.measured, corpus: was.corpus };
+  const out = { report: 'font lookup against the v1 reader', limits: Lookup.LIMITS, params: Lookup.PARAMS, measured: was.measured, corpus: was.corpus, sizes: was.sizes };
   // what was measured here is this checkout's; a corpus run says itself what it ran (addUp: run)
   const stamp = () => ({ made: new Date().toISOString(), ...from, sets: setsHere.length,
     files: { lookup: sha(join(REPO, 'engine', 'lookup.js')), index: sha(join(INDEX_DIR, 'manifest.json')), baseline: sha(BASELINE) } });
   if (!argv.includes('--only-bulk')) out.measured = { ...stamp(), ...await measurePages() };
   if (opt('--bulk')) out.corpus = { made: new Date().toISOString(), ...addUp(resolve(opt('--bulk'))) };
+  if (opt('--sizes')) {
+    const measured = JSON.parse(execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--cold-sizes'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n').at(-1));
+    out.sizes = { ...stamp(), index2: sha(join(SIZES_DIR, 'manifest.json')), fonts: JSON.parse(readFileSync(join(SIZES_DIR, 'fonts.json'), 'utf8')), measured,
+      ...Object.fromEntries(opt('--sizes').split(',').map(x => x.split('=')).map(([k, d]) => [k, addUpSizes(resolve(d))])) };
+  }
   writeFileSync(COMPARISON, JSON.stringify(out, null, 1) + '\n');
   const { perPage, ...head } = out.measured ?? {}; void perPage;
   console.log(JSON.stringify({ measured: argv.includes('--only-bulk') ? undefined : head, corpus: opt('--bulk') ? { ...out.corpus, pagesThatLost: out.corpus.pagesThatLost.length } : undefined }, null, 1));

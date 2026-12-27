@@ -1,9 +1,10 @@
 # Looking the fonts up first: what it gains and what it misses
 
-Measured on 27 December 2026, branch `v2-lookup`. The original comparison is in
+Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. The [bar check](#letters-at-a-redaction-bar)
-below measures the warnings added since that comparison.
+The lookup still runs separately. Two parts came later the same day: the
+[second tier](#more-sizes-the-second-tier) with more sizes, and the
+[bar check](#letters-at-a-redaction-bar). Everything else describes the first tier.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -22,9 +23,9 @@ at the end.
   open, 977 were read again with all 127 fonts: 2 of them certified
   that way, and those because less of the row is read. (274 more rows were not reached
   within 20 seconds a document.)
-- **It does not read many more documents by itself.** What is still unread lacks
-  its font in the library, and mostly not a new family: a *size* of Arial, Times
-  or Verdana that nobody has added.
+- **More sizes read more lines, seldom whole documents.** With 20 sizes of five stock
+  families the lookup certifies 1,335 lines more on 1,499 fresh documents (3.2 %) and 5
+  more documents in full. It loses one line.
 
 ## The 300 documents
 
@@ -67,6 +68,91 @@ one pattern in them: in underlined links the current reader gets a `j` or `/`
 from a look-alike Times, and the lookup leaves a gap there. Such a row is marked
 unfinished by both.
 
+## More sizes: the second tier
+
+The lookup has a second index: Arial, Times New Roman, Verdana, Calibri and
+Georgia, four styles each, at 20 sizes, 364 sets more. It is asked only about rows
+the first tier leaves open.
+
+| | 299 documents, before | after | fresh sample, before | after |
+|---|---:|---:|---:|---:|
+| documents certified in full | 91 | 91 | 532 | 537 |
+| pages certified in full | 171 | 179 | 871 | 893 |
+| certified lines | 9,663 | 9,915 | 41,815 | 43,150 |
+| rows without any reading | 2,426 | 2,113 | 30,501 | 28,831 |
+| letters at a bar: refused | 18 | 18 | 50 | 51 |
+| … marked, another would fit too | 19 | 19 | 60 | 65 |
+| … kept but unproven | 30 | 30 | 140 | 138 |
+
+- **The fresh sample is the fair number.** The sizes were chosen with the 299
+  documents in view. The other 1,499 were drawn at random afterwards, played no part
+  in the choice, and gain 1,335 lines, 3.2 % more.
+- **It rarely completes a document.** 5 more of 1,499 are certified in full, of the
+  299 none: for that every row of every page has to be read.
+- **One certified line is lost** in both samples together (0 and 1), and none
+  changed a letter. It had a `j` at a bar that stood on two pixels; with the larger
+  library a `y` would fit as well, so the letter is refused.
+- Eight fragments that were unfinished before are gone. Six stood beside a headline
+  that is now read whole, two were a stray stroke or quote mark. The number of
+  spaces in a wide gap can change, because it is estimated for the page as a whole.
+- **The gained lines are the right text**, as far as a second source can say. The
+  PDFs carry an OCR text layer of another maker. Of 1,516 gained lines long enough
+  to compare, 1,495 are in it, word for word or nearly. The other 21, looked at one by
+  one, are table rows and lines the layer has garbled or stores in another order.
+
+### Does a neighbouring size win over the right one?
+
+No. `node tools/lookup/prove-sizes.mjs` draws a page with every one of the 364 sets
+and reads it with the whole library: all are read letter for letter, 357 under
+their own name and 7 under that of a first-tier set that draws these letters alike.
+With the right set taken out of the library, no neighbour certifies a wrong letter
+on any page, nor did one among all 683 candidate sets at 36 sizes.
+
+### Which sizes, and why whole rows
+
+Whole points from 6 to 14, 16 and 18; whole pixels from 10 to 20. They were chosen
+from 1,500 other random documents read with 36 candidate sizes. 99 documents had a
+line in a new size, and these 20 are the sizes that at least two documents were set
+in, counting the 299. The 16 left out came to at most one document each. Chosen on one
+half of the 1,500, 20 sizes cover 95 % of the documents of the other half.
+
+Which style of which family a size turns up in is chance: in the fresh sample 74 of
+the 364 sets read something, 35 of them in a single document. So every family has
+the whole row.
+
+### What it costs
+
+| | first tier | second tier |
+|---|---:|---:|
+| sets | 127 | 364 |
+| glyph pictures on disk | 18 MB | 57 MB |
+| index on disk | 3.6 MB | 11.1 MB |
+| loading, once | 30 ms | 92 ms |
+
+- **Time:** 27 ms for the search on a median page that asks (70 % of the pages of
+  the fresh sample do), 65 ms for the slowest 5 %. With the reading, 7 % more CPU
+  time over the whole sample.
+- **Memory:** one process went from 555 to 612 MB when the second tier was loaded,
+  and to 651 MB after the 29 test pages.
+- The search first notes which patterns the open rows show and takes only those from
+  the index. That made preparing a page seven times faster, measured with the 683
+  candidate sets, and helps the first tier too.
+
+### What stays as it was
+
+`glyphs.bin` is one bundle that the browser app downloads whole, so the new sets are
+not in it. They have a file of their own, `assets/glyphs/lookup/sizes/`, that only the
+lookup opens. The app, the bulk reader with its 48 fonts and the certified pools load
+what they loaded before; a test holds that. The sets are drawn from your own font
+files by `node tools/lookup-sizes.mjs` in 7 seconds and are ignored by git, like the
+fonts. A machine without them has a lookup with one tier.
+
+### Still unread
+
+28,831 rows of the fresh sample have no reading. The 42 documents of the first
+sample that match no stock font were left alone, as were the second drawing law and
+older builds of the fonts at other sizes.
+
 ## What it costs
 
 One process on the Ryzen 7 3800X, 29 test pages:
@@ -74,16 +160,16 @@ One process on the Ryzen 7 3800X, 29 test pages:
 | | |
 |---|---:|
 | index on disk, 127 fonts | 3.6 MB |
-| building it (offline) | 1.2 s |
-| loading it | 32 ms |
-| first page, everything cold | 543 ms |
-| a page once warm, median | 247 ms |
-| a page once warm, 95 % below | 1.2 s |
-| of that, sending the index through the page's palette, median | 23 ms |
-| of that, finding the fonts (scan and choice), median | 44 ms |
+| building it (offline) | 1.1 s |
+| loading it | 30 ms |
+| first page, everything cold | 523 ms |
+| a page once warm, median | 192 ms |
+| a page once warm, 95 % below | 1.1 s |
+| of that, sending the index through the page's palette, median | 12 ms |
+| of that, finding the fonts (scan and choice), median | 34 ms |
 
 Eight of these pages with every font, as the plan's prototype measured it:
-14.3 s without the lookup, 2.7 s with it.
+13.0 s without the lookup, 2.2 s with it.
 
 In the 300 documents the palette step took 38 ms (median) and 505 ms at worst, so
 palettes need no cache. What is left is the exact reader itself: a single scrap
@@ -141,33 +227,11 @@ Kept, with what they bring on those 6,387 lines: the pass with a taller window
 search for lone quotes and dashes changed nothing there, but reads
 an apostrophe on a test page (nimbusrom p5) and costs nothing measurable.
 
-## Which fonts to add next
-
-No new family yet: **more sizes of fonts the library already has.** 61 of the 299
-documents have pages with three or more rows whose font the lookup cannot name.
-Those pages were searched for 32 stock Windows fonts at 30 sizes:
-
-- 19 documents are in Arial, Times, Verdana, Calibri or Georgia at a size or style
-  the library lacks. With those sizes built for a test, the unread rows on
-  their 40 pages fall from 428 to 132 and the clean lines rise from 383 to 568.
-- Seen in two documents each, in pixels: Arial and Arial Bold 15, Times and Times
-  Bold 13⅓, Times Bold Italic 16. Once each: Arial 9⅓, 10⅔, 18, 21⅓ and 24, Times
-  14 and 17⅓, Verdana 10 and 18, Calibri and Georgia 10⅔, and a few more. The sizes
-  are scattered, so whole rows of sizes are worth more than single ones.
-- The other 42 documents match none of these. 30 of them were also tried with
-  Nimbus and Liberation and with the second drawing law: nothing. By eye they are
-  Calibri-, Times-, Courier- and Helvetica-like text; several look like scans or
-  were scaled after drawing, which no font would solve. They need a look one at
-  a time.
-
-More sizes are what the lookup makes affordable: searching those 960 font sizes at
-once took 35 ms on a median page (with 20 characters of each).
-
 ## Left for later
 
-- The second index tier (many more fonts and sizes), the browser app, Rust and
-  threads: sections 3 to 5 of the plan, not started.
-- The first tier holds all 127 fonts of the registry. Nothing is in a second one.
+- The browser app, Rust and threads: sections 3 to 5 of the plan, not started.
+- Other fonts in the second tier. It holds five stock families; the 42 documents that
+  match none of them need a look one at a time.
 - One of the 300 documents is missing here: 33 pages in an unknown font, on which the
   current reader hit the limit of 25 minutes.
 
@@ -234,6 +298,11 @@ node tools/bulk.mjs inventory --in <corpus> --out <I>   # says which pages are s
 node tools/bulk.mjs read --list <300 paths> --roster bulk --ladder tol0 --inventory <I> --timeout 1500 --out <A>
 node tools/bulk.mjs compare --list <300 paths> --against <A> --out <B> --recall 20
 node tools/lookup-report.mjs --bulk <B>
+
+node tools/lookup-sizes.mjs                          # the second tier, from your own fonts
+node tools/bulk.mjs compare --list <300 paths> --inventory <I> --sizes --out <C>
+node tools/bulk.mjs compare --in <corpus> --sample 1500 --seed 5077 --except <A>,<run the sizes were chosen on> --inventory <I> --sizes --out <D>
+node tools/lookup-report.mjs --only-bulk --sizes known=<C>,fresh=<D>
 ```
 
 Without the inventory the 82 pages that are not rendered text would be read

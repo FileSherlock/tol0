@@ -19,12 +19,12 @@
   "minInk": 2
  },
  "measured": {
-  "made": "2026-12-27T14:14:58.758Z",
-  "revision": "3b9b3cc39b5e62b10473aa5a851e9307e63517de",
+  "made": "2026-12-27T15:05:36.644Z",
+  "revision": "40c7a389e21c0bbdeed5056c5477d36111327376",
   "uncommitted": true,
   "reader": {
-   "ocr-engine.js": "d3fceb40c8cc7315",
-   "blindocr.js": "edc1384f8c85cf4b"
+   "ocr-engine.js": "dfbf215c565e49c2",
+   "blindocr.js": "9184f61e1bf9109a"
   },
   "node": "v22.22.1",
   "cpu": "AMD Ryzen 7 3800X 8-Core Processor",
@@ -35,123 +35,123 @@
   "setsAbsent": [],
   "sets": 127,
   "files": {
-   "lookup": "e5a5f42605c23490",
-   "index": "745cf29596c219bc",
+   "lookup": "b6363054fdfac41f",
+   "index": "a64369331b482f6b",
    "baseline": "efa3b1562d4b81a7"
   },
   "pages": 29,
   "skipped": [],
   "cold": {
-   "bundleMs": 12.2,
-   "loadMs": 31.7,
-   "firstPageMs": 542.6,
+   "bundleMs": 12.7,
+   "loadMs": 29.7,
+   "firstPageMs": 522.8,
    "firstPage": "EFTA00751637 p1",
    "firstPageParts": {
-    "objects": 98.8,
-    "project": 18.9,
-    "scan": 32,
-    "nominate": 47.1,
-    "read": 298.3,
-    "bars": 30.5,
-    "twins": 15.5,
-    "total": 541.6
+    "objects": 90.2,
+    "project": 20.4,
+    "scan": 21.3,
+    "nominate": 41.4,
+    "read": 299.2,
+    "bars": 25.7,
+    "twins": 20.6,
+    "total": 521.9
    },
-   "rssMB": 224,
-   "buildMs": 1192.1,
-   "indexBytes": 3568312,
+   "rssMB": 240,
+   "buildMs": 1105,
+   "indexBytes": 3576465,
    "sets": 127
   },
   "warm": {
    "total": {
-    "median": 246.9,
-    "p95": 1240.8,
-    "max": 3240,
-    "sum": 12528.2
+    "median": 191.5,
+    "p95": 1103.2,
+    "max": 3020.2,
+    "sum": 11269.4
    },
    "project": {
-    "median": 23.1,
-    "p95": 102.8,
-    "max": 102.8,
-    "sum": 410.4
+    "median": 12.1,
+    "p95": 23.3,
+    "max": 23.3,
+    "sum": 132.7
    },
    "palettePages": 10,
    "scan": {
-    "median": 14.9,
-    "p95": 23.5,
-    "max": 26.5,
-    "sum": 431.7
+    "median": 11.7,
+    "p95": 23.7,
+    "max": 24.8,
+    "sum": 370.8
    },
    "nominate": {
-    "median": 28.6,
-    "p95": 83.6,
-    "max": 87.7,
-    "sum": 908.8
+    "median": 22.5,
+    "p95": 81.5,
+    "max": 83.2,
+    "sum": 810.5
    },
    "read": {
-    "median": 100.7,
-    "p95": 1174.6,
-    "max": 3196.6,
-    "sum": 9427.1
+    "median": 92.6,
+    "p95": 1041.8,
+    "max": 2967.6,
+    "sum": 8534.1
    },
    "objects": {
-    "median": 21.8,
-    "p95": 127.1,
-    "max": 143.8,
-    "sum": 941.8
+    "median": 19.8,
+    "p95": 129.1,
+    "max": 131.9,
+    "sum": 988.4
    }
   },
   "prototypePages": {
    "pages": [
     {
      "page": "EFTA00751637 p1",
-     "allMs": 1954,
-     "lookupMs": 247.1
+     "allMs": 1746,
+     "lookupMs": 225.4
     },
     {
      "page": "v3 p2",
-     "allMs": 195,
-     "lookupMs": 142.5
+     "allMs": 165,
+     "lookupMs": 128.7
     },
     {
      "page": "courier_1 p1",
-     "allMs": 1518,
-     "lookupMs": 242.9
+     "allMs": 1333,
+     "lookupMs": 194
     },
     {
      "page": "courier_2 p1",
-     "allMs": 938,
-     "lookupMs": 145.2
+     "allMs": 825,
+     "lookupMs": 143.2
     },
     {
      "page": "email p1",
-     "allMs": 1442,
-     "lookupMs": 344
+     "allMs": 1363,
+     "lookupMs": 191.5
     },
     {
      "page": "nimbusrom p3",
-     "allMs": 2531,
-     "lookupMs": 479.2
+     "allMs": 2302,
+     "lookupMs": 413.1
     },
     {
      "page": "big p5",
-     "allMs": 721,
-     "lookupMs": 250.9
+     "allMs": 667,
+     "lookupMs": 231.1
     },
     {
      "page": "EFTA00038617 p1",
-     "allMs": 5004,
-     "lookupMs": 841.6
+     "allMs": 4552,
+     "lookupMs": 719
     }
    ],
-   "allMs": 14303,
-   "lookupMs": 2693
+   "allMs": 12953,
+   "lookupMs": 2246
   },
   "fewGrays": {
    "page": "v3 p2",
    "rows": [
     {
      "levels": 256,
-     "lookupMs": 42,
+     "lookupMs": 39.5,
      "checks": 6172,
      "search": "SHORTLIST",
      "lines": 54,
@@ -163,7 +163,7 @@
     },
     {
      "levels": 32,
-     "lookupMs": 67.9,
+     "lookupMs": 51.8,
      "checks": 55853,
      "search": "SHORTLIST",
      "lines": 54,
@@ -175,7 +175,7 @@
     },
     {
      "levels": 16,
-     "lookupMs": 82,
+     "lookupMs": 84.9,
      "checks": 387120,
      "search": "SHORTLIST",
      "lines": 54,
@@ -187,7 +187,7 @@
     },
     {
      "levels": 8,
-     "lookupMs": 380.3,
+     "lookupMs": 307.7,
      "checks": 3000000,
      "search": "BUDGET_EXHAUSTED",
      "lines": 52,
@@ -199,7 +199,7 @@
     },
     {
      "levels": 4,
-     "lookupMs": 359.8,
+     "lookupMs": 343.1,
      "checks": 3000000,
      "search": "BUDGET_EXHAUSTED",
      "lines": 19,
@@ -211,21 +211,21 @@
     }
    ]
   },
-  "rssMB": 958,
+  "rssMB": 944,
   "perPage": {
    "EFTA00751637 p1": {
     "palette": false,
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 127.1,
-     "project": 0.7,
-     "scan": 16.8,
-     "nominate": 33,
-     "read": 58.1,
-     "bars": 3.8,
-     "twins": 7.6,
-     "total": 247.1
+     "objects": 118.1,
+     "project": 0,
+     "scan": 14.9,
+     "nominate": 30.5,
+     "read": 53,
+     "bars": 2.2,
+     "twins": 6,
+     "total": 225.4
     },
     "checks": 19938,
     "fonts": [
@@ -310,14 +310,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 47.4,
-     "project": 3.3,
-     "scan": 22.1,
-     "nominate": 19.9,
-     "read": 30.8,
-     "bars": 13.4,
-     "twins": 5.6,
-     "total": 142.5
+     "objects": 46.6,
+     "project": 0,
+     "scan": 8.6,
+     "nominate": 22.5,
+     "read": 33.4,
+     "bars": 12.4,
+     "twins": 4.6,
+     "total": 128.7
     },
     "checks": 6172,
     "fonts": [
@@ -391,7 +391,7 @@
     "lostLines": {},
     "withheld": {
      "font": "times16",
-     "ms": 122.3,
+     "ms": 113,
      "checks": 6172,
      "search": "SHORTLIST",
      "fonts": 1,
@@ -405,14 +405,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 11.6,
-     "project": 0.7,
-     "scan": 8.8,
-     "nominate": 18.6,
-     "read": 159.4,
-     "bars": 33.1,
-     "twins": 10.7,
-     "total": 242.9
+     "objects": 6.8,
+     "project": 0,
+     "scan": 8.4,
+     "nominate": 12.5,
+     "read": 131.9,
+     "bars": 25.1,
+     "twins": 8.6,
+     "total": 194
     },
     "checks": 4573,
     "fonts": [
@@ -499,7 +499,7 @@
     "lostLines": {},
     "withheld": {
      "font": "cour13",
-     "ms": 247.5,
+     "ms": 276.1,
      "checks": 4573,
      "search": "SHORTLIST",
      "fonts": 2,
@@ -513,14 +513,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 7.5,
-     "project": 1.5,
-     "scan": 8.9,
-     "nominate": 14.4,
-     "read": 89.3,
-     "bars": 13.5,
-     "twins": 10.2,
-     "total": 145.2
+     "objects": 8.6,
+     "project": 0,
+     "scan": 8.5,
+     "nominate": 13.8,
+     "read": 90.4,
+     "bars": 11.3,
+     "twins": 9.1,
+     "total": 143.2
     },
     "checks": 4262,
     "fonts": [
@@ -607,7 +607,7 @@
     "lostLines": {},
     "withheld": {
      "font": "cour13",
-     "ms": 149,
+     "ms": 121.7,
      "checks": 4262,
      "search": "SHORTLIST",
      "fonts": 2,
@@ -621,14 +621,14 @@
     "levels": 204,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 21.8,
-     "project": 41.4,
-     "scan": 26.5,
-     "nominate": 37.1,
-     "read": 205.8,
-     "bars": 4.2,
-     "twins": 7.1,
-     "total": 344
+     "objects": 15.7,
+     "project": 18.5,
+     "scan": 14.1,
+     "nominate": 30,
+     "read": 99.4,
+     "bars": 1.4,
+     "twins": 5.9,
+     "total": 191.5
     },
     "checks": 8045,
     "fonts": [
@@ -682,7 +682,7 @@
     "lostLines": {},
     "withheld": {
      "font": "times16",
-     "ms": 229,
+     "ms": 178.2,
      "checks": 8045,
      "search": "SHORTLIST",
      "fonts": 1,
@@ -696,14 +696,14 @@
     "levels": 212,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 15.7,
-     "project": 23.1,
-     "scan": 15,
-     "nominate": 29.3,
-     "read": 387.1,
+     "objects": 14.3,
+     "project": 8.3,
+     "scan": 11.7,
+     "nominate": 17,
+     "read": 350.8,
      "bars": 0,
-     "twins": 9,
-     "total": 479.2
+     "twins": 8.3,
+     "total": 413.1
     },
     "checks": 12230,
     "fonts": [
@@ -800,7 +800,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbusromlin1024",
-     "ms": 872.1,
+     "ms": 805.2,
      "checks": 12230,
      "search": "SHORTLIST",
      "fonts": 3,
@@ -814,14 +814,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 30.3,
-     "project": 2.1,
-     "scan": 23.4,
-     "nominate": 83.3,
-     "read": 100.1,
+     "objects": 23.3,
+     "project": 0,
+     "scan": 23.1,
+     "nominate": 77.4,
+     "read": 95.6,
      "bars": 0,
-     "twins": 11.7,
-     "total": 250.9
+     "twins": 10.1,
+     "total": 231.1
     },
     "checks": 15619,
     "fonts": [
@@ -895,7 +895,7 @@
     "lostLines": {},
     "withheld": {
      "font": "times16",
-     "ms": 210.7,
+     "ms": 197.2,
      "checks": 15619,
      "search": "SHORTLIST",
      "fonts": 1,
@@ -909,14 +909,14 @@
     "levels": 164,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 143.8,
-     "project": 14.1,
-     "scan": 14.9,
-     "nominate": 41.1,
-     "read": 615.6,
-     "bars": 2.9,
-     "twins": 9.2,
-     "total": 841.6
+     "objects": 129.1,
+     "project": 12.1,
+     "scan": 13.2,
+     "nominate": 17.4,
+     "read": 537.3,
+     "bars": 0.7,
+     "twins": 6.3,
+     "total": 719
     },
     "checks": 9581,
     "fonts": [
@@ -1040,7 +1040,7 @@
     "lostLines": {},
     "withheld": {
      "font": "calibri102mid_1024",
-     "ms": 482.1,
+     "ms": 453.5,
      "checks": 9581,
      "search": "SHORTLIST",
      "fonts": 8,
@@ -1054,14 +1054,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 23.8,
-     "project": 1.9,
-     "scan": 22.9,
-     "nominate": 83.6,
-     "read": 104.4,
+     "objects": 19.8,
+     "project": 0,
+     "scan": 24.8,
+     "nominate": 83.2,
+     "read": 92.6,
      "bars": 0,
-     "twins": 10.1,
-     "total": 246.9
+     "twins": 10.5,
+     "total": 233
     },
     "checks": 15430,
     "fonts": [
@@ -1135,7 +1135,7 @@
     "lostLines": {},
     "withheld": {
      "font": "times16",
-     "ms": 203.2,
+     "ms": 177.1,
      "checks": 15430,
      "search": "SHORTLIST",
      "fonts": 1,
@@ -1149,14 +1149,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 13.7,
-     "project": 1.5,
-     "scan": 15.3,
-     "nominate": 46.8,
-     "read": 87.7,
+     "objects": 18.8,
+     "project": 0,
+     "scan": 14.4,
+     "nominate": 37.2,
+     "read": 74,
      "bars": 0,
-     "twins": 8,
-     "total": 173
+     "twins": 6.7,
+     "total": 152.7
     },
     "checks": 13097,
     "fonts": [
@@ -1208,7 +1208,7 @@
     "lostLines": {},
     "withheld": {
      "font": "times16",
-     "ms": 169.9,
+     "ms": 150.3,
      "checks": 13097,
      "search": "SHORTLIST",
      "fonts": 1,
@@ -1222,14 +1222,14 @@
     "levels": 243,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 14.7,
-     "project": 1.9,
-     "scan": 15.5,
-     "nominate": 31.7,
-     "read": 56.7,
-     "bars": 2.2,
-     "twins": 7.6,
-     "total": 130.4
+     "objects": 11.2,
+     "project": 0,
+     "scan": 11.7,
+     "nominate": 24.5,
+     "read": 47.6,
+     "bars": 1.8,
+     "twins": 5.4,
+     "total": 103.7
     },
     "checks": 8515,
     "fonts": [
@@ -1300,7 +1300,7 @@
     "lostLines": {},
     "withheld": {
      "font": "cour13",
-     "ms": 38.4,
+     "ms": 34,
      "checks": 8515,
      "search": "SHORTLIST",
      "fonts": 0,
@@ -1314,14 +1314,14 @@
     "levels": 227,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 15.9,
-     "project": 1.5,
-     "scan": 17.3,
-     "nominate": 38.3,
-     "read": 61.5,
+     "objects": 16.9,
+     "project": 0,
+     "scan": 17.2,
+     "nominate": 39.9,
+     "read": 60,
      "bars": 0,
-     "twins": 7.8,
-     "total": 142.3
+     "twins": 7.4,
+     "total": 143
     },
     "checks": 14542,
     "fonts": [
@@ -1392,7 +1392,7 @@
     "lostLines": {},
     "withheld": {
      "font": "cour13",
-     "ms": 40.7,
+     "ms": 42.3,
      "checks": 14542,
      "search": "SHORTLIST",
      "fonts": 0,
@@ -1406,14 +1406,14 @@
     "levels": 227,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 15.3,
-     "project": 1.5,
-     "scan": 19.2,
-     "nominate": 41.9,
-     "read": 62.1,
+     "objects": 17.1,
+     "project": 0,
+     "scan": 18.2,
+     "nominate": 39.6,
+     "read": 69.7,
      "bars": 0,
-     "twins": 9.5,
-     "total": 149.5
+     "twins": 7.6,
+     "total": 154.2
     },
     "checks": 14594,
     "fonts": [
@@ -1484,7 +1484,7 @@
     "lostLines": {},
     "withheld": {
      "font": "cour13",
-     "ms": 50.7,
+     "ms": 43.1,
      "checks": 14594,
      "search": "SHORTLIST",
      "fonts": 0,
@@ -1498,14 +1498,14 @@
     "levels": 227,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 19.2,
-     "project": 1.5,
-     "scan": 17.2,
-     "nominate": 41,
-     "read": 59.4,
+     "objects": 15.9,
+     "project": 0,
+     "scan": 17.4,
+     "nominate": 42.2,
+     "read": 68.1,
      "bars": 0,
-     "twins": 8.4,
-     "total": 146.7
+     "twins": 8.2,
+     "total": 153.4
     },
     "checks": 14181,
     "fonts": [
@@ -1576,7 +1576,7 @@
     "lostLines": {},
     "withheld": {
      "font": "cour13",
-     "ms": 40.5,
+     "ms": 45.3,
      "checks": 14181,
      "search": "SHORTLIST",
      "fonts": 0,
@@ -1590,14 +1590,14 @@
     "levels": 159,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 96.3,
-     "project": 102.8,
-     "scan": 11.8,
-     "nominate": 13.3,
-     "read": 263.2,
+     "objects": 42.5,
+     "project": 21.6,
+     "scan": 8.3,
+     "nominate": 8.3,
+     "read": 293.5,
      "bars": 0,
-     "twins": 12.1,
-     "total": 499.4
+     "twins": 11.1,
+     "total": 423.9
     },
     "checks": 5040,
     "fonts": [
@@ -1712,7 +1712,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbusromlin1024",
-     "ms": 573.3,
+     "ms": 520.6,
      "checks": 5040,
      "search": "SHORTLIST",
      "fonts": 6,
@@ -1726,14 +1726,14 @@
     "levels": 183,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 12.8,
-     "project": 83.8,
-     "scan": 13.6,
-     "nominate": 10.9,
-     "read": 148.1,
+     "objects": 12.7,
+     "project": 21.5,
+     "scan": 9.6,
+     "nominate": 6.2,
+     "read": 124.4,
      "bars": 0,
-     "twins": 7.6,
-     "total": 276.8
+     "twins": 7,
+     "total": 198.9
     },
     "checks": 5102,
     "fonts": [
@@ -1837,7 +1837,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbusromlin1024",
-     "ms": 420.5,
+     "ms": 392.3,
      "checks": 5102,
      "search": "SHORTLIST",
      "fonts": 4,
@@ -1851,14 +1851,14 @@
     "levels": 179,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 14.8,
-     "project": 96.7,
-     "scan": 11.1,
-     "nominate": 17.8,
-     "read": 100.7,
+     "objects": 11.3,
+     "project": 23.3,
+     "scan": 9,
+     "nominate": 8.7,
+     "read": 81.3,
      "bars": 0,
-     "twins": 7.9,
-     "total": 249.1
+     "twins": 5.7,
+     "total": 155
     },
     "checks": 3920,
     "fonts": [
@@ -1946,7 +1946,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbusromlin1024",
-     "ms": 238.2,
+     "ms": 118.1,
      "checks": 3920,
      "search": "SHORTLIST",
      "fonts": 2,
@@ -1960,14 +1960,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 7.6,
-     "project": 1.9,
-     "scan": 9.7,
-     "nominate": 21.5,
-     "read": 36.2,
-     "bars": 22.8,
-     "twins": 5.1,
-     "total": 104.9
+     "objects": 8.8,
+     "project": 0,
+     "scan": 8.1,
+     "nominate": 16.9,
+     "read": 34.7,
+     "bars": 17.4,
+     "twins": 4.1,
+     "total": 91.5
     },
     "checks": 3929,
     "fonts": [
@@ -2041,7 +2041,7 @@
     "lostLines": {},
     "withheld": {
      "font": "times16",
-     "ms": 99.1,
+     "ms": 88.7,
      "checks": 3929,
      "search": "SHORTLIST",
      "fonts": 1,
@@ -2055,14 +2055,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 24.1,
-     "project": 1.5,
-     "scan": 23.5,
-     "nominate": 87.7,
-     "read": 101.4,
-     "bars": 0.7,
-     "twins": 10.7,
-     "total": 249.7
+     "objects": 23.5,
+     "project": 0,
+     "scan": 23.7,
+     "nominate": 81.5,
+     "read": 97.8,
+     "bars": 0.5,
+     "twins": 9.8,
+     "total": 238.4
     },
     "checks": 15670,
     "fonts": [
@@ -2136,7 +2136,7 @@
     "lostLines": {},
     "withheld": {
      "font": "times16",
-     "ms": 244.6,
+     "ms": 194,
      "checks": 15670,
      "search": "SHORTLIST",
      "fonts": 1,
@@ -2150,14 +2150,14 @@
     "levels": 170,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 22,
-     "project": 14.3,
-     "scan": 12.4,
-     "nominate": 7.3,
-     "read": 600.7,
-     "bars": 13.4,
-     "twins": 7.6,
-     "total": 677.8
+     "objects": 20.4,
+     "project": 6.9,
+     "scan": 10.4,
+     "nominate": 7,
+     "read": 550.5,
+     "bars": 10.3,
+     "twins": 6.9,
+     "total": 615.5
     },
     "checks": 9842,
     "fonts": [
@@ -2276,7 +2276,7 @@
     "lostLines": {},
     "withheld": {
      "font": "calibri102mid_1024",
-     "ms": 326.1,
+     "ms": 296.7,
      "checks": 9842,
      "search": "SHORTLIST",
      "fonts": 7,
@@ -2290,14 +2290,14 @@
     "levels": 137,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 29.6,
-     "project": 20.8,
-     "scan": 12.3,
+     "objects": 131.9,
+     "project": 7.9,
+     "scan": 7.7,
      "nominate": 8.8,
-     "read": 575.9,
-     "bars": 2.7,
-     "twins": 6,
-     "total": 656.1
+     "read": 489.2,
+     "bars": 1.8,
+     "twins": 5.2,
+     "total": 657.8
     },
     "checks": 4641,
     "fonts": [
@@ -2385,7 +2385,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbusrombdlin942",
-     "ms": 404.9,
+     "ms": 468.6,
      "checks": 4641,
      "search": "SHORTLIST",
      "fonts": 2,
@@ -2399,14 +2399,14 @@
     "levels": 143,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 14.7,
-     "project": 6.5,
-     "scan": 9.9,
-     "nominate": 18.8,
-     "read": 1174.6,
-     "bars": 3.1,
-     "twins": 13.2,
-     "total": 1240.8
+     "objects": 13,
+     "project": 6.3,
+     "scan": 8.8,
+     "nominate": 18.2,
+     "read": 1041.8,
+     "bars": 2,
+     "twins": 11.6,
+     "total": 1103.2
     },
     "checks": 11761,
     "fonts": [
@@ -2520,7 +2520,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbusromlin942",
-     "ms": 1552.4,
+     "ms": 1500.2,
      "checks": 11761,
      "search": "SHORTLIST",
      "fonts": 6,
@@ -2534,14 +2534,14 @@
     "levels": 146,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 37.6,
-     "project": 6.9,
-     "scan": 10.7,
-     "nominate": 24.3,
-     "read": 828.1,
-     "bars": 3.8,
-     "twins": 6.6,
-     "total": 918.1
+     "objects": 98.7,
+     "project": 6.3,
+     "scan": 8.9,
+     "nominate": 20,
+     "read": 749,
+     "bars": 2,
+     "twins": 6.4,
+     "total": 892.9
     },
     "checks": 6606,
     "fonts": [
@@ -2628,7 +2628,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbusromlin942",
-     "ms": 173.1,
+     "ms": 141.1,
      "checks": 6606,
      "search": "SHORTLIST",
      "fonts": 2,
@@ -2642,14 +2642,14 @@
     "levels": 242,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 24.4,
-     "project": 1.6,
-     "scan": 20.6,
-     "nominate": 46.4,
-     "read": 108.3,
+     "objects": 23.6,
+     "project": 0,
+     "scan": 19.3,
+     "nominate": 39.4,
+     "read": 93.4,
      "bars": 0,
-     "twins": 10.7,
-     "total": 212
+     "twins": 8.3,
+     "total": 185.6
     },
     "checks": 25622,
     "fonts": [
@@ -2720,7 +2720,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbus791",
-     "ms": 49.2,
+     "ms": 49.4,
      "checks": 25622,
      "search": "SHORTLIST",
      "fonts": 0,
@@ -2734,14 +2734,14 @@
     "levels": 256,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 25.3,
-     "project": 1.5,
-     "scan": 15.8,
-     "nominate": 28.6,
-     "read": 98.9,
-     "bars": 2.8,
-     "twins": 8,
-     "total": 181
+     "objects": 33.6,
+     "project": 0,
+     "scan": 14.4,
+     "nominate": 25.1,
+     "read": 85,
+     "bars": 2.3,
+     "twins": 5.7,
+     "total": 167.6
     },
     "checks": 17203,
     "fonts": [
@@ -2812,7 +2812,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbus791",
-     "ms": 55,
+     "ms": 57.3,
      "checks": 17203,
      "search": "SHORTLIST",
      "fonts": 0,
@@ -2826,14 +2826,14 @@
     "levels": 254,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 10.5,
-     "project": 2.6,
-     "scan": 14.8,
-     "nominate": 44.1,
-     "read": 84.6,
-     "bars": 15.8,
-     "twins": 7.5,
-     "total": 179.9
+     "objects": 9.9,
+     "project": 0,
+     "scan": 13.9,
+     "nominate": 42.1,
+     "read": 85.3,
+     "bars": 13.6,
+     "twins": 6.4,
+     "total": 172.8
     },
     "checks": 8197,
     "fonts": [
@@ -2925,7 +2925,7 @@
     "lostLines": {},
     "withheld": {
      "font": "tnrlin1024",
-     "ms": 178.2,
+     "ms": 162.6,
      "checks": 8197,
      "search": "SHORTLIST",
      "fonts": 3,
@@ -2939,14 +2939,14 @@
     "levels": 246,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 55.2,
-     "project": 1.5,
-     "scan": 8,
-     "nominate": 9.6,
-     "read": 26,
+     "objects": 29.7,
+     "project": 0,
+     "scan": 8.3,
+     "nominate": 29.1,
+     "read": 30.8,
      "bars": 0.9,
      "twins": 2.6,
-     "total": 104
+     "total": 103.4
     },
     "checks": 5854,
     "fonts": [
@@ -3017,7 +3017,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbus791",
-     "ms": 89.5,
+     "ms": 20.4,
      "checks": 5854,
      "search": "SHORTLIST",
      "fonts": 0,
@@ -3031,14 +3031,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 19.3,
-     "project": 1.9,
-     "scan": 8.5,
-     "nominate": 7.4,
-     "read": 3196.6,
+     "objects": 26.3,
+     "project": 0,
+     "scan": 9,
+     "nominate": 9.5,
+     "read": 2967.6,
      "bars": 0.7,
-     "twins": 5.5,
-     "total": 3240
+     "twins": 5.2,
+     "total": 3020.2
     },
     "checks": 3548,
     "fonts": [
@@ -3125,7 +3125,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbusrom1024",
-     "ms": 2300.9,
+     "ms": 2154.5,
      "checks": 3548,
      "search": "SHORTLIST",
      "fonts": 2,
@@ -3139,14 +3139,14 @@
     "levels": 255,
     "search": "SHORTLIST",
     "ms": {
-     "objects": 39.8,
-     "project": 1.6,
+     "objects": 40.3,
+     "project": 0,
      "scan": 5.2,
-     "nominate": 2.3,
-     "read": 5.8,
-     "bars": 0.3,
+     "nominate": 2,
+     "read": 6,
+     "bars": 0.2,
      "twins": 1.4,
-     "total": 56.4
+     "total": 56.7
     },
     "checks": 1371,
     "fonts": [
@@ -3219,7 +3219,7 @@
     "lostLines": {},
     "withheld": {
      "font": "nimbus791",
-     "ms": 49,
+     "ms": 39.8,
      "checks": 1371,
      "search": "SHORTLIST",
      "fonts": 0,
@@ -3489,5 +3489,827 @@
     "gained": 0
    }
   ]
+ },
+ "sizes": {
+  "made": "2026-12-27T15:09:07.087Z",
+  "revision": "40c7a389e21c0bbdeed5056c5477d36111327376",
+  "uncommitted": true,
+  "reader": {
+   "ocr-engine.js": "dfbf215c565e49c2",
+   "blindocr.js": "9184f61e1bf9109a"
+  },
+  "node": "v22.22.1",
+  "cpu": "AMD Ryzen 7 3800X 8-Core Processor",
+  "threads": 16,
+  "memoryGB": 30,
+  "bundle": "f1638767ff127254",
+  "registrySets": 127,
+  "setsAbsent": [],
+  "sets": 127,
+  "files": {
+   "lookup": "b6363054fdfac41f",
+   "index": "a64369331b482f6b",
+   "baseline": "efa3b1562d4b81a7"
+  },
+  "index2": "8f889150588ff7a8",
+  "fonts": {
+   "arial.ttf": "edfbd22a3d088fc2",
+   "arialbd.ttf": "4d59199834e7439c",
+   "ariali.ttf": "4487a06c1b8de98d",
+   "arialbi.ttf": "d68bdf8ebfe67a72",
+   "times.ttf": "0bf1b21b27b37003",
+   "timesbd.ttf": "cb8f85dedb0ab017",
+   "timesi.ttf": "11e6aae7436a5f24",
+   "timesbi.ttf": "5d78b5c66ac8e9c3",
+   "verdana.ttf": "6a8481fe107ee547",
+   "verdanab.ttf": "f3245f5f38f61bd1",
+   "verdanai.ttf": "14f2ebcdaa1b77e5",
+   "verdanaz.ttf": "d71f81c83ec63eaa",
+   "calibri.ttf": "57e93ff143572bcc",
+   "calibrib.ttf": "0a8296747536ead2",
+   "calibrii.ttf": "7f150e9eabe5db3e",
+   "calibriz.ttf": "760539bfedbe24e7",
+   "georgia.ttf": "38dffcaf1fac8949",
+   "georgiab.ttf": "72a6cd94fab6c179",
+   "georgiai.ttf": "d3e4bad27651d120",
+   "georgiaz.ttf": "3f9e512f82eaf6f1"
+  },
+  "measured": {
+   "rssBeforeMB": 555,
+   "loadMs": 92,
+   "rssLoadedMB": 612,
+   "sets": 364,
+   "pictures": 248851,
+   "bundleBytes": 56961951,
+   "indexBytes": 11128592,
+   "rssUsedMB": 651,
+   "pages": 29,
+   "pagesAsking": 13,
+   "searchMs": {
+    "median": 22.5,
+    "p95": 83.1,
+    "max": 83.1,
+    "sum": 406.6
+   },
+   "pageMsBefore": {
+    "median": 210.1,
+    "p95": 1065,
+    "max": 2961,
+    "sum": 11156.4
+   },
+   "pageMsAfter": {
+    "median": 210,
+    "p95": 1092.5,
+    "max": 2944.6,
+    "sum": 11473.7
+   }
+  },
+  "known": {
+   "run": {
+    "started": "2026-12-27T14:56:33.266Z",
+    "versions": {
+     "job": "9f573ecc3f2f88a8",
+     "engine": "dfbf215c565e49c2",
+     "readCore": "344dc204ffdcc62c",
+     "lookup": "b6363054fdfac41f",
+     "index": "a64369331b482f6b",
+     "compare": "a0427a2ca2c8ee4b",
+     "sizes": "8f889150588ff7a8",
+     "bundle": "f1638767ff127254"
+    },
+    "sample": {}
+   },
+   "documents": 299,
+   "renderedDocuments": 259,
+   "pages": 541,
+   "asked": 369,
+   "before": {
+    "documents": 91,
+    "lines": 10327,
+    "clean": 9663,
+    "unmarked": 9758,
+    "unread": 2426,
+    "glyphs": 363560,
+    "fails": 1518,
+    "residual": 4944,
+    "whole": 171
+   },
+   "after": {
+    "documents": 91,
+    "lines": 10674,
+    "clean": 9915,
+    "unmarked": 10016,
+    "unread": 2113,
+    "glyphs": 378428,
+    "fails": 2048,
+    "residual": 5273,
+    "whole": 179
+   },
+   "gained": [],
+   "lost": [],
+   "lines": {
+    "same": 10270,
+    "lost": 0,
+    "gained": 252,
+    "worse": 0,
+    "better": 99,
+    "letters": 0,
+    "spacing": 53,
+    "pens": 0,
+    "font": 0,
+    "baseline": 0
+   },
+   "bars": {
+    "before": {
+     "refused": 18,
+     "ambiguous": 19,
+     "unproven": 30
+    },
+    "after": {
+     "refused": 18,
+     "ambiguous": 19,
+     "unproven": 30
+    }
+   },
+   "cpuMs": {
+    "before": {
+     "median": 517,
+     "p95": 2602,
+     "max": 7985,
+     "sum": 437836
+    },
+    "added": {
+     "median": 22.6,
+     "p95": 126.1,
+     "max": 1089.9,
+     "sum": 21239.5
+    }
+   },
+   "searchMs": {
+    "median": 27.4,
+    "p95": 71.8,
+    "max": 196.1,
+    "sum": 12425.8
+   },
+   "pagesThatLost": [],
+   "used": {
+    "times@1109": {
+     "documents": 3,
+     "certifiedLines": 9,
+     "letters": 107
+    },
+    "timesbi@1024": {
+     "documents": 2,
+     "certifiedLines": 20,
+     "letters": 294
+    },
+    "arial@960": {
+     "documents": 2,
+     "certifiedLines": 17,
+     "letters": 1420
+    },
+    "times@853": {
+     "documents": 2,
+     "certifiedLines": 13,
+     "letters": 545
+    },
+    "timesbd@853": {
+     "documents": 2,
+     "certifiedLines": 9,
+     "letters": 45
+    },
+    "calibri@682": {
+     "documents": 2,
+     "certifiedLines": 4,
+     "letters": 280
+    },
+    "arialbd@960": {
+     "documents": 2,
+     "certifiedLines": 1,
+     "letters": 102
+    },
+    "arial@597": {
+     "documents": 1,
+     "certifiedLines": 57,
+     "letters": 5595
+    },
+    "arial@1152": {
+     "documents": 1,
+     "certifiedLines": 15,
+     "letters": 980
+    },
+    "arial@1536": {
+     "documents": 1,
+     "certifiedLines": 13,
+     "letters": 210
+    },
+    "arial@682": {
+     "documents": 1,
+     "certifiedLines": 13,
+     "letters": 934
+    },
+    "times@896": {
+     "documents": 1,
+     "certifiedLines": 11,
+     "letters": 110
+    },
+    "verdana@1152": {
+     "documents": 1,
+     "certifiedLines": 11,
+     "letters": 399
+    },
+    "arial@1365": {
+     "documents": 1,
+     "certifiedLines": 10,
+     "letters": 157
+    },
+    "verdana@640": {
+     "documents": 1,
+     "certifiedLines": 9,
+     "letters": 654
+    },
+    "timesbd@1536": {
+     "documents": 1,
+     "certifiedLines": 8,
+     "letters": 366
+    },
+    "times@682": {
+     "documents": 1,
+     "certifiedLines": 7,
+     "letters": 63
+    },
+    "arialbd@1365": {
+     "documents": 1,
+     "certifiedLines": 6,
+     "letters": 235
+    },
+    "arialbd@682": {
+     "documents": 1,
+     "certifiedLines": 5,
+     "letters": 135
+    },
+    "times@768": {
+     "documents": 1,
+     "certifiedLines": 3,
+     "letters": 106
+    },
+    "times@640": {
+     "documents": 1,
+     "certifiedLines": 3,
+     "letters": 96
+    },
+    "timesbd@832": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 70
+    },
+    "timesbi@1194": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 67
+    },
+    "arialbd@1280": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 18
+    },
+    "arialbd@597": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 144
+    },
+    "ariali@597": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 145
+    },
+    "times@1365": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 27
+    },
+    "timesbd@640": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 14
+    },
+    "verdanab@832": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 23
+    },
+    "verdana@704": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 12
+    },
+    "timesi@1536": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 244
+    },
+    "georgia@832": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 63
+    },
+    "arialbd@938": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 46
+    },
+    "times@960": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 17
+    },
+    "georgia@682": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 141
+    },
+    "arialbd@1088": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 262
+    }
+   }
+  },
+  "fresh": {
+   "run": {
+    "started": "2026-12-27T14:57:59.202Z",
+    "versions": {
+     "job": "9f573ecc3f2f88a8",
+     "engine": "dfbf215c565e49c2",
+     "readCore": "344dc204ffdcc62c",
+     "lookup": "b6363054fdfac41f",
+     "index": "a64369331b482f6b",
+     "compare": "a0427a2ca2c8ee4b",
+     "sizes": "8f889150588ff7a8",
+     "bundle": "f1638767ff127254"
+    },
+    "sample": {
+     "sample": 1500,
+     "seed": 5077,
+     "except": [
+      "read-bulk-s300r",
+      "sizes-choose"
+     ]
+    }
+   },
+   "documents": 1499,
+   "renderedDocuments": 1300,
+   "pages": 2933,
+   "asked": 2050,
+   "before": {
+    "documents": 532,
+    "lines": 44439,
+    "clean": 41815,
+    "unmarked": 42201,
+    "unread": 30501,
+    "glyphs": 1721389,
+    "fails": 12969,
+    "residual": 184361,
+    "whole": 871
+   },
+   "after": {
+    "documents": 537,
+    "lines": 46189,
+    "clean": 43150,
+    "unmarked": 43538,
+    "unread": 28831,
+    "glyphs": 1829120,
+    "fails": 15075,
+    "residual": 187540,
+    "whole": 893
+   },
+   "gained": [
+    "EFTA00946104.pdf",
+    "EFTA00320238.pdf",
+    "EFTA00699941.pdf",
+    "EFTA00970107.pdf",
+    "EFTA00887109.pdf"
+   ],
+   "lost": [],
+   "lines": {
+    "same": 44111,
+    "lost": 1,
+    "gained": 1335,
+    "worse": 8,
+    "better": 477,
+    "letters": 0,
+    "spacing": 265,
+    "pens": 0,
+    "font": 0,
+    "baseline": 0
+   },
+   "bars": {
+    "before": {
+     "refused": 50,
+     "ambiguous": 60,
+     "unproven": 140
+    },
+    "after": {
+     "refused": 51,
+     "ambiguous": 65,
+     "unproven": 138
+    }
+   },
+   "cpuMs": {
+    "before": {
+     "median": 259,
+     "p95": 1591,
+     "max": 94395,
+     "sum": 1587650
+    },
+    "added": {
+     "median": 22.1,
+     "p95": 110.2,
+     "max": 1674.4,
+     "sum": 104330.6
+    }
+   },
+   "searchMs": {
+    "median": 27,
+    "p95": 64.7,
+    "max": 327.6,
+    "sum": 64370.2
+   },
+   "pagesThatLost": [
+    "EFTA00650089.pdf p1"
+   ],
+   "used": {
+    "arial@682": {
+     "documents": 17,
+     "certifiedLines": 125,
+     "letters": 8974
+    },
+    "arial@1152": {
+     "documents": 13,
+     "certifiedLines": 79,
+     "letters": 2559
+    },
+    "arial@704": {
+     "documents": 13,
+     "certifiedLines": 50,
+     "letters": 1456
+    },
+    "timesbi@1024": {
+     "documents": 12,
+     "certifiedLines": 46,
+     "letters": 1701
+    },
+    "times@853": {
+     "documents": 11,
+     "certifiedLines": 57,
+     "letters": 1896
+    },
+    "arial@597": {
+     "documents": 10,
+     "certifiedLines": 562,
+     "letters": 67271
+    },
+    "arialbd@597": {
+     "documents": 10,
+     "certifiedLines": 15,
+     "letters": 1042
+    },
+    "arialbd@682": {
+     "documents": 10,
+     "certifiedLines": 11,
+     "letters": 714
+    },
+    "verdana@682": {
+     "documents": 8,
+     "certifiedLines": 6,
+     "letters": 227
+    },
+    "arial@1536": {
+     "documents": 7,
+     "certifiedLines": 94,
+     "letters": 2031
+    },
+    "timesbd@853": {
+     "documents": 7,
+     "certifiedLines": 38,
+     "letters": 210
+    },
+    "verdanab@768": {
+     "documents": 6,
+     "certifiedLines": 5,
+     "letters": 384
+    },
+    "times@1194": {
+     "documents": 5,
+     "certifiedLines": 14,
+     "letters": 608
+    },
+    "arialbd@704": {
+     "documents": 4,
+     "certifiedLines": 20,
+     "letters": 291
+    },
+    "times@682": {
+     "documents": 4,
+     "certifiedLines": 11,
+     "letters": 202
+    },
+    "arialbd@1536": {
+     "documents": 4,
+     "certifiedLines": 10,
+     "letters": 322
+    },
+    "ariali@597": {
+     "documents": 4,
+     "certifiedLines": 9,
+     "letters": 581
+    },
+    "arial@1365": {
+     "documents": 4,
+     "certifiedLines": 0,
+     "letters": 7
+    },
+    "timesbi@1194": {
+     "documents": 3,
+     "certifiedLines": 18,
+     "letters": 324
+    },
+    "times@1109": {
+     "documents": 3,
+     "certifiedLines": 4,
+     "letters": 50
+    },
+    "verdana@640": {
+     "documents": 3,
+     "certifiedLines": 4,
+     "letters": 186
+    },
+    "verdanab@682": {
+     "documents": 3,
+     "certifiedLines": 0,
+     "letters": 45
+    },
+    "calibrii@682": {
+     "documents": 2,
+     "certifiedLines": 25,
+     "letters": 3195
+    },
+    "timesbd@1536": {
+     "documents": 2,
+     "certifiedLines": 18,
+     "letters": 372
+    },
+    "calibri@1152": {
+     "documents": 2,
+     "certifiedLines": 15,
+     "letters": 1890
+    },
+    "times@896": {
+     "documents": 2,
+     "certifiedLines": 13,
+     "letters": 708
+    },
+    "calibrib@1109": {
+     "documents": 2,
+     "certifiedLines": 11,
+     "letters": 223
+    },
+    "calibri@1024": {
+     "documents": 2,
+     "certifiedLines": 11,
+     "letters": 903
+    },
+    "georgia@832": {
+     "documents": 2,
+     "certifiedLines": 6,
+     "letters": 164
+    },
+    "calibrib@896": {
+     "documents": 2,
+     "certifiedLines": 6,
+     "letters": 68
+    },
+    "arial@1216": {
+     "documents": 2,
+     "certifiedLines": 4,
+     "letters": 208
+    },
+    "times@768": {
+     "documents": 2,
+     "certifiedLines": 4,
+     "letters": 448
+    },
+    "arial@512": {
+     "documents": 2,
+     "certifiedLines": 3,
+     "letters": 318
+    },
+    "arialbi@1024": {
+     "documents": 2,
+     "certifiedLines": 3,
+     "letters": 236
+    },
+    "timesi@1536": {
+     "documents": 2,
+     "certifiedLines": 2,
+     "letters": 964
+    },
+    "timesi@853": {
+     "documents": 2,
+     "certifiedLines": 1,
+     "letters": 63
+    },
+    "ariali@938": {
+     "documents": 2,
+     "certifiedLines": 1,
+     "letters": 24
+    },
+    "timesi@1109": {
+     "documents": 2,
+     "certifiedLines": 0,
+     "letters": 705
+    },
+    "timesbd@832": {
+     "documents": 2,
+     "certifiedLines": 0,
+     "letters": 90
+    },
+    "georgia@1152": {
+     "documents": 1,
+     "certifiedLines": 25,
+     "letters": 1495
+    },
+    "calibri@832": {
+     "documents": 1,
+     "certifiedLines": 6,
+     "letters": 502
+    },
+    "times@640": {
+     "documents": 1,
+     "certifiedLines": 4,
+     "letters": 723
+    },
+    "verdanai@853": {
+     "documents": 1,
+     "certifiedLines": 3,
+     "letters": 28
+    },
+    "times@704": {
+     "documents": 1,
+     "certifiedLines": 3,
+     "letters": 27
+    },
+    "calibri@1109": {
+     "documents": 1,
+     "certifiedLines": 3,
+     "letters": 82
+    },
+    "verdanab@896": {
+     "documents": 1,
+     "certifiedLines": 3,
+     "letters": 109
+    },
+    "verdanab@832": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 71
+    },
+    "verdanab@597": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 2
+    },
+    "ariali@1024": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 42
+    },
+    "arialbd@938": {
+     "documents": 1,
+     "certifiedLines": 2,
+     "letters": 23
+    },
+    "arialbd@960": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 18
+    },
+    "verdanaz@853": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 7
+    },
+    "verdanab@1194": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 18
+    },
+    "timesbd@1216": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 16
+    },
+    "calibrib@768": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 54
+    },
+    "timesbd@896": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 48
+    },
+    "verdana@1152": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 50
+    },
+    "calibrib@1280": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 15
+    },
+    "georgia@896": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 14
+    },
+    "calibri@960": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 24
+    },
+    "verdanab@640": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 21
+    },
+    "calibri@682": {
+     "documents": 1,
+     "certifiedLines": 1,
+     "letters": 1121
+    },
+    "arial@1088": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 25
+    },
+    "arialbd@1280": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 33
+    },
+    "arialbd@640": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 26
+    },
+    "calibriz@1024": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 63
+    },
+    "arialbd@1152": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 27
+    },
+    "arialbi@853": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 73
+    },
+    "calibrii@853": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 3
+    },
+    "times@1088": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 32
+    },
+    "arialbd@1216": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 333
+    },
+    "verdana@704": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 14
+    },
+    "timesi@832": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 111
+    },
+    "calibrib@682": {
+     "documents": 1,
+     "certifiedLines": 0,
+     "letters": 22
+    }
+   }
+  }
  }
 }
