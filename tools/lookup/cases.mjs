@@ -35,6 +35,16 @@ export function draw(lines, { w = 720, h = 420, Q = null, sets = freeSet } = {})
   return { page, quant: Q, truth: lines.map(l => ({ row: l.y, text: l.text, font: l.font })) };
 }
 
+/** one line of several fonts, each run starting where the one before ends: [[font, text], …]; a run may start with a space */
+export function runs(parts, x, y) {
+  const out = [];
+  for (const [font, text] of parts) {
+    const s = freeSet(font), bare = text.trimStart(), at = x + (text.length - bare.length) * spaceOf(s), end = lay(s, bare, at).at(-1);
+    out.push({ font, text: bare, x: at, y }); x = end.penRaw + end.adv + (text.length - text.trimEnd().length) * spaceOf(s);
+  }
+  return out;
+}
+
 /** a palette of n evenly spaced grays, black and white included */
 export const evenGrays = n => Uint8Array.from({ length: 256 }, (_, v) => Math.round(Math.round(v / 255 * (n - 1)) * 255 / (n - 1)));
 
@@ -50,14 +60,19 @@ export const DRAWN = [
   { id: 'lone 424 in a second font', make: field('dejavuserif786', '424'), field: '424' },
   { id: 'bold OK', make: field('nimbusrombd1024', 'OK'), field: 'OK' },
   { id: 'a rule of dashes', make: field('nimbus791', '-----'), field: '-----' },
-  { id: 'bold label, regular value on one line', make: () => {
-    const y = 180, label = 'Subject:', s = freeSet('nimbusrombd1024'), end = lay(s, label, 30).at(-1);
-    const v = draw([...body('nimbusrom1024'), { font: 'nimbusrombd1024', text: label, x: 30, y }, { font: 'nimbusrom1024', text: 'the minutes of Tuesday', x: end.pen + end.adv + 4, y }]);
-    v.truth.splice(-2, 2, { row: y, text: `${label} the minutes of Tuesday`, font: null });
+  { id: 'bold label, regular value on one line', fonts: ['nimbusrom1024', 'nimbusrombd1024'], make: () => {
+    const y = 180, v = draw([...body('nimbusrom1024'), ...runs([['nimbusrombd1024', 'Subject:'], ['nimbusrom1024', ' the minutes of Tuesday']], 30, y)]);
+    v.truth.splice(-2, 2, { row: y, text: 'Subject: the minutes of Tuesday', font: null });
     return v;
   } },
   // At 8 and 4 grays the reader itself, told the font, takes some strokes for
   // fragments of others (`whole: false`): the lookup is held to that read, not to the truth.
+  // Word takes quotes and dashes from the embedded real font beside substituted letters (nimbusrom p5, `the inmate’s central file`)
+  { id: 'one apostrophe of another font in a line', make: () => {
+    const y = 64, v = draw([{ font: 'nimbusromlin1024', text: PROSE[0], x: 30, y: 40 }, ...runs([['nimbusromlin1024', 'kept in the inmate'], ['nimbusrombdlin1024', '’'], ['nimbusromlin1024', 's central file']], 30, y)]);
+    v.truth.splice(1, 3, { row: y, text: 'kept in the inmate’s central file', font: null });
+    return v;
+  }, fonts: ['nimbusromlin1024', 'nimbusrombdlin1024'] },
   ...[32, 16, 8, 4].map(n => ({ id: `${n} gray levels`, levels: n, whole: n >= 16, make: () => draw(body('nimbusrom1024'), { Q: evenGrays(n) }) })),
 ];
 

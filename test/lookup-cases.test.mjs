@@ -26,7 +26,7 @@ const holds = (recs, truth) => {
 for (const c of DRAWN) test(`drawn: ${c.id} — readable with its fonts known${c.whole === false ? ' (not whole)' : ''}`, async () => {
   const { page: pg, quant, truth } = c.make();
   if (c.levels) assert.strictEqual(new Set(pg.gray).size, c.levels);
-  const fonts = [...new Set(c.make().truth.map(t => t.font ?? 'nimbusrombd1024'))].map(freeSet);
+  const fonts = (c.fonts ?? [...new Set(truth.map(t => t.font))]).map(freeSet);
   const mixed = truth.some(t => !t.font);
   const recs = records((await Engine.readPage(pg, mixed ? [Engine.unionSets(fonts)] : fonts, { tol: 0, quant })).lines);
   if (c.whole === false) assert.ok(score(recs).fails > 0, 'v1 reads this now: make the case `whole`');
