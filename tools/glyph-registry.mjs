@@ -96,6 +96,14 @@ export const SETS = [
   ['nimbusromlin942', 'nimbusromlin_942.npz'],
   ['nimbusromilin942', 'nimbusromilin_942.npz'],
   ['nimbusrombdlin942', 'nimbusrombdlin_942.npz'],
+  // …and its dashes, quotes and bullets: Word embeds the real Times New Roman
+  // for those alone, so they are not Nimbus (as in the 1024 family above). The
+  // memo's `TARGET 5 – ████` stayed unread without the bold one. Nine
+  // characters only: the letters are Nimbus's, and a second full face would
+  // only add ties
+  ['tnrsymlin942', 'tnrsymlin_942.npz'],
+  ['tnrsymbdlin942', 'tnrsymbdlin_942.npz'],
+  ['tnrsymilin942', 'tnrsymilin_942.npz'],
   ['nimbusromlin768', 'nimbusromlin_768.npz'],
   ['nimbusromlin686', 'nimbusromlin_686.npz'],       // 8 pt fine print in the linear, indexed-colour family
   ['nimbusromlin849', 'nimbusromlin_849.npz'],
@@ -451,6 +459,9 @@ export const PROVENANCE = {
   nimbusromilin942: { src: 'free', font: 'NimbusRoman-Italic.cff', em64: 942, phasesY: '0', linear: true },
   nimbusrombdlin942: { src: 'free', font: 'NimbusRoman-Bold.cff', em64: 942, phasesY: '0', linear: true },
   nimbusromlin768: { src: 'free', font: 'NimbusRoman-Regular.cff', em64: 768, phasesY: '0', linear: true },
+  tnrsymlin942: { src: 'system', font: 'times.ttf', em64: 942, phasesY: '0', linear: true, chars: '‘’“”–—…•■' },
+  tnrsymbdlin942: { src: 'system', font: 'timesbd.ttf', em64: 942, phasesY: '0', linear: true, chars: '‘’“”–—…•■' },
+  tnrsymilin942: { src: 'system', font: 'timesi.ttf', em64: 942, phasesY: '0', linear: true, chars: '‘’“”–—…•■' },
   nimbusromlin686: { src: 'free', font: 'NimbusRoman-Regular.cff', em64: 686, phasesY: '0', linear: true },
   nimbusromlin849: { src: 'free', font: 'NimbusRoman-Regular.cff', em64: 849, phasesY: '0', linear: true },
   nimbusromilin849: { src: 'free', font: 'NimbusRoman-Italic.cff', em64: 849, phasesY: '0', linear: true },

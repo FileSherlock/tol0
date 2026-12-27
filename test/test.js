@@ -184,6 +184,7 @@ test('engine/set-fonts.js is generated from the registry and covers every set',
   for (const [n] of SETS) {
     assert.ok(n in table, `set-fonts.js lacks ${n}`);
     if (PROVENANCE[n].src === 'corpus') assert.strictEqual(table[n], null, `${n} is a page cut: no face`);
+    else if (PROVENANCE[n].chars && !/\p{L}/u.test(PROVENANCE[n].chars)) assert.strictEqual(table[n], null, `${n} is dashes and quotes alone: no face to lend`);
     else assert.ok(table[n] && table[n].family, `${n} has no family`);
   }
 });

@@ -52,6 +52,10 @@ export function buildSetFonts() {
   for (const [name] of SETS) {
     const p = PROVENANCE[name];
     if (!p || p.src === 'corpus' || !p.font) { table[name] = null; continue; }   // page cuts: no face
+    // a set of symbols alone (the Times a Word export embeds for its dashes and
+    // quotes beside substituted letters) has no face to lend: a dash is part of
+    // the words around it, and no name is drawn in it
+    if (p.chars && !/\p{L}/u.test(p.chars)) { table[name] = null; continue; }
     const face = FACES[p.font];
     if (!face) throw new Error(`export-set-fonts: no family for font file "${p.font}" (set ${name}) — add it to FACES`);
     const [family, ...styles] = face;

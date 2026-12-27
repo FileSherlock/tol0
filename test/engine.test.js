@@ -571,6 +571,19 @@ test('neutral palette entries do not narrow the range of a pixel that carries co
   assert.deepEqual([c.bandLo[i], c.bandHi[i]], [plain.bandLo[i], plain.bandHi[i]]);
 });
 
+test('indexed page: black ink stored as a tinted palette entry keeps its pixels, the seal beside it goes', () => {
+  // the palette of a page with a seal: gray 42 is there only as (39,45,42)
+  const w = 60, h = 30, at = (x, y) => y * w + x;
+  const rgba = new Uint8Array(w * h * 4).fill(255);
+  for (let y = 8; y < 20; y++) { rgba.set([0, 0, 0], 4 * at(40, y)); rgba.set([39, 45, 42], 4 * at(41, y)); }   // a stem and its soft side
+  for (let y = 5; y < 25; y++) for (let x = 5; x < 25; x++) rgba.set([200, 30 + 4 * (x % 9), 90 + 5 * (y % 7)], 4 * at(x, y));
+  const c = E.colourInk(w, h, rgba, 4, true);
+  for (let y = 8; y < 20; y++) { assert.equal(c.gray[at(41, y)], 42); assert.equal(c.whitened[at(41, y)], 0); }
+  assert.equal(c.gray[at(15, 15)], 255);
+  // on a page that never had a palette the same colour is a tint of its own
+  assert.equal(E.colourInk(w, h, rgba, 4, false).gray[at(41, 12)], 255);
+});
+
 test('an indexed emblem masks isolated neutral flecks inside it and preserves nearby lettering', () => {
   const w = 120, h = 60, raw = makePage(w, h), set = abcSet();
   drawWord(raw, set, 'ABC', [55, 61, 67], 30);
