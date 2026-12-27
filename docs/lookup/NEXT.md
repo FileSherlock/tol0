@@ -9,87 +9,70 @@ items are closed; what lasts belongs in [REPORT.md](REPORT.md) and
 and messy scans are set aside. So are the plan's sections 3 to 5 (missing fonts, the
 separate redraw check, growth and Rust): documented, not dropped.
 
+**Done:** links and leftover ink beside bars, the first two items of this brief. What it
+was and what it brought: [REPORT.md](REPORT.md#links-and-bars-on-the-common-e-mail-page).
+
+**Open: what comes next is the user's choice.** The counts for it are below.
+
 ## Where it stands
 
-The lookup finds the fonts, pools them and asks a second tier of 364 sizes. On 1,499
-fresh documents that tier took the rows without a reading from 30,501 to 28,831. It
-lost one certified line, a `j` beside a bar resting on two pixels that could now also
-be a `y`, and changed no letter of a certified line. All numbers: [REPORT.md](REPORT.md).
+Documents whose main font is `times16`:
 
-## Why "rows without a reading" is not the number to work on
-
-Of the fresh sample 1,300 documents have rendered pages. Their 28,831 open rows are
-very unevenly spread:
-
-| documents | number | rows without a reading | |
+| | first sample | second | third, untouched |
 |---|---:|---:|---:|
-| nothing on them certified | 108 | 25,552 | 88.6 % |
-| … the largest one alone (EFTA00237816, 258 pages) | 1 | 9,691 | 33.6 % |
-| some lines certified, some rows open | 290 | 3,279 | 11.4 % |
-| every row read, but not every line certified | 365 | 0 | |
-| certified in full | 537 | 0 | |
+| documents | 866 | 871 | 426 |
+| certified in full, before | 378 | 378 | 190 |
+| certified in full now | 582 | 584 | 281 |
+| every row read, some line not certified | 113 | 118 | 64 |
+| some row open | 166 | 167 | 80 |
+| nothing certified | 5 | 2 | 1 |
 
-One page each of six of the seven largest was looked at (59 % of the open rows). Four
-look scanned or scaled after drawing: letters of one kind differ from each other, with
-specks or gray around them. The inventory calls them rendered because their background is
-white, and no font size will read them exactly. The other two (EFTA00197371,
-EFTA00588286) look cleanly drawn, in a font or a scaling the library lacks.
-
-## The common type
-
-Documents whose main font is `times16`, in the fresh sample:
-
-| | |
-|---|---:|
-| documents | 866 of 1,300 |
-| certified in full | 378 |
-| every row read, some line not certified | 310 |
-| some row open | 172 |
-| nothing certified | 6 |
-| lines read / certified | 28,640 / 27,196 |
-| rows without a reading | 1,285 |
-
-488 of them fall short of certified, and most by very little: 188 by one line, 97 by two.
+In the first sample 284 are short of certified, 108 of them by one line and 46 by two.
 
 ## What stops them
 
-Those with one or two open lines were read again: 285 documents, of which 283 still
-had an open line, 380 in all.
+The documents of the first sample with one or two open lines, sorted by the same simple rules
+as before (152 documents, 198 lines). Take single counts as approximate.
 
 | what is open | lines | documents | held back by this alone |
 |---|---:|---:|---:|
-| **blue underlined link, one spot off** | 176 | 161 | **120** |
-| line with a redaction bar | 93 | 81 | 45 |
-| black text, no bar | 44 | 39 | 25 |
-| row of text with no reading | 31 | 29 | 14 |
-| scrap up to 6 px high | 24 | 20 | 15 |
-| coloured text, no underline | 12 | 11 | 6 |
+| black text, no bar | 66 | 56 | 45 |
+| row of text with no reading | 46 | 43 | 28 |
+| line with a redaction bar | 30 | 27 | 21 |
+| scrap up to 6 px high | 29 | 24 | 19 |
+| underlined link | 16 | 15 | 12 |
+| coloured text, no underline | 11 | 9 | 5 |
 
-The groups were sorted by simple rules (colour in the row, a dark run of 30 px or more,
-a bar on the line), so take single counts as approximate.
+**The black text is hardly ever text.** All 66 lines were looked at:
 
-**Links.** 69 of the 176 lines have every letter and a leftover of 1; 99 have a single
-□. Of 44 looked at closer, 34 are the same sentence, the footer "… return e-mail or by
-e-mail to jeevacation@gmail.com, and". REPORT.md already names a likely cause: a letter
-that crosses the underline is off by one gray value in one pixel. In others a letter
-is missing (the `j`, or an `a` after the `v`). The cause itself has not been traced.
+| | lines | documents | held back by this alone |
+|---|---:|---:|---:|
+| a quote bar beside one or two lines, too short for the reader to know it as a line | 27 | 21 | 14 |
+| `®`, in "BlackBerry®": the font sets have no such sign | 10 | 8 | 7 |
+| emoji and the browser's sign for a missing picture | 11 | | |
+| others: `å`, `th` set high, Cyrillic, a single dot, letters at a bar | 18 | | |
 
-**Bars.** 57 of the 93 lines have all their letters and leftover ink, mostly 7 to 20.
-REPORT.md found remnants of the bar in the few it looked at; whether that holds for
-these is open.
+The other groups have not been looked at line by line.
 
-## What to do, in this order
+## Suggestions, in this order
 
-1. **Links.** Find out what the producer does where a letter meets the underline
-   (LAWS.md, on underlines and on coloured ink) and reproduce it exactly. If that
-   closes all of them, up to 120 more documents of this sample are certified:
-   537 → about 657.
-2. **Leftover ink beside bars.** Tell the remnants of a bar from the ink of a letter
-   by a rule that can be stated and tested.
-3. Then count again before choosing between black text, open rows and scraps.
+1. **Short quote bars.** A gray line (204) one pixel wide beside a line of text. The reader
+   knows it from about three lines on. Small, and it can be stated and tested; it also stops
+   the bars that are read as letters (`l`, `|`).
+2. **`®` and `å`** in the glyph sets of Times 16. No rule changes, only two more pictures.
+3. Then the rows with no reading and the scraps: look first, 75 lines.
 
-**The rule is exactness.** Leftover of 1 must be explained by how the page was
-drawn, not allowed. A tolerance that lets it through would make "certified" mean less.
+Emoji and pictures are no text. Whether a line with one may count as certified is a question
+of what "certified" should mean, and so the user's.
+
+## Why "rows without a reading" is not the number to work on
+
+Of the first sample 1,300 documents have rendered pages. Their 28,731 open rows are
+very unevenly spread: 25,367 are in 107 documents on which nothing is certified, a third of
+all in one alone (EFTA00237816, 258 pages). One page each of six of the seven largest was
+looked at. Four look scanned or scaled after drawing: letters of one kind differ from each
+other, with specks or gray around them. No font size will read them exactly. The other two
+(EFTA00197371, EFTA00588286) look cleanly drawn, in a font or a scaling the library lacks.
 
 ## How to measure it
 
@@ -97,16 +80,17 @@ drawn, not allowed. A tolerance that lets it through would make "certified" mean
   `times16`. Report all documents beside it, and those with nothing certified on a line
   of their own.
 - **Must not happen:** a certified line lost, or a letter of one changed. Look at every case.
-- **Fair sample:** this brief looked at the fresh sample (seed 5077), so it is no
-  longer fresh for this work. Tune on it, then confirm on a new seed that leaves out
-  all earlier runs (`--except`).
-- **The engine is shared.** The link rule lives in `engine/ocr-engine.js`, which the
-  bulk reader and the app use too. Run the gate, look at every transcript that changes
-  before touching a reference, and leave Recto alone.
+- **The rule is exactness.** What is left over must be explained by how the page was drawn,
+  not allowed.
+- **Fair sample:** seeds 5077, 6113 and 7919 have all been looked at now. Tune on them, then
+  confirm on a new seed that leaves out all earlier runs (`--except`).
+- **The engine is shared** with the bulk reader and the app. Run the gate, look at every
+  transcript that changes before touching a reference, and leave Recto alone.
 
 ```
-node tools/bulk.mjs compare --in <corpus> --sample 1500 --seed <new> --except <all earlier runs> --inventory <I> --sizes --out <D>
+node tools/bulk.mjs compare --in <corpus> --sample 1500 --seed <new> --except <all earlier runs> --inventory <I> --sizes --lines --out <D>
+node tools/lookup/runs-diff.mjs <D of the code before> <D of the code after>
 ```
 
-The runs behind this page are in `bulk-out/sizes-fresh/` on this machine. The scripts
-that sorted them are in `~/code/tol0-rust/prototype/common/`, outside this repository.
+The runs behind this page are in `bulk-out/` on this machine: `links-known-before` and `-after`,
+`links-fresh-…` and `links-third-…`.

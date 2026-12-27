@@ -2,9 +2,11 @@
 
 Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. Two parts came later the same day: the
-[second tier](#more-sizes-the-second-tier) with more sizes, and the
-[bar check](#letters-at-a-redaction-bar). Everything else describes the first tier.
+The lookup still runs separately. Three parts came later the same day: the
+[second tier](#more-sizes-the-second-tier) with more sizes, the
+[bar check](#letters-at-a-redaction-bar), and the reader's own rules for
+[links and bars](#links-and-bars-on-the-common-e-mail-page). Everything else describes
+the first tier.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -26,6 +28,9 @@ at the end.
 - **More sizes read more lines, seldom whole documents.** With 20 sizes of five stock
   families the lookup certifies 1,335 lines more on 1,499 fresh documents (3.2 %) and 5
   more documents in full. It loses one line.
+- **Two of three common e-mails are now certified in full:** 190 → 281 of 426 documents in a
+  random sample no rule had seen, 45 → 66 %. The links were a palette effect, the bars
+  faults in the reader. Some earlier certificates were wrong and are gone.
 
 ## The 300 documents
 
@@ -157,6 +162,81 @@ older builds of the fonts at other sizes.
 alone; many look scanned or exported again. The next step is therefore the common
 e-mail page, not more fonts: [NEXT.md](NEXT.md).
 
+## Links and bars on the common e-mail page
+
+This is about documents whose main font is Times New Roman at 16 px, in three random
+samples. The rules were found on the first (seed 5077). The second (seed 6113)
+confirmed them, and looking at its lost lines corrected several, so it is no
+longer independent. The third (seed 7919) was read once, with the finished code.
+No sample contains a document of an earlier run. The last rule, on strikes, can only touch a line
+with a struck span; in the first two samples just the 32 documents that have one were read again for it.
+
+| | first, before | after | second, before | after | **third, before** | **after** |
+|---|---:|---:|---:|---:|---:|---:|
+| documents | 866 | 866 | 871 | 871 | 426 | 426 |
+| **certified in full** | 378 | **582** | 378 | **584** | 190 | **281** |
+| nothing on them certified | 6 | 5 | 2 | 2 | 1 | 1 |
+| lines read | 28,640 | 28,671 | 29,773 | 29,795 | 14,765 | 14,768 |
+| lines certified | 27,196 | 27,923 | 28,165 | 28,959 | 13,980 | 14,330 |
+| … of these, with a blot at a bar | 416 | 174 | 426 | 194 | 208 | 103 |
+| rows without a reading | 1,285 | 1,274 | 1,412 | 1,387 | 786 | 778 |
+| *all fonts:* documents | 1,300 | 1,300 | 1,296 | 1,296 | 613 | 613 |
+| certified in full | 537 | 753 | 520 | 732 | 261 | 356 |
+| nothing on them certified | 110 | 107 | 106 | 107 | 44 | 44 |
+| lines certified | 43,150 | 44,177 | 43,903 | 44,954 | 21,868 | 22,299 |
+
+**Links.** The underline is not the cause. The producer's palette step hands small
+rounding errors on to the next pixel, and only colour ramps are coarse enough for that to
+show. Reproduced, it gives 598 of 601 prints of one footer to the last pixel, where the
+nearest palette entry gives 433. The reader redraws a line it could not certify through that step,
+and only a pixel that comes out exactly as on the page counts. In the first sample 469
+certified lines rest on it, with 1,293 pixels. Of the 176 link lines in the brief 166 are certified.
+The rule and the evidence: [LAWS §4](../LAWS.md#the-palette-step-is-libimagequant).
+
+**Bars.** The ink left over was the bar's own soft edge, not a letter. It had not been
+recognized because a blue link shows through it. Of the 93 lines 74 are certified. The rules are
+in [LAWS §8](../LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph).
+
+**Some certificates were wrong.** The old rule for remnants at a bar also passed over
+whole letters standing above the *next* line's bar: `p ease`, `Au 11, 2019`,
+`gma l com` were certified. These letters are now read, or marked as unread. Four other
+gaps of the kind are closed: the white between two bars was hidden with everything on it, a
+sign glued to a bar could be hidden with it, a comma right above a bar lost its evidence, and
+a table border or a row of letter tops could strike a word out (156 certified lines
+had a struck span, now 6). In the first two samples 606
+certified lines have more letters than before, mostly `<` and `>` beside bars.
+
+**What was lost.** In the first two samples 79 certified lines and five documents, each
+looked at. None has a letter that was read rightly and is now read wrongly. In most, something on the
+row had gone unread without notice: a letter, a row of `=====`, a link in the next
+column, an emoji. Four were no text but the side of a bar read as `|l`, or lines that had been counted
+in pieces. In a few the □ is not text: a bar too narrow to be recognized as one, or
+the soft top row of a bar in two shades. Another 93 lines have the same letters with another number of
+spaces, another name for the font, or a baseline half a pixel away. In the third sample it was 13 lines and one
+document: each had passed over a letter, a comma or an emoji.
+
+**Second source.** In the first two samples 3,053 lines are newly certified or fuller. Their parts between
+bars that are long enough to compare number 3,548. The PDFs' own text layer has 2,187 of them
+word for word and 1,115 nearly. The other 246 are mostly brackets beside bars, rows of dashes, table rows
+and lines the layer itself has garbled.
+
+**Cost.** About a quarter more CPU time: 5,328 s in place of 4,214 over the three samples. In
+a separate test on 60 documents, read twice each with both versions in turn, the median page
+took 1.26 times as long. The sum was 1.38 times, because of one page of scraps nobody can read
+(EFTA00577178 p1, 20 → 35 s). The second look at open lines is about a third of the extra time.
+
+**What a certificate still does not say.**
+
+- A letter the bar cuts through is a fragment and does not count against the line: `fa█` for
+  `fax`, `New York  NY` where the next line's bar covers the comma's tail. 263 certified lines of the first
+  sample have such a blot, 77 of its 753 certified documents. In a random 48 of them every blot
+  was the rest of a hidden word or a sign the bar cuts, except one at the edge of a dark panel.
+- White lettering on a dark panel is not read, and nothing says so (EFTA00448879 p1).
+- Ten hyphens that touch are taken for a drawn line and left out (EFTA00848450 p1).
+
+To repeat it: `bulk.mjs compare … --sizes --lines` with the code before and after, then
+`node tools/lookup/runs-diff.mjs <before> <after>`.
+
 ## What it costs
 
 One process on the Ryzen 7 3800X, 29 test pages:
@@ -286,8 +366,8 @@ See [how to read the warning](../LAWS.md#8-redaction-boxes-a-black-body-and-edge
 ## Noticed on the way
 
 - A quote bar beside a mail is read as letters (EFTA00562609 p1).
-- A letter crossing an underline is off by one gray value in one pixel, which
-  leaves a □ in many links.
+- A letter crossing an underline seemed to be off by one gray value in one pixel. It was the
+  palette step, not the underline: [see above](#links-and-bars-on-the-common-e-mail-page).
 - How far above a row the reader looks depends on the tallest font in the pool, so
   close table rows read differently with another font list.
 - The font search of the browser app (`observedSets`) uses one palette map for all
