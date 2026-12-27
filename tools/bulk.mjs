@@ -6,6 +6,7 @@
 //   node tools/bulk.mjs read      --in <dir> --out <run dir> --pool nimbus791
 //   node tools/bulk.mjs read      --list names.txt --out <run dir> --glyphs cour13,times16+timesbd16
 //   node tools/bulk.mjs b64scan   --in <dir> --out <run dir>
+//   node tools/bulk.mjs compare   --in <dir> --against <read run dir> --out <run dir> [--recall S]
 //   node tools/bulk.mjs status    --out <run dir>
 //
 // inventory  what every page IS — image size, colour, how white, how many text
@@ -28,6 +29,13 @@
 //            page is not opened at all.
 //            --page-budget S   CPU seconds a page may take under --ladder (default
 //            120; 0 = none): it keeps the best rung that finished.
+//
+// compare    the font lookup (engine/lookup.js) on the documents of a finished
+//            `read --ladder tol0` run: counts, times and changed lines
+//            (tools/bulk/job-compare.mjs; tools/lookup-report.mjs adds it up).
+//            --recall S   on one page per document, what the lookup left open is
+//            read again with every font there is, for at most S CPU seconds
+//            --parts   the lookup again with each of its parts switched off
 //
 // Which documents:  --in <dir> [--recursive] | --list <file of paths>, then
 //   --sample N [--seed S]   N of them, drawn reproducibly (a benchmark is the
@@ -72,7 +80,7 @@ import { classOf } from './bulk/classify.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 const JOBS = { inventory: join(HERE, 'bulk', 'job-inventory.mjs'), read: join(HERE, 'bulk', 'job-read.mjs'),
-  b64scan: join(HERE, 'bulk', 'job-b64scan.mjs') };
+  b64scan: join(HERE, 'bulk', 'job-b64scan.mjs'), compare: join(HERE, 'bulk', 'job-compare.mjs') };
 // --roster → the glyph-registry list it names: app = the browser app's sets,
 // bulk = those + every stock face at the sizes the corpus uses, wide = bulk +
 // the rarer sizes (a second pass over what bulk left unread)
@@ -108,12 +116,17 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--palette') o.palette = true;
   else if (a === '--inventory') o.inventory = resolve(next());
   else if (a === '--page-budget') o.pageBudget = +next();
+  else if (a === '--recall') o.recall = +next();
+  else if (a === '--parts') o.parts = true;
+  else if (a === '--against') o.against = resolve(next());
   else if (a === '--ladder') { o.ladder = next(); if (!['tol0', 'all'].includes(o.ladder)) die('--ladder tol0 | all'); }
   else die(`unknown arg ${a}`);
 }
 function die(msg) { console.error(msg); process.exit(2); }
-if (!['inventory', 'read', 'b64scan', 'status'].includes(cmd)) die('usage: node tools/bulk.mjs inventory|read|b64scan|status --out <run dir> [--in <dir> | --list <file>] …  (see the header)');
+if (!['inventory', 'read', 'b64scan', 'compare', 'status'].includes(cmd)) die('usage: node tools/bulk.mjs inventory|read|b64scan|compare|status --out <run dir> [--in <dir> | --list <file>] …  (see the header)');
 if (!o.out) die('need --out <run dir>');
+const reads = cmd === 'read' || cmd === 'compare';
+if (cmd === 'compare' && !o.against) die('compare needs --against <run dir of a read --ladder tol0>');
 
 // ---------------- the kernel's cap: run again, inside a scope ----------------
 if (cmd !== 'status' && o.capGB > 0 && !process.env.TOL0_BULK_SCOPED && process.platform === 'linux') {
@@ -160,6 +173,11 @@ const nameOf = p => (o.in && p.startsWith(o.in + '/') ? p.slice(o.in.length + 1)
 
 // ---------------- the job's config ----------------
 const config = {};
+if (cmd === 'compare') {
+  const was = JSON.parse(readFileSync(join(o.against, 'run.json'), 'utf8')).at(-1).config;
+  if (was.ladder !== 'tol0') die(`${o.against} was not read with --ladder tol0`);
+  config.glyphs = was.glyphs; config.recallS = o.recall ?? 0; config.parts = !!o.parts;
+}
 if (cmd === 'read') {
   const reg = await import('./glyph-registry.mjs');
   if (o.pool) {
@@ -175,8 +193,13 @@ if (cmd === 'read') {
 }
 
 const sink = openSink(o.out);
-const items = paths.filter(p => !sink.done.has(nameOf(p))).map(p => { const bytes = statSync(p).size; return { name: nameOf(p), path: p, bytes, big: bytes > o.bigMB * 1048576 }; });
+let items = paths.filter(p => !sink.done.has(nameOf(p))).map(p => { const bytes = statSync(p).size; return { name: nameOf(p), path: p, bytes, big: bytes > o.bigMB * 1048576 }; });
 const skipped = paths.length - items.length;
+if (cmd === 'compare') {                                   // each document with the record it is compared with
+  const want = new Map(items.map(it => [it.name, it]));
+  for await (const r of streamRecords(o.against)) { const it = want.get(r.name); if (it) it.v1 = r; }
+  items = items.filter(it => it.v1);
+}
 // the inventory's word on each page: what is not rendered text is not read
 let notText = 0;
 if (cmd === 'read' && o.inventory) {
@@ -190,7 +213,7 @@ if (cmd === 'read' && o.inventory) {
   console.error(`inventory: ${notText} pages of the selected documents are not rendered text and will be skipped`);
 }
 const timeoutMs = o.timeout ? o.timeout * 1000
-  : cmd === 'read' ? it => Math.min(4 * 3600e3, 120e3 + 45e3 * Math.ceil(it.bytes / 15000))
+  : reads ? it => Math.min(4 * 3600e3, 120e3 + 45e3 * Math.ceil(it.bytes / 15000))
   : cmd === 'b64scan' ? it => 120e3 + 2e3 * Math.ceil(it.bytes / 1048576) : 120e3;
 
 const sha = f => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 16);
@@ -198,14 +221,16 @@ const bundle = join(REPO, 'assets', 'glyphs', 'glyphs.bin');
 // everything a worker imports or loads: checked again by every worker that is
 // forked, so one run is one version of the code (tools/bulk/pool.mjs)
 const guard = [JOBS[cmd], join(HERE, 'bulk', 'worker.mjs'), join(HERE, 'rasterize-mupdf.mjs'),
-  ...(cmd === 'read' ? [join(HERE, 'read-core.mjs'), join(HERE, 'bulk', 'slim.mjs'), join(HERE, 'glyph-bundle.mjs'), join(REPO, 'engine', 'ocr-engine.js'), join(REPO, 'engine', 'blindocr.js'), bundle] : [])]
+  ...(cmd === 'compare' ? [JOBS.read, join(HERE, 'lookup', 'compare.mjs'), join(HERE, 'lookup-index.mjs'), join(REPO, 'engine', 'lookup.js'), join(REPO, 'assets', 'glyphs', 'lookup', 'manifest.json')] : []),
+  ...(reads ? [join(HERE, 'read-core.mjs'), join(HERE, 'bulk', 'slim.mjs'), join(HERE, 'glyph-bundle.mjs'), join(REPO, 'engine', 'ocr-engine.js'), join(REPO, 'engine', 'blindocr.js'), bundle] : [])]
   .filter(existsSync).map(path => ({ path, sha: sha(path) }));
 sink.logRun({ job: cmd, started: new Date().toISOString(), host: hostname(), node: process.version, workers: o.workers,
   limits: { nice: o.nice, maxRssMB: o.maxRssMB, minFreeGB: o.minFreeGB, bigMB: o.bigMB, capGB: process.env.TOL0_BULK_SCOPED ? o.capGB : 0 },
   source: o.in ?? o.list, selection: { sample: o.sample || undefined, seed: o.sample ? o.seed : undefined, limit: o.limit || undefined, shard: o.shard?.join('/') },
   documents: paths.length, alreadyDone: skipped, config,
   versions: { job: sha(JOBS[cmd]), engine: sha(join(REPO, 'engine', 'ocr-engine.js')), readCore: sha(join(HERE, 'read-core.mjs')),
-    ...(cmd === 'read' && existsSync(bundle) ? { bundle: sha(bundle) } : {}) } });
+    ...(cmd === 'compare' ? { lookup: sha(join(REPO, 'engine', 'lookup.js')) } : {}),
+    ...(reads && existsSync(bundle) ? { bundle: sha(bundle) } : {}) } });
 
 console.error(`${cmd}: ${paths.length} documents${skipped ? `, ${skipped} already done` : ''}, ${items.length} to go · ${o.workers} workers → ${o.out}`);
 const { brief } = await import(pathToFileURL(JOBS[cmd]).href);

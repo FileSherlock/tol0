@@ -1,0 +1,3448 @@
+{
+ "report": "font lookup against the v1 reader",
+ "limits": {
+  "minLevels": 3,
+  "maxChecks": 3000000,
+  "maxChain": 6000,
+  "maxSets": 16,
+  "minEvidence": 12,
+  "minMark": 5,
+  "maxMarks": 4,
+  "shortBand": 80,
+  "maxPens": 8
+ },
+ "params": {
+  "version": 2,
+  "smallInk": 12,
+  "tiles": 2,
+  "minInk": 2
+ },
+ "measured": {
+  "made": "2026-12-27T13:15:23.102Z",
+  "revision": "0fd5a6d8da6151a3748c5791027877112d029ac7",
+  "reader": {
+   "ocr-engine.js": "d3fceb40c8cc7315",
+   "blindocr.js": "edc1384f8c85cf4b"
+  },
+  "node": "v22.22.1",
+  "cpu": "AMD Ryzen 7 3800X 8-Core Processor",
+  "threads": 16,
+  "memoryGB": 30,
+  "bundle": "f1638767ff127254",
+  "registrySets": 127,
+  "setsAbsent": [],
+  "sets": 127,
+  "pages": 29,
+  "skipped": [],
+  "cold": {
+   "bundleMs": 12.8,
+   "loadMs": 28.5,
+   "firstPageMs": 526.6,
+   "firstPage": "EFTA00751637 p1",
+   "firstPageParts": {
+    "objects": 98.9,
+    "project": 22.2,
+    "scan": 18.8,
+    "nominate": 39.6,
+    "read": 327.9,
+    "bars": 0.4,
+    "twins": 17.5,
+    "total": 525.6
+   },
+   "rssMB": 209,
+   "buildMs": 1298.6,
+   "indexBytes": 3568312,
+   "sets": 127
+  },
+  "warm": {
+   "total": {
+    "median": 208.5,
+    "p95": 1047.3,
+    "max": 3384.6,
+    "sum": 11815.6
+   },
+   "project": {
+    "median": 31.2,
+    "p95": 97.8,
+    "max": 97.8,
+    "sum": 386.9
+   },
+   "palettePages": 10,
+   "scan": {
+    "median": 11.8,
+    "p95": 22.6,
+    "max": 22.7,
+    "sum": 379.1
+   },
+   "nominate": {
+    "median": 17,
+    "p95": 68.2,
+    "max": 69.8,
+    "sum": 665.8
+   },
+   "read": {
+    "median": 99,
+    "p95": 986.9,
+    "max": 3351,
+    "sum": 9102.2
+   },
+   "objects": {
+    "median": 16.9,
+    "p95": 122,
+    "max": 150.3,
+    "sum": 1019.4
+   }
+  },
+  "prototypePages": {
+   "pages": [
+    {
+     "page": "EFTA00751637 p1",
+     "allMs": 2246,
+     "lookupMs": 232.9
+    },
+    {
+     "page": "v3 p2",
+     "allMs": 240,
+     "lookupMs": 128.2
+    },
+    {
+     "page": "courier_1 p1",
+     "allMs": 1579,
+     "lookupMs": 182.3
+    },
+    {
+     "page": "courier_2 p1",
+     "allMs": 954,
+     "lookupMs": 152.3
+    },
+    {
+     "page": "email p1",
+     "allMs": 1674,
+     "lookupMs": 176.2
+    },
+    {
+     "page": "nimbusrom p3",
+     "allMs": 2535,
+     "lookupMs": 293.5
+    },
+    {
+     "page": "big p5",
+     "allMs": 815,
+     "lookupMs": 243.9
+    },
+    {
+     "page": "EFTA00038617 p1",
+     "allMs": 5048,
+     "lookupMs": 824.7
+    }
+   ],
+   "allMs": 15091,
+   "lookupMs": 2234
+  },
+  "fewGrays": {
+   "page": "v3 p2",
+   "rows": [
+    {
+     "levels": 256,
+     "lookupMs": 37.1,
+     "checks": 6172,
+     "search": "SHORTLIST",
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 1370,
+     "fails": 0,
+     "whole": true
+    },
+    {
+     "levels": 32,
+     "lookupMs": 59.8,
+     "checks": 55853,
+     "search": "SHORTLIST",
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 1370,
+     "fails": 0,
+     "whole": true
+    },
+    {
+     "levels": 16,
+     "lookupMs": 66.8,
+     "checks": 387120,
+     "search": "SHORTLIST",
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 1370,
+     "fails": 0,
+     "whole": true
+    },
+    {
+     "levels": 8,
+     "lookupMs": 356.8,
+     "checks": 3005271,
+     "search": "BUDGET_EXHAUSTED",
+     "lines": 52,
+     "clean": 51,
+     "unread": 2,
+     "glyphs": 1253,
+     "fails": 2,
+     "whole": false
+    },
+    {
+     "levels": 4,
+     "lookupMs": 379.2,
+     "checks": 3039897,
+     "search": "BUDGET_EXHAUSTED",
+     "lines": 19,
+     "clean": 14,
+     "unread": 35,
+     "glyphs": 194,
+     "fails": 47,
+     "whole": false
+    }
+   ]
+  },
+  "rssMB": 1031,
+  "perPage": {
+   "EFTA00751637 p1": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 122,
+     "project": 0.6,
+     "scan": 12.5,
+     "nominate": 27.8,
+     "read": 62.5,
+     "bars": 0.3,
+     "twins": 7.2,
+     "total": 232.9
+    },
+    "checks": 19938,
+    "fonts": [
+     {
+      "set": "nimbus791",
+      "evidence": 125704,
+      "hits": 4479,
+      "rows": 76
+     }
+    ],
+    "pools": 0,
+    "bands": 72,
+    "bandsRead": 72,
+    "won": {
+     "one by one": 72
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 76,
+     "clean": 76,
+     "unread": 0,
+     "glyphs": 4612,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 76,
+     "clean": 76,
+     "unread": 0,
+     "glyphs": 4612,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 76,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbus791",
+     "tol": 0,
+     "lines": 76,
+     "clean": 76,
+     "unread": 0,
+     "glyphs": 4612,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 76,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbus791",
+     "ms": 45.5,
+     "checks": 19938,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 72
+    }
+   },
+   "v3 p2": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 60.6,
+     "project": 0.8,
+     "scan": 9,
+     "nominate": 23.3,
+     "read": 28.9,
+     "bars": 0.1,
+     "twins": 5.4,
+     "total": 128.2
+    },
+    "checks": 6172,
+    "fonts": [
+     {
+      "set": "times16",
+      "evidence": 46799,
+      "hits": 1140,
+      "rows": 54
+     }
+    ],
+    "pools": 0,
+    "bands": 54,
+    "bandsRead": 54,
+    "won": {
+     "one by one": 54
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 1370,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 1370,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "corpus",
+     "tol": 0,
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 1370,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "times16",
+     "ms": 82.9,
+     "checks": 6172,
+     "search": "SHORTLIST",
+     "fonts": 1,
+     "clean": 54,
+     "cleanButOther": 0,
+     "unread": 0
+    }
+   },
+   "courier_1 p1": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 14.6,
+     "project": 0.6,
+     "scan": 7.7,
+     "nominate": 13,
+     "read": 136.3,
+     "bars": 0.1,
+     "twins": 9.8,
+     "total": 182.3
+    },
+    "checks": 4573,
+    "fonts": [
+     {
+      "set": "cour13",
+      "evidence": 41339,
+      "hits": 1401,
+      "rows": 51
+     },
+     {
+      "set": "times16",
+      "evidence": 6727,
+      "hits": 159,
+      "rows": 6
+     },
+     {
+      "set": "timesbd16",
+      "evidence": 1205,
+      "hits": 24,
+      "rows": 5
+     }
+    ],
+    "pools": 1,
+    "bands": 58,
+    "bandsRead": 58,
+    "won": {
+     "pools": 5,
+     "one by one": 53
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 57,
+     "clean": 57,
+     "unread": 0,
+     "glyphs": 1621,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 57,
+     "clean": 52,
+     "unread": 0,
+     "glyphs": 1479,
+     "fails": 46,
+     "whole": false,
+     "against": {
+      "same": 14,
+      "lost": 0,
+      "gained": 5,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 38,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "courierDoc",
+     "tol": 0,
+     "lines": 57,
+     "clean": 57,
+     "unread": 0,
+     "glyphs": 1621,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 55,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 2
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "cour13",
+     "ms": 218.3,
+     "checks": 4573,
+     "search": "SHORTLIST",
+     "fonts": 2,
+     "clean": 6,
+     "cleanButOther": 0,
+     "unread": 52
+    }
+   },
+   "courier_2 p1": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 52.9,
+     "project": 1.5,
+     "scan": 8.6,
+     "nominate": 10.2,
+     "read": 69.3,
+     "bars": 0.1,
+     "twins": 9.7,
+     "total": 152.3
+    },
+    "checks": 4262,
+    "fonts": [
+     {
+      "set": "cour13",
+      "evidence": 43649,
+      "hits": 1499,
+      "rows": 51
+     },
+     {
+      "set": "times16",
+      "evidence": 2122,
+      "hits": 50,
+      "rows": 4
+     },
+     {
+      "set": "timesbd16",
+      "evidence": 1074,
+      "hits": 21,
+      "rows": 4
+     }
+    ],
+    "pools": 1,
+    "bands": 55,
+    "bandsRead": 55,
+    "won": {
+     "pools": 4,
+     "one by one": 51
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 55,
+     "clean": 55,
+     "unread": 0,
+     "glyphs": 1589,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 55,
+     "clean": 52,
+     "unread": 0,
+     "glyphs": 1531,
+     "fails": 24,
+     "whole": false,
+     "against": {
+      "same": 51,
+      "lost": 0,
+      "gained": 4,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "courierDoc",
+     "tol": 0,
+     "lines": 55,
+     "clean": 55,
+     "unread": 0,
+     "glyphs": 1589,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 55,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "cour13",
+     "ms": 127.7,
+     "checks": 4262,
+     "search": "SHORTLIST",
+     "fonts": 2,
+     "clean": 4,
+     "cleanButOther": 0,
+     "unread": 51
+    }
+   },
+   "email p1": {
+    "palette": true,
+    "levels": 204,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 14.5,
+     "project": 35.1,
+     "scan": 19.7,
+     "nominate": 17.5,
+     "read": 82.6,
+     "bars": 0.1,
+     "twins": 6.7,
+     "total": 176.2
+    },
+    "checks": 8045,
+    "fonts": [
+     {
+      "set": "times16",
+      "evidence": 54108,
+      "hits": 1360,
+      "rows": 54
+     }
+    ],
+    "pools": 0,
+    "bands": 55,
+    "bandsRead": 55,
+    "won": {
+     "one by one": 55
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 3
+    },
+    "lookup": {
+     "lines": 54,
+     "clean": 51,
+     "unread": 0,
+     "glyphs": 1654,
+     "fails": 4,
+     "whole": false
+    },
+    "all": {
+     "lines": 54,
+     "clean": 51,
+     "unread": 0,
+     "glyphs": 1654,
+     "fails": 4,
+     "whole": false,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "times16",
+     "ms": 195.4,
+     "checks": 8045,
+     "search": "SHORTLIST",
+     "fonts": 1,
+     "clean": 36,
+     "cleanButOther": 0,
+     "unread": 15
+    }
+   },
+   "nimbusrom p3": {
+    "palette": true,
+    "levels": 212,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 14.9,
+     "project": 14,
+     "scan": 20,
+     "nominate": 14.5,
+     "read": 220.9,
+     "bars": 0.2,
+     "twins": 9.1,
+     "total": 293.5
+    },
+    "checks": 12230,
+    "fonts": [
+     {
+      "set": "nimbusromlin1024",
+      "evidence": 66619,
+      "hits": 1779,
+      "rows": 31
+     },
+     {
+      "set": "nimbusrombdlin1024",
+      "evidence": 2143,
+      "hits": 46,
+      "rows": 4
+     },
+     {
+      "set": "nimbusromlin768",
+      "evidence": 921,
+      "hits": 39,
+      "rows": 1
+     },
+     {
+      "set": "tnrlin1024",
+      "evidence": 110,
+      "hits": 5,
+      "rows": 3
+     }
+    ],
+    "pools": 1,
+    "bands": 33,
+    "bandsRead": 33,
+    "won": {
+     "pools": 7,
+     "one by one": 26
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 4,
+     "NO_FONT_READS_IT": 1
+    },
+    "lookup": {
+     "lines": 32,
+     "clean": 28,
+     "unread": 1,
+     "glyphs": 2306,
+     "fails": 1,
+     "whole": false
+    },
+    "all": {
+     "lines": 32,
+     "clean": 21,
+     "unread": 1,
+     "glyphs": 2165,
+     "fails": 42,
+     "whole": false,
+     "against": {
+      "same": 25,
+      "lost": 0,
+      "gained": 7,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbusrom",
+     "tol": 0,
+     "lines": 32,
+     "clean": 28,
+     "unread": 1,
+     "glyphs": 2306,
+     "fails": 1,
+     "whole": false,
+     "against": {
+      "same": 32,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbusromlin1024",
+     "ms": 450.1,
+     "checks": 12230,
+     "search": "SHORTLIST",
+     "fonts": 3,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 30
+    }
+   },
+   "big p5": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 27.5,
+     "project": 1.5,
+     "scan": 22.7,
+     "nominate": 69.8,
+     "read": 110.3,
+     "bars": 0.3,
+     "twins": 11.8,
+     "total": 243.9
+    },
+    "checks": 15619,
+    "fonts": [
+     {
+      "set": "times16",
+      "evidence": 156912,
+      "hits": 3144,
+      "rows": 54
+     }
+    ],
+    "pools": 0,
+    "bands": 54,
+    "bandsRead": 54,
+    "won": {
+     "one by one": 54
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4028,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4028,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "corpus",
+     "tol": 0,
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4028,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "times16",
+     "ms": 203.1,
+     "checks": 15619,
+     "search": "SHORTLIST",
+     "fonts": 1,
+     "clean": 54,
+     "cleanButOther": 0,
+     "unread": 0
+    }
+   },
+   "EFTA00038617 p1": {
+    "palette": true,
+    "levels": 164,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 150.3,
+     "project": 16.2,
+     "scan": 14.1,
+     "nominate": 8.3,
+     "read": 629.3,
+     "bars": 0.1,
+     "twins": 6.4,
+     "total": 824.7
+    },
+    "checks": 9581,
+    "fonts": [
+     {
+      "set": "calibri102mid_1024",
+      "evidence": 28050,
+      "hits": 821,
+      "rows": 28
+     },
+     {
+      "set": "calibri102g23_1024",
+      "evidence": 5627,
+      "hits": 157,
+      "rows": 7
+     },
+     {
+      "set": "calibrib102mid_1024",
+      "evidence": 1179,
+      "hits": 28,
+      "rows": 2
+     },
+     {
+      "set": "calibri102mid_938",
+      "evidence": 938,
+      "hits": 24,
+      "rows": 1
+     },
+     {
+      "set": "bullet16b",
+      "evidence": 279,
+      "hits": 9,
+      "rows": 9
+     },
+     {
+      "set": "fedline_page",
+      "evidence": 131,
+      "hits": 5,
+      "rows": 1
+     },
+     {
+      "set": "hdrles_page",
+      "evidence": 124,
+      "hits": 6,
+      "rows": 2
+     },
+     {
+      "set": "bullet16",
+      "evidence": 74,
+      "hits": 2,
+      "rows": 2
+     },
+     {
+      "set": "ftrfouo_page",
+      "evidence": 40,
+      "hits": 2,
+      "rows": 1
+     }
+    ],
+    "pools": 2,
+    "bands": 40,
+    "bandsRead": 40,
+    "won": {
+     "one by one": 27,
+     "taller window": 8,
+     "pools": 5
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 29,
+     "NO_FONT_READS_IT": 11
+    },
+    "lookup": {
+     "lines": 29,
+     "clean": 0,
+     "unread": 11,
+     "glyphs": 968,
+     "fails": 636,
+     "whole": false
+    },
+    "all": {
+     "lines": 29,
+     "clean": 0,
+     "unread": 11,
+     "glyphs": 936,
+     "fails": 645,
+     "whole": false,
+     "against": {
+      "same": 16,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 5,
+      "letters": 8,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "calibri",
+     "tol": 2,
+     "lines": 40,
+     "clean": 0,
+     "unread": 0,
+     "glyphs": 2086,
+     "fails": 331,
+     "whole": false,
+     "against": {
+      "same": 0,
+      "lost": 0,
+      "gained": 0,
+      "worse": 38,
+      "better": 0,
+      "letters": 2,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "calibri102mid_1024",
+     "ms": 361.2,
+     "checks": 9581,
+     "search": "SHORTLIST",
+     "fonts": 8,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 30
+    }
+   },
+   "v3 p20": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 22.1,
+     "project": 1.8,
+     "scan": 21.2,
+     "nominate": 60,
+     "read": 93.4,
+     "bars": 0.1,
+     "twins": 9.8,
+     "total": 208.5
+    },
+    "checks": 15430,
+    "fonts": [
+     {
+      "set": "times16",
+      "evidence": 151523,
+      "hits": 3121,
+      "rows": 54
+     }
+    ],
+    "pools": 0,
+    "bands": 54,
+    "bandsRead": 54,
+    "won": {
+     "one by one": 54
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4104,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4104,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "corpus",
+     "tol": 0,
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4104,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "times16",
+     "ms": 155.9,
+     "checks": 15430,
+     "search": "SHORTLIST",
+     "fonts": 1,
+     "clean": 54,
+     "cleanButOther": 0,
+     "unread": 0
+    }
+   },
+   "email p2": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 16,
+     "project": 1.7,
+     "scan": 13,
+     "nominate": 31.8,
+     "read": 81.2,
+     "bars": 0.1,
+     "twins": 6.6,
+     "total": 150.4
+    },
+    "checks": 13097,
+    "fonts": [
+     {
+      "set": "times16",
+      "evidence": 97160,
+      "hits": 2405,
+      "rows": 54
+     }
+    ],
+    "pools": 0,
+    "bands": 55,
+    "bandsRead": 55,
+    "won": {
+     "one by one": 55
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 2920,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 2920,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "times16",
+     "ms": 163.3,
+     "checks": 13097,
+     "search": "SHORTLIST",
+     "fonts": 1,
+     "clean": 43,
+     "cleanButOther": 0,
+     "unread": 11
+    }
+   },
+   "courier_1 p2": {
+    "palette": false,
+    "levels": 243,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 12.2,
+     "project": 1.5,
+     "scan": 11.3,
+     "nominate": 17,
+     "read": 51.2,
+     "bars": 0.1,
+     "twins": 8.9,
+     "total": 102.1
+    },
+    "checks": 8515,
+    "fonts": [
+     {
+      "set": "cour13",
+      "evidence": 101865,
+      "hits": 3488,
+      "rows": 65
+     }
+    ],
+    "pools": 0,
+    "bands": 66,
+    "bandsRead": 66,
+    "won": {
+     "one by one": 66
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 3519,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 3519,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 65,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "courierDoc",
+     "tol": 0,
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 3519,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 65,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "cour13",
+     "ms": 27.8,
+     "checks": 8515,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 66
+    }
+   },
+   "courier_1 p12": {
+    "palette": false,
+    "levels": 227,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 16.9,
+     "project": 1.5,
+     "scan": 17,
+     "nominate": 31.7,
+     "read": 71.5,
+     "bars": 0.2,
+     "twins": 8,
+     "total": 146.7
+    },
+    "checks": 14542,
+    "fonts": [
+     {
+      "set": "cour13",
+      "evidence": 156258,
+      "hits": 4845,
+      "rows": 65
+     }
+    ],
+    "pools": 0,
+    "bands": 65,
+    "bandsRead": 65,
+    "won": {
+     "one by one": 65
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 65,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "courierDoc",
+     "tol": 0,
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 65,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "cour13",
+     "ms": 39.9,
+     "checks": 14542,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 65
+    }
+   },
+   "courier_2 p2": {
+    "palette": false,
+    "levels": 227,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 16.9,
+     "project": 1.5,
+     "scan": 16.4,
+     "nominate": 31.6,
+     "read": 66.9,
+     "bars": 0.1,
+     "twins": 7.4,
+     "total": 140.9
+    },
+    "checks": 14594,
+    "fonts": [
+     {
+      "set": "cour13",
+      "evidence": 160433,
+      "hits": 4866,
+      "rows": 65
+     }
+    ],
+    "pools": 0,
+    "bands": 65,
+    "bandsRead": 65,
+    "won": {
+     "one by one": 65
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 65,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "courierDoc",
+     "tol": 0,
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 65,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "cour13",
+     "ms": 39.2,
+     "checks": 14594,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 65
+    }
+   },
+   "courier_2 p40": {
+    "palette": false,
+    "levels": 227,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 16.2,
+     "project": 1.5,
+     "scan": 15.8,
+     "nominate": 30.7,
+     "read": 67.1,
+     "bars": 0.2,
+     "twins": 8.5,
+     "total": 140
+    },
+    "checks": 14181,
+    "fonts": [
+     {
+      "set": "cour13",
+      "evidence": 155553,
+      "hits": 4833,
+      "rows": 65
+     }
+    ],
+    "pools": 0,
+    "bands": 65,
+    "bandsRead": 65,
+    "won": {
+     "one by one": 65
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 65,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "courierDoc",
+     "tol": 0,
+     "lines": 65,
+     "clean": 65,
+     "unread": 0,
+     "glyphs": 5005,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 65,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "cour13",
+     "ms": 37.9,
+     "checks": 14181,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 65
+    }
+   },
+   "nimbusrom p1": {
+    "palette": true,
+    "levels": 159,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 95.9,
+     "project": 97.8,
+     "scan": 13.9,
+     "nominate": 11.6,
+     "read": 259,
+     "bars": 0.1,
+     "twins": 12.9,
+     "total": 491.3
+    },
+    "checks": 5040,
+    "fonts": [
+     {
+      "set": "nimbusromlin1024",
+      "evidence": 11198,
+      "hits": 300,
+      "rows": 9
+     },
+     {
+      "set": "nimbussansbdlin1536",
+      "evidence": 6339,
+      "hits": 49,
+      "rows": 2
+     },
+     {
+      "set": "nimbusrombdlin1024",
+      "evidence": 2712,
+      "hits": 46,
+      "rows": 3
+     },
+     {
+      "set": "nimbusromlin983",
+      "evidence": 2539,
+      "hits": 58,
+      "rows": 5
+     },
+     {
+      "set": "nimbusromilin1024",
+      "evidence": 966,
+      "hits": 23,
+      "rows": 2
+     },
+     {
+      "set": "nimbusromlin768",
+      "evidence": 661,
+      "hits": 28,
+      "rows": 1
+     },
+     {
+      "set": "tnrlin1024",
+      "evidence": 64,
+      "hits": 1,
+      "rows": 1
+     }
+    ],
+    "pools": 1,
+    "bands": 27,
+    "bandsRead": 19,
+    "won": {
+     "taller window": 1,
+     "one by one": 14,
+     "pools": 4
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 2,
+     "UNKNOWN_FONT": 8
+    },
+    "lookup": {
+     "lines": 19,
+     "clean": 17,
+     "unread": 8,
+     "glyphs": 616,
+     "fails": 13,
+     "whole": false
+    },
+    "all": {
+     "lines": 19,
+     "clean": 13,
+     "unread": 10,
+     "glyphs": 590,
+     "fails": 31,
+     "whole": false,
+     "against": {
+      "same": 15,
+      "lost": 0,
+      "gained": 4,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbusrom",
+     "tol": 0,
+     "lines": 18,
+     "clean": 16,
+     "unread": 9,
+     "glyphs": 573,
+     "fails": 14,
+     "whole": false,
+     "against": {
+      "same": 8,
+      "lost": 0,
+      "gained": 1,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 10,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbusromlin1024",
+     "ms": 527,
+     "checks": 5040,
+     "search": "SHORTLIST",
+     "fonts": 6,
+     "clean": 9,
+     "cleanButOther": 0,
+     "unread": 14
+    }
+   },
+   "nimbusrom p5": {
+    "palette": true,
+    "levels": 183,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 11,
+     "project": 83.3,
+     "scan": 10.9,
+     "nominate": 16.7,
+     "read": 136.5,
+     "bars": 0.1,
+     "twins": 8,
+     "total": 266.5
+    },
+    "checks": 5102,
+    "fonts": [
+     {
+      "set": "nimbusromlin1024",
+      "evidence": 15301,
+      "hits": 403,
+      "rows": 10
+     },
+     {
+      "set": "nimbusrombdlin1024",
+      "evidence": 1154,
+      "hits": 16,
+      "rows": 1
+     },
+     {
+      "set": "tnrbdlin1024",
+      "evidence": 1039,
+      "hits": 17,
+      "rows": 1
+     },
+     {
+      "set": "nimbusromlin768",
+      "evidence": 924,
+      "hits": 39,
+      "rows": 1
+     },
+     {
+      "set": "tnrlin1024",
+      "evidence": 11,
+      "hits": 1,
+      "rows": 1,
+      "mark": true
+     }
+    ],
+    "pools": 1,
+    "bands": 31,
+    "bandsRead": 11,
+    "won": {
+     "one by one": 9,
+     "pools": 2
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 3,
+     "UNKNOWN_FONT": 20,
+     "NO_FONT_READS_IT": 1
+    },
+    "lookup": {
+     "lines": 10,
+     "clean": 7,
+     "unread": 21,
+     "glyphs": 554,
+     "fails": 21,
+     "whole": false
+    },
+    "all": {
+     "lines": 10,
+     "clean": 5,
+     "unread": 21,
+     "glyphs": 534,
+     "fails": 32,
+     "whole": false,
+     "against": {
+      "same": 8,
+      "lost": 0,
+      "gained": 2,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbusrom",
+     "tol": 0,
+     "lines": 10,
+     "clean": 6,
+     "unread": 21,
+     "glyphs": 539,
+     "fails": 29,
+     "whole": false,
+     "against": {
+      "same": 9,
+      "lost": 0,
+      "gained": 1,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbusromlin1024",
+     "ms": 411.5,
+     "checks": 5102,
+     "search": "SHORTLIST",
+     "fonts": 4,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 30
+    }
+   },
+   "nimbusrom p8": {
+    "palette": true,
+    "levels": 179,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 9.9,
+     "project": 79,
+     "scan": 9.2,
+     "nominate": 14.2,
+     "read": 100.4,
+     "bars": 0.1,
+     "twins": 6.1,
+     "total": 218.7
+    },
+    "checks": 3920,
+    "fonts": [
+     {
+      "set": "nimbusromlin1024",
+      "evidence": 9858,
+      "hits": 267,
+      "rows": 6
+     },
+     {
+      "set": "nimbusrombdlin1024",
+      "evidence": 1398,
+      "hits": 30,
+      "rows": 2
+     },
+     {
+      "set": "nimbusromlin768",
+      "evidence": 931,
+      "hits": 39,
+      "rows": 1
+     }
+    ],
+    "pools": 1,
+    "bands": 28,
+    "bandsRead": 9,
+    "won": {
+     "pools": 2,
+     "one by one": 7
+    },
+    "regions": {
+     "UNKNOWN_FONT": 19,
+     "NO_FONT_READS_IT": 2,
+     "UNEXPLAINED_INK": 1
+    },
+    "lookup": {
+     "lines": 7,
+     "clean": 6,
+     "unread": 21,
+     "glyphs": 388,
+     "fails": 21,
+     "whole": false
+    },
+    "all": {
+     "lines": 7,
+     "clean": 4,
+     "unread": 21,
+     "glyphs": 359,
+     "fails": 28,
+     "whole": false,
+     "against": {
+      "same": 5,
+      "lost": 0,
+      "gained": 2,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbusrom",
+     "tol": 0,
+     "lines": 7,
+     "clean": 6,
+     "unread": 21,
+     "glyphs": 388,
+     "fails": 21,
+     "whole": false,
+     "against": {
+      "same": 7,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbusromlin1024",
+     "ms": 199.6,
+     "checks": 3920,
+     "search": "SHORTLIST",
+     "fonts": 2,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 27
+    }
+   },
+   "big p1": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 12,
+     "project": 1.9,
+     "scan": 10.6,
+     "nominate": 22.7,
+     "read": 41.7,
+     "bars": 0.1,
+     "twins": 5.1,
+     "total": 94.1
+    },
+    "checks": 3929,
+    "fonts": [
+     {
+      "set": "times16",
+      "evidence": 32954,
+      "hits": 792,
+      "rows": 41
+     }
+    ],
+    "pools": 0,
+    "bands": 41,
+    "bandsRead": 41,
+    "won": {
+     "one by one": 41
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 41,
+     "clean": 41,
+     "unread": 0,
+     "glyphs": 900,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 41,
+     "clean": 41,
+     "unread": 0,
+     "glyphs": 900,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 41,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "corpus",
+     "tol": 0,
+     "lines": 41,
+     "clean": 41,
+     "unread": 0,
+     "glyphs": 900,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 41,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "times16",
+     "ms": 106.1,
+     "checks": 3929,
+     "search": "SHORTLIST",
+     "fonts": 1,
+     "clean": 39,
+     "cleanButOther": 0,
+     "unread": 0
+    }
+   },
+   "big p200": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 24.3,
+     "project": 1.5,
+     "scan": 22.6,
+     "nominate": 68.2,
+     "read": 110.9,
+     "bars": 0.2,
+     "twins": 10.2,
+     "total": 237.9
+    },
+    "checks": 15670,
+    "fonts": [
+     {
+      "set": "times16",
+      "evidence": 158237,
+      "hits": 3147,
+      "rows": 54
+     }
+    ],
+    "pools": 0,
+    "bands": 54,
+    "bandsRead": 54,
+    "won": {
+     "one by one": 54
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4104,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4104,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "corpus",
+     "tol": 0,
+     "lines": 54,
+     "clean": 54,
+     "unread": 0,
+     "glyphs": 4104,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 54,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "times16",
+     "ms": 214,
+     "checks": 15670,
+     "search": "SHORTLIST",
+     "fonts": 1,
+     "clean": 54,
+     "cleanButOther": 0,
+     "unread": 0
+    }
+   },
+   "EFTA01649149 p1": {
+    "palette": true,
+    "levels": 170,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 15,
+     "project": 16.3,
+     "scan": 11.1,
+     "nominate": 7.1,
+     "read": 625.8,
+     "bars": 0,
+     "twins": 8.3,
+     "total": 683.6
+    },
+    "checks": 9842,
+    "fonts": [
+     {
+      "set": "calibri102mid_1024",
+      "evidence": 14732,
+      "hits": 490,
+      "rows": 28
+     },
+     {
+      "set": "calibri102g23_1024",
+      "evidence": 7085,
+      "hits": 206,
+      "rows": 7
+     },
+     {
+      "set": "calibrib102mid_1024",
+      "evidence": 1391,
+      "hits": 30,
+      "rows": 2
+     },
+     {
+      "set": "calibri102mid_938",
+      "evidence": 638,
+      "hits": 19,
+      "rows": 1
+     },
+     {
+      "set": "bullet16b",
+      "evidence": 279,
+      "hits": 9,
+      "rows": 9
+     },
+     {
+      "set": "ftrfouo_page",
+      "evidence": 77,
+      "hits": 5,
+      "rows": 2
+     },
+     {
+      "set": "bullet16",
+      "evidence": 74,
+      "hits": 2,
+      "rows": 2
+     },
+     {
+      "set": "hdrles_page",
+      "evidence": 36,
+      "hits": 1,
+      "rows": 1
+     }
+    ],
+    "pools": 2,
+    "bands": 40,
+    "bandsRead": 39,
+    "won": {
+     "one by one": 25,
+     "taller window": 6,
+     "pools": 8
+    },
+    "regions": {
+     "NO_FONT_READS_IT": 13,
+     "UNKNOWN_FONT": 1,
+     "UNEXPLAINED_INK": 26
+    },
+    "lookup": {
+     "lines": 26,
+     "clean": 0,
+     "unread": 14,
+     "glyphs": 843,
+     "fails": 838,
+     "whole": false
+    },
+    "all": {
+     "lines": 26,
+     "clean": 0,
+     "unread": 14,
+     "glyphs": 803,
+     "fails": 855,
+     "whole": false,
+     "against": {
+      "same": 12,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 12,
+      "letters": 2,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "calibri",
+     "tol": 2,
+     "lines": 39,
+     "clean": 0,
+     "unread": 1,
+     "glyphs": 2202,
+     "fails": 428,
+     "whole": false,
+     "against": {
+      "same": 0,
+      "lost": 0,
+      "gained": 0,
+      "worse": 39,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "calibri102mid_1024",
+     "ms": 309.1,
+     "checks": 9842,
+     "search": "SHORTLIST",
+     "fonts": 7,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 32
+    }
+   },
+   "EFTA00173953 p1": {
+    "palette": true,
+    "levels": 137,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 82.8,
+     "project": 31.2,
+     "scan": 11.7,
+     "nominate": 10.8,
+     "read": 574.4,
+     "bars": 0.1,
+     "twins": 7,
+     "total": 717.9
+    },
+    "checks": 4641,
+    "fonts": [
+     {
+      "set": "nimbusrombdlin942",
+      "evidence": 13519,
+      "hits": 279,
+      "rows": 16
+     },
+     {
+      "set": "nimbusromlin942",
+      "evidence": 6444,
+      "hits": 186,
+      "rows": 13
+     },
+     {
+      "set": "nimbusromlin849",
+      "evidence": 3879,
+      "hits": 114,
+      "rows": 6
+     }
+    ],
+    "pools": 1,
+    "bands": 39,
+    "bandsRead": 31,
+    "won": {
+     "one by one": 27,
+     "pools": 4
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 7,
+     "NO_FONT_READS_IT": 6,
+     "UNKNOWN_FONT": 8
+    },
+    "lookup": {
+     "lines": 28,
+     "clean": 21,
+     "unread": 14,
+     "glyphs": 588,
+     "fails": 53,
+     "whole": false
+    },
+    "all": {
+     "lines": 29,
+     "clean": 17,
+     "unread": 13,
+     "glyphs": 578,
+     "fails": 88,
+     "whole": false,
+     "against": {
+      "same": 22,
+      "lost": 0,
+      "gained": 4,
+      "worse": 1,
+      "better": 0,
+      "letters": 0,
+      "spacing": 2,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbusrom942",
+     "tol": 0,
+     "lines": 28,
+     "clean": 21,
+     "unread": 14,
+     "glyphs": 588,
+     "fails": 53,
+     "whole": false,
+     "against": {
+      "same": 28,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbusrombdlin942",
+     "ms": 376.5,
+     "checks": 4641,
+     "search": "SHORTLIST",
+     "fonts": 2,
+     "clean": 8,
+     "cleanButOther": 0,
+     "unread": 26
+    }
+   },
+   "EFTA00173953 p5": {
+    "palette": true,
+    "levels": 143,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 18.6,
+     "project": 7.6,
+     "scan": 8.6,
+     "nominate": 13.8,
+     "read": 986.9,
+     "bars": 0.2,
+     "twins": 11.6,
+     "total": 1047.3
+    },
+    "checks": 11761,
+    "fonts": [
+     {
+      "set": "nimbusromilin942",
+      "evidence": 17900,
+      "hits": 2137,
+      "rows": 16
+     },
+     {
+      "set": "nimbusromlin942",
+      "evidence": 12111,
+      "hits": 3060,
+      "rows": 25
+     },
+     {
+      "set": "nimbusromlin768",
+      "evidence": 6266,
+      "hits": 197,
+      "rows": 24
+     },
+     {
+      "set": "nimbusrombdlin942",
+      "evidence": 4568,
+      "hits": 165,
+      "rows": 5
+     },
+     {
+      "set": "nimbusromlin849",
+      "evidence": 1582,
+      "hits": 49,
+      "rows": 3
+     },
+     {
+      "set": "tnrsymbdlin942",
+      "evidence": 51,
+      "hits": 3,
+      "rows": 3
+     },
+     {
+      "set": "tnrsymlin942",
+      "evidence": 16,
+      "hits": 4,
+      "rows": 4
+     }
+    ],
+    "pools": 3,
+    "bands": 50,
+    "bandsRead": 50,
+    "won": {
+     "one by one": 19,
+     "pools": 31
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 8,
+     "NO_FONT_READS_IT": 2
+    },
+    "lookup": {
+     "lines": 49,
+     "clean": 41,
+     "unread": 2,
+     "glyphs": 5862,
+     "fails": 17,
+     "whole": false
+    },
+    "all": {
+     "lines": 49,
+     "clean": 14,
+     "unread": 2,
+     "glyphs": 2764,
+     "fails": 1604,
+     "whole": false,
+     "against": {
+      "same": 18,
+      "lost": 0,
+      "gained": 27,
+      "worse": 0,
+      "better": 4,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbusrom942",
+     "tol": 0,
+     "lines": 49,
+     "clean": 34,
+     "unread": 2,
+     "glyphs": 5855,
+     "fails": 24,
+     "whole": false,
+     "against": {
+      "same": 42,
+      "lost": 0,
+      "gained": 7,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbusromlin942",
+     "ms": 1360.3,
+     "checks": 11761,
+     "search": "SHORTLIST",
+     "fonts": 6,
+     "clean": 20,
+     "cleanButOther": 0,
+     "unread": 4
+    }
+   },
+   "EFTA00173953 p24": {
+    "palette": true,
+    "levels": 146,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 88.4,
+     "project": 6.4,
+     "scan": 7.5,
+     "nominate": 10.8,
+     "read": 789.3,
+     "bars": 0.1,
+     "twins": 6.1,
+     "total": 908.5
+    },
+    "checks": 6606,
+    "fonts": [
+     {
+      "set": "nimbusromlin942",
+      "evidence": 49044,
+      "hits": 1102,
+      "rows": 66
+     },
+     {
+      "set": "nimbusrombdlin942",
+      "evidence": 2309,
+      "hits": 42,
+      "rows": 3
+     },
+     {
+      "set": "nimbusromlin849",
+      "evidence": 1582,
+      "hits": 49,
+      "rows": 3
+     }
+    ],
+    "pools": 1,
+    "bands": 30,
+    "bandsRead": 30,
+    "won": {
+     "one by one": 29,
+     "pools": 1
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 36,
+     "NO_FONT_READS_IT": 2
+    },
+    "lookup": {
+     "lines": 95,
+     "clean": 59,
+     "unread": 2,
+     "glyphs": 1328,
+     "fails": 49,
+     "whole": false
+    },
+    "all": {
+     "lines": 95,
+     "clean": 58,
+     "unread": 2,
+     "glyphs": 1324,
+     "fails": 52,
+     "whole": false,
+     "against": {
+      "same": 94,
+      "lost": 0,
+      "gained": 1,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbusrom942",
+     "tol": 0,
+     "lines": 95,
+     "clean": 59,
+     "unread": 2,
+     "glyphs": 1328,
+     "fails": 49,
+     "whole": false,
+     "against": {
+      "same": 95,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbusromlin942",
+     "ms": 133.7,
+     "checks": 6606,
+     "search": "SHORTLIST",
+     "fonts": 2,
+     "clean": 1,
+     "cleanButOther": 0,
+     "unread": 27
+    }
+   },
+   "EFTA00754474 p2": {
+    "palette": false,
+    "levels": 242,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 26.7,
+     "project": 2,
+     "scan": 19.1,
+     "nominate": 31.8,
+     "read": 138.1,
+     "bars": 0.5,
+     "twins": 11.4,
+     "total": 229.6
+    },
+    "checks": 25622,
+    "fonts": [
+     {
+      "set": "nimbus791",
+      "evidence": 182186,
+      "hits": 5869,
+      "rows": 79
+     }
+    ],
+    "pools": 0,
+    "bands": 77,
+    "bandsRead": 77,
+    "won": {
+     "one by one": 77
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 79,
+     "clean": 79,
+     "unread": 0,
+     "glyphs": 6004,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 79,
+     "clean": 79,
+     "unread": 0,
+     "glyphs": 6004,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 79,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbus791",
+     "tol": 0,
+     "lines": 79,
+     "clean": 79,
+     "unread": 0,
+     "glyphs": 6004,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 79,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbus791",
+     "ms": 55.8,
+     "checks": 25622,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 77
+    }
+   },
+   "EFTA00756980 p1": {
+    "palette": false,
+    "levels": 256,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 25.4,
+     "project": 1.7,
+     "scan": 13.7,
+     "nominate": 24.1,
+     "read": 99,
+     "bars": 0.1,
+     "twins": 5.8,
+     "total": 169.7
+    },
+    "checks": 17203,
+    "fonts": [
+     {
+      "set": "nimbus791",
+      "evidence": 114030,
+      "hits": 4029,
+      "rows": 76
+     }
+    ],
+    "pools": 0,
+    "bands": 70,
+    "bandsRead": 69,
+    "won": {
+     "one by one": 69
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 76,
+     "clean": 76,
+     "unread": 0,
+     "glyphs": 4106,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 76,
+     "clean": 76,
+     "unread": 0,
+     "glyphs": 4106,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 76,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbus791",
+     "tol": 0,
+     "lines": 76,
+     "clean": 76,
+     "unread": 0,
+     "glyphs": 4106,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 76,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbus791",
+     "ms": 59.2,
+     "checks": 17203,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 69
+    }
+   },
+   "report": {
+    "palette": false,
+    "levels": 254,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 12.3,
+     "project": 1.6,
+     "scan": 11.8,
+     "nominate": 31,
+     "read": 84,
+     "bars": 5.4,
+     "twins": 6.6,
+     "total": 152.7
+    },
+    "checks": 8197,
+    "fonts": [
+     {
+      "set": "tnrlin1024",
+      "evidence": 64269,
+      "hits": 1643,
+      "rows": 33
+     },
+     {
+      "set": "tnrbdlin1024",
+      "evidence": 1491,
+      "hits": 29,
+      "rows": 1
+     },
+     {
+      "set": "tnrlin768",
+      "evidence": 259,
+      "hits": 10,
+      "rows": 1
+     }
+    ],
+    "pools": 0,
+    "bands": 35,
+    "bandsRead": 35,
+    "won": {
+     "one by one": 35
+    },
+    "regions": {
+     "UNEXPLAINED_INK": 1
+    },
+    "lookup": {
+     "lines": 35,
+     "clean": 34,
+     "unread": 0,
+     "glyphs": 2044,
+     "fails": 1,
+     "whole": false
+    },
+    "all": {
+     "lines": 35,
+     "clean": 34,
+     "unread": 0,
+     "glyphs": 2044,
+     "fails": 1,
+     "whole": false,
+     "against": {
+      "same": 35,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "linear",
+     "tol": 0,
+     "lines": 34,
+     "clean": 33,
+     "unread": 1,
+     "glyphs": 2034,
+     "fails": 2,
+     "whole": false,
+     "against": {
+      "same": 0,
+      "lost": 0,
+      "gained": 1,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 34,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "tnrlin1024",
+     "ms": 654.5,
+     "checks": 8197,
+     "search": "SHORTLIST",
+     "fonts": 3,
+     "clean": 34,
+     "cleanButOther": 0,
+     "unread": 0
+    }
+   },
+   "synth_email": {
+    "palette": false,
+    "levels": 246,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 8.2,
+     "project": 1.5,
+     "scan": 7.8,
+     "nominate": 7,
+     "read": 27.5,
+     "bars": 0.1,
+     "twins": 2.6,
+     "total": 54.7
+    },
+    "checks": 5854,
+    "fonts": [
+     {
+      "set": "nimbus791",
+      "evidence": 37754,
+      "hits": 1357,
+      "rows": 31
+     }
+    ],
+    "pools": 0,
+    "bands": 31,
+    "bandsRead": 31,
+    "won": {
+     "one by one": 31
+    },
+    "regions": {},
+    "lookup": {
+     "lines": 31,
+     "clean": 31,
+     "unread": 0,
+     "glyphs": 1374,
+     "fails": 0,
+     "whole": true
+    },
+    "all": {
+     "lines": 31,
+     "clean": 31,
+     "unread": 0,
+     "glyphs": 1374,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 31,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbus791",
+     "tol": 0,
+     "lines": 31,
+     "clean": 31,
+     "unread": 0,
+     "glyphs": 1374,
+     "fails": 0,
+     "whole": true,
+     "against": {
+      "same": 31,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbus791",
+     "ms": 27.9,
+     "checks": 5854,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 31
+    }
+   },
+   "synth_memo": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 13.2,
+     "project": 1.5,
+     "scan": 6.9,
+     "nominate": 7.2,
+     "read": 3351,
+     "bars": 0.1,
+     "twins": 4.7,
+     "total": 3384.6
+    },
+    "checks": 3548,
+    "fonts": [
+     {
+      "set": "nimbusrom1024",
+      "evidence": 22042,
+      "hits": 545,
+      "rows": 17
+     },
+     {
+      "set": "nimbusrombd1024",
+      "evidence": 3030,
+      "hits": 42,
+      "rows": 6
+     },
+     {
+      "set": "nimbusromi1024",
+      "evidence": 2252,
+      "hits": 57,
+      "rows": 5
+     }
+    ],
+    "pools": 1,
+    "bands": 24,
+    "bandsRead": 24,
+    "won": {
+     "one by one": 18,
+     "pools": 6
+    },
+    "regions": {
+     "NO_FONT_READS_IT": 3,
+     "UNEXPLAINED_INK": 2
+    },
+    "lookup": {
+     "lines": 21,
+     "clean": 19,
+     "unread": 3,
+     "glyphs": 775,
+     "fails": 7,
+     "whole": false
+    },
+    "all": {
+     "lines": 23,
+     "clean": 13,
+     "unread": 1,
+     "glyphs": 721,
+     "fails": 38,
+     "whole": false,
+     "against": {
+      "same": 14,
+      "lost": 0,
+      "gained": 6,
+      "worse": 2,
+      "better": 0,
+      "letters": 0,
+      "spacing": 1,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbusrom1024+nimbusrombd1024+nimbusromi1024",
+     "tol": 0,
+     "lines": 21,
+     "clean": 19,
+     "unread": 3,
+     "glyphs": 775,
+     "fails": 7,
+     "whole": false,
+     "against": {
+      "same": 21,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbusrom1024",
+     "ms": 2380.7,
+     "checks": 3548,
+     "search": "SHORTLIST",
+     "fonts": 2,
+     "clean": 2,
+     "cleanButOther": 0,
+     "unread": 17
+    }
+   },
+   "synth_shapes": {
+    "palette": false,
+    "levels": 255,
+    "search": "SHORTLIST",
+    "ms": {
+     "objects": 18.1,
+     "project": 2,
+     "scan": 4.7,
+     "nominate": 1.6,
+     "read": 6.3,
+     "bars": 0,
+     "twins": 3.2,
+     "total": 35.9
+    },
+    "checks": 1371,
+    "fonts": [
+     {
+      "set": "nimbus791",
+      "evidence": 7045,
+      "hits": 244,
+      "rows": 12
+     }
+    ],
+    "pools": 0,
+    "bands": 13,
+    "bandsRead": 12,
+    "won": {
+     "one by one": 12
+    },
+    "regions": {
+     "UNKNOWN_FONT": 1
+    },
+    "lookup": {
+     "lines": 12,
+     "clean": 12,
+     "unread": 1,
+     "glyphs": 252,
+     "fails": 1,
+     "whole": false
+    },
+    "all": {
+     "lines": 14,
+     "clean": 12,
+     "unread": 1,
+     "glyphs": 273,
+     "fails": 2,
+     "whole": false,
+     "against": {
+      "same": 12,
+      "lost": 0,
+      "gained": 0,
+      "worse": 2,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "pool": {
+     "name": "nimbus791",
+     "tol": 0,
+     "lines": 12,
+     "clean": 12,
+     "unread": 1,
+     "glyphs": 252,
+     "fails": 1,
+     "whole": false,
+     "against": {
+      "same": 12,
+      "lost": 0,
+      "gained": 0,
+      "worse": 0,
+      "better": 0,
+      "letters": 0,
+      "spacing": 0,
+      "pens": 0,
+      "font": 0,
+      "baseline": 0
+     }
+    },
+    "lostLines": {},
+    "withheld": {
+     "font": "nimbus791",
+     "ms": 24,
+     "checks": 1371,
+     "search": "SHORTLIST",
+     "fonts": 0,
+     "clean": 0,
+     "cleanButOther": 0,
+     "unread": 13
+    }
+   }
+  }
+ },
+ "corpus": {
+  "made": "2026-12-27T13:16:52.371Z",
+  "revision": "0fd5a6d8da6151a3748c5791027877112d029ac7",
+  "reader": {
+   "ocr-engine.js": "d3fceb40c8cc7315",
+   "blindocr.js": "edc1384f8c85cf4b"
+  },
+  "node": "v22.22.1",
+  "cpu": "AMD Ryzen 7 3800X 8-Core Processor",
+  "threads": 16,
+  "memoryGB": 30,
+  "bundle": "f1638767ff127254",
+  "registrySets": 127,
+  "setsAbsent": [],
+  "sets": 127,
+  "selection": {
+   "documents": 299,
+   "workers": 6,
+   "glyphs": 48
+  },
+  "status": {
+   "ok": 299
+  },
+  "documents": 299,
+  "pages": 623,
+  "read": 541,
+  "notText": {
+   "small": 25,
+   "vector": 2,
+   "scan": 49,
+   "blank": 6
+  },
+  "right": {
+   "v1": 114,
+   "lookup": 116,
+   "sameFonts": 115,
+   "gained": [
+    "EFTA00676786.pdf",
+    "EFTA01062796.pdf"
+   ],
+   "lost": []
+  },
+  "v1OverBudget": 5,
+  "sum": {
+   "v1": {
+    "whole": 198,
+    "lines": 9654,
+    "clean": 8923,
+    "unread": 3337,
+    "glyphs": 323048,
+    "fails": 6098
+   },
+   "lookup": {
+    "whole": 204,
+    "lines": 10315,
+    "clean": 9725,
+    "unread": 2439,
+    "glyphs": 363433,
+    "fails": 1563
+   },
+   "sameFonts": {
+    "whole": 199,
+    "lines": 9466,
+    "clean": 8939,
+    "unread": 3273,
+    "glyphs": 319573,
+    "fails": 1321
+   }
+  },
+  "cpuMs": {
+   "v1": {
+    "median": 7127,
+    "p95": 51345,
+    "max": 224905,
+    "sum": 7211922
+   },
+   "lookup": {
+    "median": 441,
+    "p95": 2799,
+    "max": 9038,
+    "sum": 438539
+   },
+   "sameFonts": {
+    "median": 294,
+    "p95": 1747,
+    "max": 7352,
+    "sum": 294654
+   }
+  },
+  "projectMs": {
+   "median": 22.1,
+   "p95": 106.7,
+   "max": 408.3,
+   "sum": 17296.5
+  },
+  "palettePages": 534,
+  "lines": {
+   "lookup": {
+    "same": 9128,
+    "lost": 20,
+    "gained": 808,
+    "worse": 137,
+    "better": 88,
+    "letters": 46,
+    "spacing": 41,
+    "pens": 0,
+    "font": 50,
+    "baseline": 135
+   },
+   "sameFonts": {
+    "same": 9189,
+    "lost": 20,
+    "gained": 22,
+    "worse": 186,
+    "better": 24,
+    "letters": 46,
+    "spacing": 10,
+    "pens": 0,
+    "font": 22,
+    "baseline": 135
+   }
+  },
+  "lostBy": {
+   "its font was not tried": 3,
+   "its font was tried": 17
+  },
+  "linesGainedInFontsOutsideTheRoster": {
+   "times1536": 619,
+   "calibri896": 101,
+   "arial938": 13,
+   "verdana832": 12,
+   "times13": 12,
+   "arial640": 10,
+   "cour16": 7,
+   "timesi1194": 4,
+   "times1152": 4,
+   "nimbusrom1024": 1,
+   "times938": 1,
+   "calibri853": 1
+  },
+  "unread": {
+   "UNKNOWN_FONT": 1998,
+   "UNEXPLAINED_INK": 687,
+   "NO_FONT_READS_IT": 441
+  },
+  "search": {
+   "SHORTLIST": 541
+  },
+  "won": {
+   "pools": 1504,
+   "one by one": 8808,
+   "taller window": 39
+  },
+  "fontsTried": {
+   "median": 2,
+   "p95": 5,
+   "max": 7,
+   "sum": 955
+  },
+  "recall": {
+   "documents": 167,
+   "bands": 1264,
+   "done": 1260,
+   "lookupClean": 75,
+   "allClean": 61,
+   "gained": 1,
+   "gainedLong": 0,
+   "fonts": {
+    "dejavusansmonolin1024": 1
+   }
+  },
+  "pagesThatLost": [
+   {
+    "page": "EFTA00511060.pdf p5",
+    "lost": 2,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00366196.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00384954.pdf p2",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00149603.pdf p2",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00499986.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00441631.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00528397.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00511060.pdf p17",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00562609.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00648691.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00685131.pdf p2",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00743264.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00660547.pdf p7",
+    "lost": 1,
+    "gained": 29
+   },
+   {
+    "page": "EFTA00676786.pdf p1",
+    "lost": 1,
+    "gained": 1
+   },
+   {
+    "page": "EFTA00694278.pdf p3",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00868425.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00864734.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00965507.pdf p1",
+    "lost": 1,
+    "gained": 0
+   },
+   {
+    "page": "EFTA00971743.pdf p1",
+    "lost": 1,
+    "gained": 0
+   }
+  ]
+ }
+}
