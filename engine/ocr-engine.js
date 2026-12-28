@@ -910,7 +910,7 @@
     // rows are a legitimate glyph∩rule composite zone (link rows regressed
     // when rules went adaptive).
     // the browser's icon for a missing picture is no text; a line found in it is its own
-    const pictures = missingPictures(page);
+    const pictures = page.pictures ?? missingPictures(page);
     for (const q of pictures) for (let i = objects.length - 1; i >= 0; i--) {
       const o = objects[i];
       if (o.x0 >= q.x && o.x1 <= q.x + 16 && o.y0 >= q.y && o.y1 <= q.y + 16) objects.splice(i, 1);
@@ -1206,6 +1206,14 @@
       const inGraphic = (x0, x1, y0, y1) => sat && page.graphics?.some(g =>
         x0 >= g.x0 - 2 && x1 <= g.x1 + 2 && y0 >= g.y0 - 2 && y1 <= g.y1 + 2 &&
         whitenedShare(x0 - 4, x1 + 4, y0 - 4, y1 + 4) >= 0.05);
+      // The thin frame a browser draws round a small missing picture is the icon's: one
+      // component, one pixel wide, with the icon inside, and not much larger. It went as
+      // residue while the icon was whitened colour (198 of its cells, 15 % as below). The
+      // icon is no colour of the page any more, and to count it as such would take the
+      // letter beside it too. Two pixels over: the palette step leaves a cell of 247
+      // against the frame here and there, and no letter fits in two.
+      const iconFrame = r => pictures.some(({ x, y }) => cX0[r] < x && cX1[r] > x + 15 && cY0[r] < y && cY1[r] > y + 15
+        && cN[r] <= 2 * (cX1[r] - cX0[r] + cY1[r] - cY0[r]) + 2 && 198 >= 0.15 * (cX1[r] - cX0[r] + 5) * (cY1[r] - cY0[r] + 5));
       // classify roots in first-run (raster) order; cls 1 = mask its pixels
       const cls = new Uint8Array(nRuns);
       for (let i = 0; i < nRuns; i++) {
@@ -1213,7 +1221,7 @@
         if (!cN[r] || cls[r]) continue;                   // visited via earlier run
         cls[r] = 2;                                       // classified, keep
         if (cMin[r] >= 244 || (cN[r] <= 12 && inGraphic(cX0[r], cX1[r], cY0[r], cY1[r]))) cls[r] = 1;
-        else if (cN[r] > 12) { if (sat && whitenedShare(cX0[r], cX1[r], cY0[r], cY1[r]) >= 0.15) cls[r] = 1; else bigs.push([cX0[r], cX1[r], cY0[r], cY1[r]]); }
+        else if (cN[r] > 12) { if (iconFrame(r) || (sat && whitenedShare(cX0[r], cX1[r], cY0[r], cY1[r]) >= 0.15)) cls[r] = 1; else bigs.push([cX0[r], cX1[r], cY0[r], cY1[r]]); }
         else if (cX1[r] - cX0[r] < 4 && cY1[r] - cY0[r] < 4)
           smalls.push({ x0: cX0[r], x1: cX1[r], y0: cY0[r], y1: cY1[r], minv: cMin[r], r });
       }
@@ -2788,10 +2796,24 @@
     if (!pooled && page.lost && glyphs.length) {
       const last = glyphs[glyphs.length - 1];
       const gx0 = Math.max(xFrom, Math.floor(glyphs[0].pen)), gx1 = Math.min(xTo, Math.ceil(last.pen + last.adv));
-      let lostInk = 0;
-      // (not under an object: a bar's own edge column can carry a tint)
-      for (let y = cTop; y < cBot; y++) for (let x = gx0; x < gx1; x++) if (page.lost[y * W + x] && !mask[y * W + x]) lostInk++;
-      if (lostInk >= 4) residual += lostInk;
+      // …and right beside the line: `A. Kellerhals` certified without its dark blue
+      // `Erika`, and lines with an emoji at the end without it (2026-12-28). On the
+      // letters' own rows, up to 30 px from the first and the last; what is taller than
+      // a line (2) is not the line's. Three pixels are enough there: the arm of a `+`
+      // before a bar. A small sign (3) in the line counts on those rows only: the `:` of
+      // a `mailto:` that a bar cuts, not the tail of a `g` hidden under the bar.
+      // (Nothing under an object: a bar's own edge column can carry a tint.)
+      const end = Math.ceil(last.pen + last.adv);
+      let inside = 0, beside = 0, small = 0;
+      for (let y = cTop; y < cBot; y++) {
+        const own = y >= baseline - 10 && y < baseline;
+        for (let x = own ? Math.max(0, gx0 - 30) : gx0, to = own ? Math.min(W, end + 30) : gx1; x < to; x++) {
+          const v = page.lost[y * W + x];
+          if (!v || mask[y * W + x]) continue;
+          if (x < gx0 || x >= gx1) { if (v !== 2) beside++; } else if (v !== 3) inside++; else if (own) small++;
+        }
+      }
+      for (const [n, least] of [[inside, 4], [beside, 3], [small, 3]]) if (n >= least) residual += n;
     }
     return { glyphs, fails, frags, failPix, colourFails, residual, canvas, y0, y1, xFrom, xTo };
   }
@@ -3868,7 +3890,12 @@
   // channel (JPEG jitter) — measured bimodal: 0.87–1.0 on every text
   // component of three documents, 0.15 on the DOJ seal — and is converted
   // with that pen; anything else is whitened.
-  function colourInk(w, h, rgb, stride, indexed = false) {
+  //
+  // pictures: missingPictures' icons, taken off before a colour is looked at. A
+  // blue letter that touches the icon is one blob with it, no pen explains the
+  // blob, and the letter went with it: `Build.com` read `uild.com`, certified
+  // (EFTA00434221). Their colours still count as entries of the page's palette.
+  function colourInk(w, h, rgb, stride, indexed = false, pictures = null) {
     const N = w * h;
     const gray = new Uint8Array(N), spread = new Uint8Array(N), converted = new Uint8Array(N);
     let anyCol = false;
@@ -3880,6 +3907,8 @@
       gray[i] = Math.round((r + g + b) / 3);           // neutral / jittered: back to gray
       if (spread[i] >= 4) anyCol = true;
     }
+    const icon = pictures?.length ? new Uint8Array(N) : null;
+    if (icon) for (const { x, y } of pictures) for (let r = y; r < y + 16; r++) { icon.fill(1, r * w + x, r * w + x + 16); gray.fill(255, r * w + x, r * w + x + 16); }
     if (!anyCol) return { gray, converted, convertedN: 0, removed: 0, pens: [], bandLo: null, bandHi: null };
     const pred = (C, e) => (65280 - (255 - C) * e) >> 8;
     // coverage that best reproduces (r,g,b) under pen C: [e, max channel error]
@@ -3899,7 +3928,7 @@
     };
     const hist = new Map();                            // fully covered saturated colours
     for (let i = 0, o = 0; i < N; i++, o += stride)
-      if (spread[i] >= 32 && 255 - gray[i] >= 128) {
+      if (spread[i] >= 32 && 255 - gray[i] >= 128) {              // (an icon's cells are white here)
         const k = (rgb[o] << 16) | (rgb[o + 1] << 8) | rgb[o + 2];
         hist.set(k, (hist.get(k) || 0) + 1);
       }
@@ -3952,7 +3981,7 @@
     const whitened = new Uint8Array(w * h);      // colour no pen explained (a graphic's) — detectObjects reads it
     const stack = [];
     for (let s0 = 0; s0 < N; s0++) {
-      if (spread[s0] < 4 || comp[s0] >= 0) continue;
+      if (spread[s0] < 4 || comp[s0] >= 0 || (icon !== null && icon[s0] === 1)) continue;
       if (tinted && tinted.has((rgb[s0 * stride] << 16) | (rgb[s0 * stride + 1] << 8) | rgb[s0 * stride + 2])) continue;
       const members = [];
       comp[s0] = s0; stack.push(s0);
@@ -3963,7 +3992,7 @@
           const nx = x + dx, ny = y + dy;
           if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
           const k = ny * w + nx;
-          if (comp[k] < 0 && spread[k] >= 1) { comp[k] = s0; stack.push(k); }
+          if (comp[k] < 0 && spread[k] >= 1 && (icon === null || icon[k] === 0)) { comp[k] = s0; stack.push(k); }
         }
       }
       // the one pen that explains this component — judged on its DARK pixels
@@ -4008,7 +4037,9 @@
               members.length * 3 >= (x1 - x0 + 1) * (y1 - y0 + 1))
             graphics.push({ x0, x1, y0, y1 });
         }
-        if (core.length >= 4) lostCores.push(core);
+        // (three count unless they lie in one straight strip, which is what a bar
+        // leaves of a letter under it: the `:` of `mailto:` cut by a bar)
+        if (core.length >= 4 || (core.length === 3 && !core.every(i => ((i / w) | 0) === ((core[0] / w) | 0)) && !core.every(i => i % w === core[0] % w))) lostCores.push(core);
         // …unless it is a DOT. The dark-core rule above needs four dark
         // pixels, and the dot of an 'i', a period or a colon has one or two:
         // on a blue link they were whitened while the word around them was
@@ -4024,11 +4055,17 @@
         if (members.length <= 12 || (members.length <= 24 && members.some(i => rgb[i * stride] <= 200 || rgb[i * stride + 1] <= 200 || rgb[i * stride + 2] <= 200))) orphans.push(members);
       }
     }
+    // A sign between two spaces is further off: the hyphen of `arrive - about`, the
+    // colon of `PHONE :` went from certified lines (2026-12-28). With a dark pixel
+    // to fit the pen by, look 12 px along the rows.
+    const orphanFits = (C, members) => members.every(i => { const o = i * stride; return fitE(C, rgb[o], rgb[o + 1], rgb[o + 2])[1] <= 1; });
     for (const members of orphans) {
       let pi = -1;                                     // the pen of the nearest converted ink
-      for (const i of members) {
+      const far = members.some(i => gray[i] === 255 && (rgb[i * stride] + rgb[i * stride + 1] + rgb[i * stride + 2]) / 3 <= 191) ? 12 : 3;
+      for (const reach of far > 3 ? [3, far] : [3]) for (const i of members) {
+        if (pi >= 0) break;
         const x = i % w, y = (i / w) | 0;
-        for (let dy = -3; dy <= 3 && pi < 0; dy++) for (let dx = -3; dx <= 3; dx++) {
+        for (let dy = -3; dy <= 3 && pi < 0; dy++) for (let dx = -reach; dx <= reach; dx++) {
           const nx = x + dx, ny = y + dy;
           if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
           const k = ny * w + nx;
@@ -4038,9 +4075,7 @@
       }
       if (pi < 0) continue;
       const C = pens[pi].C;
-      let fits = true;
-      for (const i of members) { const o = i * stride; if (fitE(C, rgb[o], rgb[o + 1], rgb[o + 2])[1] > 1) { fits = false; break; } }
-      if (!fits) continue;
+      if (!orphanFits(C, members)) continue;
       for (const i of members) {
         const o = i * stride;
         gray[i] = (255 * (256 - fitE(C, rgb[o], rgb[o + 1], rgb[o + 2])[0])) >> 8;
@@ -4083,8 +4118,16 @@
     // too rare to be a pen, a thin link whose pen never shows fully covered.
     // Whitened, it left its line certified without it; scanLine counts the
     // core between a line's glyphs as residual (page.lost).
+    // …as 2 if it is 30 px tall or more: a logo, a frame, a coloured quote bar. That
+    // is no letter and no emoji of the line it stands beside. As 3 if it is only three
+    // pixels round a corner: a dot, or the tail of a letter hidden under a bar.
     let lost = null;
-    for (const core of lostCores) for (const i of core) if (!converted[i] && gray[i] === 255) (lost ??= new Uint8Array(N))[i] = 1;
+    for (const core of lostCores) {
+      let top = h, bot = 0;
+      for (const i of core) { const y = (i / w) | 0; if (y < top) top = y; if (y > bot) bot = y; }
+      const as = bot - top + 1 >= 30 ? 2 : core.length === 3 ? 3 : 1;
+      for (const i of core) if (!converted[i] && gray[i] === 255) (lost ??= new Uint8Array(N))[i] = as;
+    }
     // ---- the acceptance band (see the header) ----
     let bandLo = null, bandHi = null;
     if (convertedN) {

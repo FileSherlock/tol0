@@ -703,6 +703,22 @@ Two consequences the reader lives with:
   p1's (1,1,10) — and is the bar's), as residual. The
   line reads as before and does not certify (2026-10-11; gate
   byte-identical).
+  **Right beside the line counts too** (2026-12-28): `A. Kellerhals` was
+  certified without its dark blue `Erika`, and lines ending in an emoji
+  without it. Counted are the letters' own rows (ten above the baseline), up
+  to 30 px from the first and the last letter. Not counted is a component
+  30 px tall or more, `lost` 2: a logo, a frame, a coloured quote bar. Of 155,124
+  certified lines in four samples 245 have such ink within 30 px; 190 of them
+  stand beside something tall. Three dark pixels are enough there: the arm
+  of a `+` before a bar. Inside the line it takes four, or three round a corner on
+  the letters' own rows: the `:` of a `mailto:` that a bar cuts, and not the tail of
+  a `g` hidden under a bar.
+- **A coloured dot or hyphen belongs to the text of its colour on its rows.**
+  It is too small to choose a pen by itself, and takes the pen of the coloured ink
+  near it if every pixel fits. Near was 3 px: right for the dot of an `i`,
+  too little for a sign between two spaces. `arrive - about` and `Credit - 1294`
+  were certified without the hyphen, `PHONE :` without the colon. With a dark pixel
+  to fit by, it is 12 px along the rows (2026-12-28).
 - **What survives whitening inside an emblem is the emblem's.** A seal or a
   logo is colours no pen explains — whitened — with black parts inside (an
   eagle, a ring's lettering) that survive as components no set can read and
@@ -1383,8 +1399,15 @@ original's or the step's, and none if one is not.
 | *left open:* another version of the original, a shade lighter along the fold | 43 | 8 |
 
 Neither 32-bit arithmetic, as the library has, nor the other icons of the page in their original colours
-changes the 121. **Masked is the icon and nothing else:** the frame around it and the text in the frame stay. A line
-or bar found inside it is dropped. It is listed among the page's objects as `picture`, and `pageResult` counts it,
+changes the 121. **It comes off before the colours are looked at.** The text in the frame starts right at the icon, and a blue
+letter that touches it is one blob of colour with it. No pen explains the blob, so the colour step (§9) wiped the letter
+off the page together with the icon: `Build.com` read `uild.com`, and with the icon masked nothing said so any
+more (EFTA00434221 p2, found by ChatGPT Astra copying certified lines blind). `colourInk` is therefore told where the
+icons are and leaves their cells out.
+
+**Masked is the icon and nothing else:** the text in the frame stays, and so does the frame, except a thin one
+round a small icon (its area at most 198 cells ÷ 15 %) that no text touches. A line or bar found inside the icon
+is dropped. It is listed among the page's objects as `picture`, and `pageResult` counts it,
 so that a certified page says it has one. A page without the green hill costs 1 ms.
 
 ## Word spacing for added text in Recto

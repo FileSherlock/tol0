@@ -1499,20 +1499,30 @@ test('scanLine: dark ink in an underline\'s pad that no glyph explains blocks th
   assert.strictEqual(hidden.residual, 2);
 });
 
-test('scanLine: lost colour between a line\'s glyphs blocks the certificate, beside them not', () => {
+test('scanLine: lost colour between a line\'s glyphs or right beside them blocks the certificate, a logo beside them not', () => {
   const set = abcSet();
-  const read = lostAt => {
-    const page = makePage(60, 30);
-    drawWord(page, set, 'AC', [10, 22], 20);
-    page.lost = new Uint8Array(60 * 30);
-    for (const [x, y] of lostAt) page.lost[y * 60 + x] = 1;
-    return E.scanLine(page, zeroMask(page), set, 0, 20, 0, 60);
+  const read = (lostAt, as = 1) => {
+    const page = makePage(90, 30);
+    drawWord(page, set, 'AC', [40, 52], 20);
+    page.lost = new Uint8Array(90 * 30);
+    for (const [x, y] of lostAt) page.lost[y * 90 + x] = as;
+    return E.scanLine(page, zeroMask(page), set, 0, 20, 30, 70);
   };
-  const between = read([[16, 16], [17, 16], [16, 17], [17, 17]]);   // a whitened word's core, mid-line
+  const core = x => [[x, 16], [x + 1, 16], [x, 17], [x + 1, 17]], between = read(core(46));   // a whitened word's core, mid-line
   assert.deepStrictEqual(between.glyphs.map(g => g.ch), ['A', 'C']);
   assert.strictEqual(between.residual, 4);
-  const beside = read([[40, 16], [41, 16], [40, 17], [41, 17]]);    // a logo past the line's end
-  assert.strictEqual(beside.residual, 0);
+  for (const x of [68, 20]) {                                        // `Erika` before `A. Kellerhals`, an emoji after the last word
+    assert.strictEqual(read(core(x)).residual, 4, `beside, at ${x}`);
+    assert.strictEqual(read(core(x), 2).residual, 0, 'a logo, a frame, a coloured quote bar');
+  }
+  for (const x of [2, 88]) assert.strictEqual(read(core(x)).residual, 0, `30 px off, at ${x}`);
+  const corner = (x, y) => [[x, y], [x + 1, y], [x + 1, y + 1]];              // three pixels: a dot counts, a tail under the line does not
+  assert.strictEqual(read(corner(68, 16), 3).residual, 3);
+  assert.strictEqual(read(corner(46, 16), 3).residual, 3);
+  assert.strictEqual(read(corner(46, 20), 3).residual, 0);
+  assert.strictEqual(read([[68, 16], [69, 16], [70, 16]]).residual, 3, 'the arm of a `+` that a bar hides');
+  assert.strictEqual(read([[68, 16], [69, 16]]).residual, 0);
+  assert.strictEqual(read(core(68).map(([a, y]) => [a, y - 9])).residual, 0, 'over the letters');
 });
 
 // ---- redaction boxes: the EDGE MODEL (2026-09-03) ----
@@ -1860,6 +1870,52 @@ test('missingPictures: masked to the pixel — the frame and the text in it stay
   const { lines, objects: said } = await E.readPage(page, [set], { tol: 0 });
   assert.deepStrictEqual(lines.map(L => [L.glyphs.map(g => g.ch).join(''), L.fails.length, L.residual]), [['ABC', 0, 0]]);
   assert.deepStrictEqual(said.filter(o => o.type === 'picture').map(o => o.name), ['missing picture']);
+});
+
+test('missingPictures: a coloured letter that touches the icon is read, and wiped colour beside a line opens it', async () => {
+  const { pageFromRecord } = await import('../tools/read-core.mjs');
+  // EFTA00434221: `Build.com` in blue, its `B` against the icon, read `uild.com` and certified
+  const W = 160, H = 60, set = abcSet(), glyphs = new Map(set.byPhy.get(0).map(g => [g.ch, g])), BLUE = 0x0000ee;
+  const draw = first => px => [...'ABCABC'].forEach((ch, n) => { const g = glyphs.get(ch); for (let k = 0; k < g.inkC.length; k++) px[(26 + g.dy + g.inkR[k]) * W + first + 6 * n + g.inkC[k]] = BLUE; });
+  const { rgb } = iconPage(W, H, [[13, 12]], { touch: draw(29) }), page = pageFromRecord(4, W, H, rgb, () => {});
+  const { lines, objects } = await E.readPage(page, [set], { tol: 0 });
+  assert.deepStrictEqual(lines.map(L => [L.glyphs.map(g => g.ch).join(''), L.clean]), [['ABCABC', true]]);
+  assert.ok(objects.some(o => o.type === 'picture'));
+  // the thin frame round a small one goes with it, a letter as near stays
+  const FRAME = 0xbfbfbf, framed = pageFromRecord(4, W, H, iconPage(W, H, [[13, 12]], { touch: px => {
+    for (let x = 11; x < 35; x++) px[10 * W + x] = px[33 * W + x] = FRAME;
+    for (let y = 10; y < 34; y++) px[y * W + 11] = px[y * W + 34] = FRAME;
+    draw(37)(px);
+  } }).rgb, () => {}), { mask } = E.detectObjects(framed);
+  for (const [x, y] of [[20, 10], [20, 33], [11, 20], [34, 20]]) assert.ok(mask[y * W + x], `the frame at ${x},${y}`);
+  assert.deepStrictEqual((await E.readPage(framed, [set], { tol: 0 })).lines.map(L => [L.glyphs.map(g => g.ch).join(''), L.clean]), [['ABCABC', true]]);
+  // colour nobody can explain: small beside the line it is the line's, tall it is a logo
+  const paint = (x0, y0, x1, y1) => px => { draw(40)(px); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px[y * W + x] = (x + y) % 3 ? 0xd08020 : 0xa03060; };
+  const lost = (...box) => pageFromRecord(4, W, H, iconPage(W, H, [], { touch: paint(...box) }).rgb, () => {});
+  const clean = async pg => (await E.readPage(pg, [set], { tol: 0 })).lines.find(L => L.baseline === 26)?.clean;
+  assert.strictEqual(await clean(lost(82, 20, 92, 27)), false, 'an emoji after the last word');
+  assert.strictEqual(await clean(lost(84, 8, 100, 50)), true, 'a logo 42 px tall');
+});
+
+test('colourInk: a coloured hyphen between two spaces is its text\'s, and one no pen explains is recorded as lost', () => {
+  // `arrive - about` in blue read `arrive about`, certified (EFTA01141414)
+  const W = 80, H = 30, BLUE = [0, 0, 238], ramp = e => BLUE.map(c => (65280 - (255 - c) * e) >> 8);
+  const page = (dash, x0) => {
+    const rgb = new Uint8Array(3 * W * H).fill(255), put = (x, y, c) => rgb.set(c, 3 * (y * W + x));
+    for (let y = 8; y < 20; y++) { put(10, y, BLUE); put(11, y, ramp(90)); }        // an `l`, the pen
+    dash.forEach((c, k) => { put(x0 + k, 14, c); put(x0 + k, 13, ramp(20)); });
+    const c = E.colourInk(W, H, rgb, 3);
+    return { read: c.gray[14 * W + x0 + 1] === 0 && !!c.converted[14 * W + x0 + 1], lost: c.lost ? c.lost.reduce((n, v) => n + (v > 0), 0) : 0 };
+  };
+  const dash = [ramp(66), BLUE, BLUE, BLUE, ramp(66)], red = dash.map(([r, g, b]) => [b, g, r]);
+  assert.deepStrictEqual(page(dash, 20), { read: true, lost: 0 });                  // 9 px off
+  assert.deepStrictEqual(page(dash, 40), { read: false, lost: 0 });                 // 29 px off: nobody's
+  assert.deepStrictEqual(page(red, 20), { read: false, lost: 0 });                  // another colour, three dark pixels in a row
+  // the upper dot of a `:` that a bar cuts: three dark pixels round a corner, one byte pattern off the pen
+  const rgb = new Uint8Array(3 * W * H).fill(255), put = (x, y, c) => rgb.set(c, 3 * (y * W + x));
+  for (let y = 8; y < 20; y++) put(10, y, BLUE);
+  put(20, 12, [155, 155, 247]); put(19, 13, [89, 89, 244]); put(20, 13, [57, 57, 241]); put(21, 13, [249, 250, 252]);
+  assert.strictEqual([...E.colourInk(W, H, rgb, 3).lost ?? []].filter(Boolean).length, 3);
 });
 
 // ---- short quote bars (LAWS §15): under 40 px a gray stroke is a rule only when it is all a bar is ----
