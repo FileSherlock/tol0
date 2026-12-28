@@ -3058,9 +3058,9 @@
       const pi = Math.floor(q.pen), g = rasterOf(set, phy, q);
       if (!g) return null;
       const gx = pi + g.dx, gy = baseline + g.dy, votes = new Map();
-      if (penAt) for (let k = 0; k < g.inkC.length; k++) {
+      if (penAt) for (const dark of [160, 255]) if (!votes.size) for (let k = 0; k < g.inkC.length; k++) {     // (a dash can have no dark pixel at all)
         const i = (gy + g.inkR[k]) * W + gx + g.inkC[k];
-        if (g.inkB[k] < 160 && i >= 0 && i < penAt.length) votes.set(penAt[i], (votes.get(penAt[i]) ?? 0) + 1);
+        if (g.inkB[k] < dark && i >= 0 && i < penAt.length) votes.set(penAt[i], (votes.get(penAt[i]) ?? 0) + 1);
       }
       const pen = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0, C = pen ? pens[pen - 1] : [0, 0, 0];
       for (let k = 0; k < g.inkC.length; k++) {
@@ -3098,8 +3098,13 @@
   // scan reads the line again. What it returns stands only if it leaves less
   // open and its own redrawing still gives every pixel it leaned on. A proposal
   // certifies nothing, and a line that was clean never comes here.
-  function settleLine(page, mask, explained, L, set, phy, baseline, yFrom, yTo, quant, rescan) {
-    if (L.fails.length > 6 || !L.glyphs.length || !pagePalette(page)) return null;
+  //
+  // loose: the line is of another pen (otherInks), and only a loose scan could pin it.
+  // In coloured text the step moves pixels everywhere, so the strict scan finds no letter
+  // to start from and the six open places that bound the work elsewhere are passed at once.
+  // The proof is the same one; short of the whole line nothing is taken.
+  function settleLine(page, mask, explained, L, set, phy, baseline, yFrom, yTo, quant, rescan, loose = false) {
+    if ((!loose && L.fails.length > 6) || !L.glyphs.length || !pagePalette(page)) return null;
     // (the producer with the linear law has another palette step)
     if (L.glyphs.some(q => { const g = rasterOf(set, phy, q); return !g || (g.lin ?? set.linear); })) return null;
     const redraw = P => redrawLine(page, mask, explained, P, set, phy, baseline, yFrom, yTo, quant);
@@ -3114,13 +3119,26 @@
     // One look; more only where it finds a moved pixel. (On 200 documents the
     // others settled 3 of some 1,700 lines where a first look had found none.)
     // A line with every letter needs no proposal.
-    const proposals = L.fails.length ? [() => rescan(paler(2), 2), () => rescan(paler(1), 1), () => rescan(page, 1), () => rescan(page, 2)] : [() => L];
+    const n = page.w * page.h, q = quant ? v => quant[v] : v => v;
+    // what earlier proposals have shown helps the next one along: only to propose
+    let sofar = null, idle = 0;                      // (two proposals that show no moved pixel: this is no matter of the palette)
+    const helped = tol => {
+      if (!sofar) return rescan(page, tol);
+      const gray = page.gray.slice(); for (const [i, v] of sofar) gray[i] = Math.min(254, v);
+      const bandLo = page.bandLo.slice(), bandHi = page.bandHi.slice(), converted = page.converted.slice();
+      for (const [i, v] of sofar) { converted[i] = v < 255 ? 1 : 0; bandLo[i] = bandHi[i] = v; if (v === 255) gray[i] = 255; }
+      return rescan({ ...page, gray, converted, bandLo, bandHi }, tol);
+    };
+    const proposals = loose ? [2, 4, 1, 3, 6, 2, 4].map(t => () => helped(t))
+      : L.fails.length ? [() => rescan(paler(2), 2), () => rescan(paler(1), 1), () => rescan(page, 1), () => rescan(page, 2)] : [() => L];
     let best = null;
     for (const propose of proposals) {
-      const r = redraw(propose());
+      const P = propose();
+      if (loose && !P.glyphs.length) { if (++idle === 2) return null; continue; }
+      const r = redraw(P);
+      if (loose) { if (!r?.proven.size) { if (++idle === 2) return null; continue; } sofar ??= new Map(); for (const [i, v] of r.proven) sofar.set(i, v); }
       if (!r || (propose === proposals[0] && !r.proven.size)) return null;
       if (!r.proven.size) continue;
-      const n = page.w * page.h, q = quant ? v => quant[v] : v => v;
       const converted = page.converted ? page.converted.slice() : new Uint8Array(n);
       const bandLo = page.bandLo ? page.bandLo.slice() : new Uint8Array(n), bandHi = page.bandHi ? page.bandHi.slice() : new Uint8Array(n), moved = [];
       for (const [i, v] of r.proven) {
@@ -3132,8 +3150,9 @@
       }
       const S = rescan({ ...page, converted, bandLo, bandHi }, 0);
       const was = best ?? L;
-      if (S.fails.length > was.fails.length || (S.fails.length === was.fails.length && S.residual >= was.residual)) continue;
-      const whole = !S.fails.length && !S.residual;
+      if (!loose && (S.fails.length > was.fails.length || (S.fails.length === was.fails.length && S.residual >= was.residual))) continue;
+      const whole = S.glyphs.length > 0 && !S.fails.length && !S.residual;
+      if (loose && !whole) continue;
       // Short of the whole line it may only fill gaps: every letter stays where
       // it was and no more ink is left over. Fewer □ alone is no gain: a few
       // signs that happen to fit can swallow a word a wrong face cannot read.
@@ -3191,6 +3210,9 @@
   //     lazily initialized; a fresh {} works.
   //   formFields: check isolated fields on nearby baselines in a font pool
   //     verified on this page (see blindocr.js observedSets).
+  //   propose: for rows of another pen (otherInks; the lookup asks for it): where the
+  //     strict scan finds no line, or leaves one open, a loose scan may propose
+  //     one, which counts only if settleLine proves it whole.
   //   progress(done, total): optional. When given, the scan yields to the
   //     event loop every few bands so a UI stays responsive; omitted (the
   //     Node/CLI case) skips the yield entirely so nothing pays for it.
@@ -3512,8 +3534,24 @@
         }
       }
       tagPick('capline');
+      // opts.propose (a row of another pen): a loose probe finds the line, settleLine
+      // proves it or leaves the row unread
+      let loose = false;
+      if (!pick && !tol && opts?.propose && page.converted && pagePalette(page)) {
+        const o2 = { ...scanOpts, floodCache: new Map() };
+        for (const t of [2, 4]) {
+          if (pick) break;
+          o2.floodCache = new Map();
+          for (const set of sets) for (const phy of set.byPhy.keys()) for (let yb = bot; yb >= bot - set.maxDesc && yb > top; yb--) {
+            const score = probeBaseline(page, mask, set, phy, yb, Math.max(0, xp - 2), Math.min(page.w, x1 + 20), t, quant, top, explained, clampBot, o2);
+            if (score > 0 && (!pick || score > pick.score)) pick = { set, phy, yb, score };
+          }
+        }
+        loose = !!pick;
+      }
+      tagPick('loose');
       if (pick && HAS_ENV && process.env.BR_PICK) console.error(`  pick y${pick.yb} ${pick.set.name} via ${pick.sweep} band ${top}-${bot}${work[wi].clamp ? ' (split upper)' : ''}`);
-      if (pick) last = { set: pick.set, phy: pick.phy };
+      if (pick && !loose) last = { set: pick.set, phy: pick.phy };
       const pushUnread = () => {
         // a band whose every ink pixel sits inside box halos is redaction
         // spill (ascender tips above a box top), not an unread text line
@@ -3627,10 +3665,19 @@
       // through the +20px window, picks a shifted-but-equivalent baseline, then
       // reads zero glyphs in its own narrow span; the explained-by-below filter
       // must get the chance to drop it once the real line reads the ink).
+      const rescan = (pg, t) => scanLine(pg, mask, pick.set, pick.phy, pick.yb, L.xFrom, L.xTo, Infinity, Infinity, t, quant, halos, top, explained, clampBot, scanOpts);
+      if (loose) {
+        const seen = rescan(page, 2), got = seen.glyphs.length ? settleLine(page, mask, explained, seen, pick.set, pick.phy, pick.yb, top, clampBot ?? page.h, quant, rescan, true) : null;
+        if (!got) { pushUnread(); continue; }
+        L = got;
+      }
       if (!L.glyphs.length) { pushUnread(); continue; }
-      if (!tol && (L.fails.length || L.residual))
-        L = settleLine(page, mask, explained, L, pick.set, pick.phy, pick.yb, top, clampBot ?? page.h, quant,
-          (pg, t) => scanLine(pg, mask, pick.set, pick.phy, pick.yb, L.xFrom, L.xTo, Infinity, Infinity, t, quant, halos, top, explained, clampBot, scanOpts)) ?? L;
+      if (!loose && !tol && (L.fails.length || L.residual)) {
+        const strict = settleLine(page, mask, explained, L, pick.set, pick.phy, pick.yb, top, clampBot ?? page.h, quant, rescan);
+        const bare = strict ?? L;
+        L = (opts?.propose && page.converted && (bare.fails.length || bare.residual)
+          ? settleLine(page, mask, explained, L, pick.set, pick.phy, pick.yb, top, clampBot ?? page.h, quant, rescan, true) : null) ?? bare;
+      }
       // A BELOW-band pick whose explained ink lies mostly BELOW the band is
       // the same phantom wearing glyphs: an 'i'-dot band pins the line below
       // through the window and reads that line's 'i'. Real below-band picks
@@ -4267,6 +4314,280 @@
       pens: pens.map(p => [p.C[0], p.C[1], p.C[2], p.c]) };
   }
 
+  // ---- a second look at the inks, for rows still open (docs/LAWS.md §9) ----
+  // colourInk finds the pens of dark coloured text before a letter is read, from
+  // fully covered pixels alone. Three kinds of text escape it: neutral gray, which it
+  // leaves to be compared with black letters; colours paler than its pens, which it
+  // takes off; and colours whose darkest entry in the palette is not the pen but the
+  // mean of its cluster (129 for 128; 32,74,126 for 31,73,125). A row nobody read is
+  // looked at again here, word by word, with pens worked out from the row itself.
+  // Rows that are read are not on the page this makes, so nothing read can change.
+  //
+  // WHAT A PEN'S BYTE CAN BE. The colours of the page came as web or Office colours,
+  // passed through a PDF with four decimals: byte = trunc(round(v / 255, 4) · 255).
+  // 55 of the 256 values cannot occur (measured 2026-12-28: 254 of 268 rows read
+  // exactly have the pen of a known colour by this rule, with 3 or 5 decimals 214 and 181).
+  const penByte = v => Math.trunc(+(v / 255).toFixed(4) * 255);
+  const PEN_BYTES = new Uint8Array(256); for (let v = 0; v < 256; v++) PEN_BYTES[penByte(v)] = 1;
+  // Colours mail programs and Office write with, asked first where the palette leaves
+  // a choice. A wrong one costs a look: no letter is exact in a wrong pen.
+  const KNOWN_PENS = ['1f497d', '365f91', '244061', '17365d', '4f81bd', '943634', '953735', 'c0504d', '2e74b5', '2f5496', '1f3864', '4472c4', '5b9bd5', 'c00000', 'ff0000',
+    '0000ee', '0000ff', '0563c1', '954f72', '551a8b', '1155cc', '15c', '2200cc', '0b5394', '0066cc', '0088cc', '003366', '000080', '000066', '800080', '500050', '7030a0', '5856d6', '007aff',
+    '002060', '0070c0', '00b050', '008000', '006600', '800000', '990000', 'cc0000', '993366', '222222', '333333', '444444', '555555', '575757', '5f5f5f', '666666', '6d6d6d', '777777', '7f7f7f',
+    '808080', '888888', '8c8c8c', '959595', '999999', 'a0a0a0', 'a6a6a6', 'aaaaaa', 'b2b2b2', 'b5b5b5', 'bfbfbf', '212121', '262626', '292929', '3f3f3f', '404040', '4d4d4d', '505050', '595959', '606060']
+    .map(h => (h.length === 3 ? [...h].map(c => c + c).join('') : h)).map(h => [0, 2, 4].map(k => penByte(parseInt(h.slice(k, k + 2), 16))));
+  const BLACK = 16;                                    // thin black text need not reach 0; the darkest gray anyone writes in is 17
+  const penOver = (C, e) => (65280 - (255 - C) * e) >> 8;                  // a pen's channel on white paper at coverage e
+
+  /**
+   * otherInks(page, det, quant, open, lines) → null, or { bands, groups, page(pick) }: the open rows
+   * ([[top, bot], …]) and the rows of taken-off colour, as ink of other pens.
+   *   groups  [{ band, px, x0, x1, kind: 'gray' | 'pale' | 'colour', pens: [[r, g, b], …] }], pens
+   *           the ones it can be, likeliest first; for 'colour' the page's own pen is one of them (`own`).
+   *           shown: its darkest colour comes back in a word, as a pen's does.  can(pen): could it be this one, a pen another row has proven?  on(x): has it ink in column x?
+   *   page(pick) → the page with group k read through pick[k] (a pen), carrying its own
+   *           _det (these bands only). Ink of black words stands as it is.
+   * quant: the page's palette map or null: without one the page was never reduced, and a
+   * pen's colour has to be there to the byte.
+   */
+  function otherInks(page, det, quant, open, lines = open.map(([top, bot]) => ({ top, bot, set: null, glyphs: [] }))) {
+    const { w, h } = page, N = w * h, rgb = page.rgb ?? null, { mask } = det;
+    if (!rgb && (page.converted || page.whitened)) return null;              // coloured ink, and its colours not at hand
+    const colourOf = i => (rgb ? rgb[3 * i] << 16 | rgb[3 * i + 1] << 8 | rgb[3 * i + 2] : page.gray[i] * 0x010101);
+    // the ink to look at: what is open, and colour taken off that could be text
+    const ink = new Uint8Array(N);                                           // 1 as it is, 2 taken off
+    for (const [a, b] of open) for (let i = a * w; i < b * w; i++) if (page.gray[i] !== 255 && !mask[i]) ink[i] = 1;
+    const rowsOpen = new Uint8Array(h); for (const [a, b] of open) rowsOpen.fill(1, a, b);
+    const wiped = page.lost ? wipedPieces(page, det) : [], rowsWiped = wiped.length ? wipedRows(page, det, lines).map(r => [r.top, r.bot]) : [];
+    if (!open.length && !rowsWiped.length) return null;
+    const wanted = p => { for (let y = p.y0; y <= p.y1; y++) if (rowsOpen[y]) return true; return rowsWiped.some(([a, b]) => p.y0 >= a && p.y1 < b); };
+    const pieces = wiped.filter(p => !p.spill && wanted(p));
+    // …with its dots, commas and thin strokes, which have no dark pixel to be known by, and
+    // those of the open rows: a pale `|` between two words is part of the row (EFTA00777891)
+    if (page.whitened && page.rgb) {
+      const reach = new Uint8Array(N);
+      for (const p of pieces) {
+        for (const i of p.px) if (!mask[i]) ink[i] = 2;
+        for (let y = Math.max(0, p.y0 - 6); y <= Math.min(h - 1, p.y1 + 6); y++) reach.fill(1, y * w + Math.max(0, p.x0 - 16), y * w + Math.min(w, p.x1 + 17));
+      }
+      for (const [a, b] of open) {
+        let x0 = w, x1 = -1;
+        for (let i = a * w; i < b * w; i++) if (ink[i]) { const x = i % w; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+        for (let y = a; y < b && x1 >= x0; y++) reach.fill(1, y * w + Math.max(0, x0 - 30), y * w + Math.min(w, x1 + 31));
+      }
+      const free = i => page.whitened[i] && page.gray[i] === 255 && !mask[i] && !ink[i], big = new Uint8Array(N);
+      for (let s = reach.indexOf(1); s >= 0 && s < N; s++) {
+        if (!reach[s]) { s = reach.indexOf(1, s) - 1; if (s < 0) break; continue; }
+        if (big[s] || !free(s) || page.lost?.[s]) continue;
+        const px = [s]; big[s] = 1; let y0 = h, y1 = 0, core = false;
+        for (let k = 0; k < px.length; k++) {
+          const x = px[k] % w, y = (px[k] - x) / w; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = px[k] + dy * w + dx; if (x + dx < 0 || x + dx >= w || j < 0 || j >= N || big[j] || !free(j)) continue; if (page.lost?.[j]) core = true; big[j] = 1; px.push(j); }
+        }
+        if (!core && y1 - y0 < 24) for (const i of px) ink[i] = 2;           // (with a dark core it is a piece wipedPieces has judged)
+      }
+    }
+    const only = { w, h, gray: ink.map(v => (v ? 0 : 255)) };
+    const wordsOf = ([top, bot]) => {                                        // columns of ink with no gap of 4 px: [x0, x1]
+      const col = new Uint8Array(w), out = [];
+      for (let y = top; y < bot; y++) for (let x = 0, i = y * w; x < w; x++, i++) if (ink[i]) col[x] = 1;
+      for (let x = 0, from = -1, gap = 0; x <= w; x++) {
+        if (x < w && col[x]) { if (from < 0) from = x; gap = 0; } else if (from >= 0 && (++gap > 3 || x === w)) { out.push([from, x - gap]); from = -1; }
+      }
+      return out;
+    };
+    // Rows of text only. A panel's gray or a picture is no pen's: 60 rows and more, or a
+    // stretch of 20 px and more, 8 rows high or of 200 px, of which one colour is over half,
+    // or one almost white a quarter (the commonest one of a word is its pen, a fifth of its
+    // ink, a bold one's a third)
+    const flat = ([top, bot], [x0, x1]) => {
+      if (x1 - x0 < 20) return false;
+      const n = new Map(); let all = 0, most = 0, which = 0;
+      for (let y = top; y < bot; y++) for (let x = x0, i = y * w + x0; x <= x1; x++, i++) if (ink[i]) { const c = colourOf(i), m = (n.get(c) ?? 0) + 1; n.set(c, m); all++; if (m > most) { most = m; which = c; } }
+      return (most * 2 > all && (bot - top >= 8 || most >= 200)) || (most * 4 > all && all >= 100 && Math.min(which >> 16, which >> 8 & 255, which & 255) >= 225);
+    };
+    // …nor a row cut out of an object: letters on a panel, whose own rows are masked above and below
+    const cutOut = ([top, bot], W) => {
+      if (top < 1 || bot >= h) return false;
+      let n = 0, a = 0, b = 0;
+      for (const [x0, x1] of W) for (let x = x0; x <= x1; x++) { n++; if (mask[(top - 1) * w + x]) a++; if (mask[bot * w + x]) b++; }
+      return a * 2 > n && b * 2 > n;
+    };
+    const all = findBands(only, null).filter(([a, b]) => b - a <= 60).map(b => [b, wordsOf(b)]).filter(([b, W]) => !W.some(x => flat(b, x)) && !cutOut(b, W));
+    const bands = all.map(([b]) => b), groups = [];
+    // most open rows are black: nothing to look at then, and nothing spent
+    const inked = ([a, b], W) => {
+      for (let i = a * w; i < b * w; i++) if (ink[i] === 2 || (ink[i] && page.converted?.[i] && page.penAt?.[i])) return true;
+      return W.some(([x0, x1]) => { for (let y = a; y < b; y++) for (let x = x0, i = y * w + x0; x <= x1; x++, i++) if (ink[i] && page.gray[i] <= BLACK) return false; return true; });
+    };
+    if (!all.some(([b, W]) => inked(b, W))) return null;
+
+    const palette = quant ? pagePalette(page) : null;
+    if (quant && !palette) return null;
+    const keyOf = palette ? i => palette.index[i] : colourOf;
+    const keyOfPen = palette ? (r, g, b) => palette.nearest(liqLut[r], liqLut[g], liqLut[b]) : (r, g, b) => r << 16 | g << 8 | b;
+    const rgbOf = palette ? k => { const c = palette.colours[k]; return [c >> 16, c >> 8 & 255, c & 255]; } : k => [k >> 16, k >> 8 & 255, k & 255];
+    // a pen's ramp as the page shows it: colour -> the black-ink bytes it stands for
+    const ramps = new Map();
+    const rampOf = C => {
+      const id = C.join(); let m = ramps.get(id);
+      if (!m) {
+        ramps.set(id, m = new Map());
+        for (let e = 0; e <= 256; e++) {
+          const k = keyOfPen(penOver(C[0], e), penOver(C[1], e), penOver(C[2], e)), v = (255 * (256 - e)) >> 8, r = m.get(k);
+          if (!r) m.set(k, [v, v]); else { if (v < r[0]) r[0] = v; if (v > r[1]) r[1] = v; }
+        }
+      }
+      return m;
+    };
+
+    const pick = (d, more, own = null) => {                                  // the pens a darkest colour can stand for
+      const out = [], add = C => { if (!out.some(q => q.join() === C.join())) out.push(C); };
+      const same = C => keyOfPen(C[0], C[1], C[2]) === d, c = rgbOf(d), near = C => Math.abs(C[0] - c[0]) + Math.abs(C[1] - c[1]) + Math.abs(C[2] - c[2]);
+      const known = KNOWN_PENS.filter(C => near(C) <= 24 && same(C)).sort((a, b) => near(a) - near(b));
+      known.forEach(add);
+      if (own) add(own);
+      if (!palette) add(c);
+      else if (Math.max(...c) - Math.min(...c) <= 8) {                       // (a gray can wear a tint in a palette)
+        const g = Math.round((c[0] + c[1] + c[2]) / 3), cell = []; for (let v = Math.max(0, g - 12); v <= Math.min(255, g + 12); v++) if (PEN_BYTES[v] && same([v, v, v])) cell.push([v, v, v]);
+        cell.sort((a, b) => near(a) - near(b)).forEach(add);
+      } else add(c.map(v => (PEN_BYTES[v] ? v : v - 1)));                    // (no two bytes in a row are impossible)
+      for (const C of more) add(C);
+      return out;
+    };
+    const grays = KNOWN_PENS.filter(C => C[0] === C[1] && C[1] === C[2]).map(C => C[0]);
+    const spanOf = px => { let x0 = w, x1 = 0; for (const i of px) { const x = i % w; if (x < x0) x0 = x; if (x > x1) x1 = x; } return { x0, x1 }; };
+    const piecesOf = px => {
+      const left = new Set(px), out = [];
+      for (const s of px) {
+        if (!left.delete(s)) continue;
+        const piece = [s];
+        for (let k = 0; k < piece.length; k++) { const x = piece[k] % w; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = piece[k] + dy * w + dx; if (x + dx >= 0 && x + dx < w && left.delete(j)) piece.push(j); } }
+        out.push(piece);
+      }
+      return out;
+    };
+    const words = [];                                                        // the neutral ones, of every row
+    bands.forEach(([top, bot], band) => {
+      // colour read already: one group for each of the page's pens
+      const byPen = new Map(), off = [], colour = i => ink[i] === 1 && page.converted?.[i] && page.penAt?.[i];
+      for (let i = top * w; i < bot * w; i++) {
+        if (ink[i] === 2) off.push(i); else if (colour(i)) { const p = page.penAt[i]; (byPen.get(p) ?? byPen.set(p, []).get(p)).push(i); }
+      }
+      // neutral ink, word by word, since one row can hold black, gray and a link. Beside
+      // coloured ink a pixel almost white is that ink's edge
+      for (const [x0, x1] of all[band][1]) {
+        const px = [], edge = []; let d = 256;
+        for (let y = top; y < bot; y++) for (let x = x0, i = y * w + x0; x <= x1; x++, i++) {
+          if (ink[i] !== 1 || colour(i)) continue;
+          let p = 0;
+          if (byPen.size && page.gray[i] >= 240) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * w + dx; if (!p && j >= 0 && j < N && colour(j)) p = page.penAt[j]; }
+          if (p) { edge.push([i, p]); continue; }
+          if (page.converted?.[i]) continue;                                 // a fringe colourInk has found
+          px.push(i); if (page.gray[i] < d) d = page.gray[i];
+        }
+        for (const [i, p] of edge) byPen.get(p).push(i);
+        if (px.length) words.push({ band, px, x0, x1, d, n: px.reduce((n, i) => n + (page.gray[i] === d ? 1 : 0), 0) });
+      }
+      for (const [p, px] of byPen) {
+        const own = page.pens[p - 1].slice(0, 3);
+        groups.push({ band, px, ...spanOf(px), kind: 'colour', pens: pick(keyOfPen(own[0], own[1], own[2]), [], own) });
+      }
+      // colour taken off that a pen of this row explains is that pen's: a thin stroke of it, a dot
+      const here = groups.filter(g => g.band === band && g.kind === 'colour'), left = [];
+      for (const piece of off.length ? piecesOf(off) : []) {
+        const g = here.find(g => { const m = rampOf(g.pens[0]); return piece.every(i => m.has(keyOf(i))); });
+        (g ? g.px : left).push(...piece);
+      }
+      // the rest: its darkest colour that comes back is the pen, for as much as it explains
+      for (let round = 0, rest = left; rest.length && round < 4; round++) {
+        const n = new Map(); for (const i of rest) n.set(keyOf(i), (n.get(keyOf(i)) ?? 0) + 1);
+        const least = Math.max(2, Math.min(6, rest.length / 60)), dark = [...n].filter(([, c]) => c >= least).map(([k]) => k).sort((a, b) => { const p = rgbOf(a), q = rgbOf(b); return p[0] + p[1] + p[2] - q[0] - q[1] - q[2]; })[0];
+        // a dot has no colour twice: it can only be of a pen the page has already
+        const theirs = dark === undefined ? (page.pens ?? []).map(p => p.slice(0, 3)).filter(C => rest.every(i => rampOf(C).has(keyOf(i)))) : [];
+        if (dark === undefined && !theirs.length) break;
+        const pens = dark === undefined ? theirs : pick(dark, []), ramp = rampOf(pens[0] ?? rgbOf(dark)), mine = [], others = [];
+        // piece by piece: a pixel the palette step moved off the ramp is still its letter's
+        for (const piece of piecesOf(rest)) (piece.filter(i => ramp.has(keyOf(i))).length >= 0.75 * piece.length ? mine : others).push(...piece);
+        if (mine.length && pens.length) groups.push({ band, px: mine, ...spanOf(mine), kind: 'pale', pens });
+        rest = others;
+      }
+    });
+    // A word shows its pen where its darkest gray comes back; one that has it once or
+    // twice, or is too short, is of the darker pen such a word shows: in its row, the
+    // nearest first, else the darkest of its row, else on the page. (Four levels are the palette's.)
+    const full = g => g.n >= 3 && g.x1 - g.x0 >= 12, away = (g, o) => Math.max(o.x0 - g.x1, g.x0 - o.x1), byGray = new Map();
+    for (const g of words) {
+      if (g.d <= BLACK) continue;
+      const here = words.filter(o => o !== g && o.band === g.band && o.d <= g.d);
+      const from = full(g) ? here.filter(o => o.d > BLACK && g.d - o.d <= 4).sort((a, b) => a.d - b.d)[0] ?? g
+        : here.filter(o => full(o) && (g.d - o.d <= 60 || g.x1 - g.x0 < 12)).sort((a, b) => away(g, a) - away(g, b))[0]
+          ?? here.filter(o => o.d > BLACK && g.d - o.d <= 30).sort((a, b) => a.d - b.d)[0]
+          ?? words.filter(o => full(o) && o.d > BLACK && o.d <= g.d && g.d - o.d <= 60).sort((a, b) => b.d - a.d)[0] ?? g;
+      if (from.d <= BLACK) continue;                                            // a black word's comma
+      const k = keyOf(from.px.find(i => page.gray[i] === from.d)), id = g.band + ':' + k, group = byGray.get(id) ?? byGray.set(id, { band: g.band, k, words: [], shown: false }).get(id);
+      group.words.push(g); if (full(from)) group.shown = true;
+    }
+    for (const { band, k, words: W, shown } of byGray.values()) {
+      const c = rgbOf(k), v = Math.round((c[0] + c[1] + c[2]) / 3), px = W.flatMap(g => g.px), darker = grays.filter(q => q <= v && q >= v - 26).sort((a, b) => b - a).slice(0, 2).map(q => [q, q, q]);
+      // never fully covered, the pen is darker than what shows; and a known gray one or two
+      // levels under the darkest entry is the likelier pen, the entry being a cluster's mean
+      const first = darker[0] && (!shown || v - darker[0][0] <= 2) ? [darker[0]] : [], pens = [...first, ...pick(k, shown ? darker : [])];
+      groups.push({ band, px, ...spanOf(px), kind: 'gray', pens: pens.filter((C, i) => pens.findIndex(D => D.join() === C.join()) === i), least: shown ? v - 4 : v - 40, shown });
+    }
+    // a word may show a gray three times that is not yet its pen: the next guess is the darker one its row has
+    const first = groups.map(g => g.pens[0]);
+    groups.forEach((g, k) => {
+      if (g.kind !== 'gray') return;
+      const darker = groups.map((o, j) => [o, first[j]]).filter(([o, C]) => o !== g && o.kind === 'gray' && o.band === g.band && C && first[k] && C[0] < first[k][0] && first[k][0] - C[0] <= 30).map(([, C]) => C).sort((a, b) => b[0] - a[0])[0];
+      if (darker) g.pens = [g.pens[0], darker, ...g.pens.slice(1).filter(C => C[0] !== darker[0])];
+    });
+    for (let k = groups.length - 1; k >= 0; k--) if (!groups[k].pens.length) groups.splice(k, 1);
+    if (!groups.length) return null;
+    const own = new Set((page.pens ?? []).map(p => p.slice(0, 3).join()));      // found by colourInk, from fully covered pixels: proven as they are
+    for (const g of groups) {
+      g.own = own; g.shown ??= true;
+      const cols = new Uint8Array(w); for (const i of g.px) cols[i % w] = 1;
+      g.on = x => x >= 0 && x < w && cols[x] === 1;
+      g.can = C => { if (g.least !== undefined && (C[0] !== C[1] || C[1] !== C[2] || C[0] < g.least)) return false; const m = rampOf(C); let n = 0; for (const i of g.px) if (m.has(keyOf(i))) n++; return n >= 0.9 * g.px.length; };
+    }
+
+    const build = chosen => {
+      const gray = new Uint8Array(N).fill(255), converted = new Uint8Array(N), bandLo = new Uint8Array(N), bandHi = new Uint8Array(N), penAt = new Uint8Array(N);
+      const pens = (page.pens ?? []).map(p => p.slice()), at = new Map(), lost = page.lost ? page.lost.slice() : new Uint8Array(N), whitened = page.whitened ? page.whitened.slice() : null;
+      const near = new Uint8Array(h); groups.forEach((g, k) => { if (chosen[k]) near.fill(1, Math.max(0, bands[g.band][0] - 40), Math.min(h, bands[g.band][1] + 40)); });
+      for (let y = 0; y < h; y++) if (near[y]) for (let i = y * w; i < (y + 1) * w; i++) {
+        if (mask[i]) { gray[i] = page.gray[i]; if (page.converted?.[i]) { converted[i] = page.converted[i]; bandLo[i] = page.bandLo[i]; bandHi[i] = page.bandHi[i]; penAt[i] = page.penAt?.[i] ?? 0; } continue; }
+        if (ink[i] !== 1) continue;
+        gray[i] = page.gray[i];
+        if (page.converted?.[i]) { converted[i] = page.converted[i]; bandLo[i] = page.bandLo[i]; bandHi[i] = page.bandHi[i]; penAt[i] = page.penAt?.[i] ?? 0; }
+      }
+      groups.forEach((g, k) => {
+        const C = chosen[k]; if (!C) return;
+        const ramp = rampOf(C), id = C.join();
+        if (!at.has(id)) { pens.push([...C, g.px.length]); at.set(id, pens.length); }
+        for (const i of g.px) {
+          const r = ramp.get(keyOf(i));
+          converted[i] = 1; penAt[i] = at.get(id);
+          if (r) { bandLo[i] = r[0]; bandHi[i] = r[1]; gray[i] = Math.min(254, (r[0] + r[1]) >> 1); }
+          else {
+            // a colour this pen cannot give: the nearest byte, and a range no byte is in. Only the redrawn palette step can explain it
+            const c = colourOf(i), a = c >> 16, b = c >> 8 & 255, z = c & 255; let bd = 1e9, bv = 254;
+            for (let e = 0; e <= 256; e++) { const q = Math.abs(penOver(C[0], e) - a) + Math.abs(penOver(C[1], e) - b) + Math.abs(penOver(C[2], e) - z); if (q < bd) { bd = q; bv = (255 * (256 - e)) >> 8; } }
+            bv = Math.max(1, Math.min(253, bv)); gray[i] = bv; bandLo[i] = bv + 1; bandHi[i] = bv - 1;
+          }
+          if (ink[i] === 2) { lost[i] = 0; whitened[i] = 0; }
+        }
+      });
+      // what no pen was found for is ink the row does not explain
+      for (let y = 0; y < h; y++) if (near[y]) for (let i = y * w; i < (y + 1) * w; i++) if (ink[i] === 2 && !converted[i] && !lost[i]) lost[i] = 1;
+      const out = { ...page, gray, converted, bandLo, bandHi, penAt, pens, lost, whitened, _wiped: undefined };
+      out._det = { gray, mask, objects: det.objects, bands: findBands(out, mask), part: true, quant: null };
+      return out;
+    };
+    return { bands, groups, page: build, taken: pieces.length };
+  }
+
   // Does a redaction box separate two consecutive glyphs? `boxes` are a
   // line's padded [x0, x1] redaction rects (L.boxes). The box must START
   // between the two pens and REACH past the previous glyph's advance — a
@@ -4284,7 +4605,7 @@
 
   const api = { unionSets, quantMap, rgbQuantMap, detectObjects, barShapes, findBands, anchorGroups, boxBetween,
     CHAIN_PROBES, scanLine, probeBaseline, spaceCalib, readPage, colourInk, snapConverted, pagePalette, producerPalette, missingPictures, MISSING_PICTURE,
-    wipedRows, withWiped };
+    wipedRows, withWiped, otherInks, penByte };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OCREngine = api;
 })(typeof self !== 'undefined' ? self : this);

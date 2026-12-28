@@ -282,6 +282,7 @@ export function pageResult(pno, lines, objects) {
       ...(L.struck ? { struck: L.struck } : {}),
       ...(L.residual ? { residual: L.residual } : {}),       // ink no glyph explains: with it the line is not certified, □ or not
       ...(L.dithered ? { dithered: L.dithered } : {}),       // pixels the producer's palette step moved, proven by redrawing it (LAWS §4)
+      ...(L.inks ? { inks: L.inks } : {}),                   // read on the second look (lookup.js otherLook), through these pens
       ...(barEvidence.length ? { barEvidence } : {}), glyphs });
   }
   return { json: { pno, spaceAdv, objects, lines: jsonLines }, texts, tot };

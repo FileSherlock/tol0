@@ -17,7 +17,7 @@ import Engine from '../engine/ocr-engine.js';
 import Blind from '../engine/blindocr.js';
 import { PROVENANCE, SETS } from '../tools/glyph-registry.mjs';
 import { BUNDLE_PATH, readBundle } from '../tools/glyph-bundle.mjs';
-import { loadSet, pageResult } from '../tools/read-core.mjs';
+import { loadSet, pageFromRecord, pageResult } from '../tools/read-core.mjs';
 import { expandPage, slimPage } from '../tools/bulk/slim.mjs';
 import { build, bundleFrom, ensureIndex, loadIndex, memoryIndex } from '../tools/lookup-index.mjs';
 import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, draw, eitherLetter, evenGrays, freeSet, mostlyHidden, twoInks, underBar } from '../tools/lookup/cases.mjs';
@@ -105,6 +105,88 @@ test('two colours of ink: each is looked up through its own intervals', async ()
   assert.deepStrictEqual(records(lines).map(r => [r.baseline, r.fails]), [[60, 0], [90, 0], [140, 0], [170, 0]]);
   assert.strictEqual(report.pens, 2);
   assert.deepStrictEqual(report.fonts.map(f => f.set).sort(), ['dejavuserif786', 'nimbusrom1024']);
+});
+
+// ---- the second look: other pens ----
+
+// Lines drawn in pens, [{ text, x, y, pen, font }], as the producer stores them: composed over
+// white, then, with `step`, reduced to a palette whose entries are the means of `step`
+// neighbouring colours of each coloured pen's ramp, through its palette step.
+const ROMAN = 'nimbusrom1024', over = (C, e) => C.map(c => (65280 - (255 - c) * e) >> 8), pack = c => c[0] << 16 | c[1] << 8 | c[2];
+function inInk(lines, { step = 0, w = 640, h = 200, spoil = null } = {}) {
+  const ideal = new Int32Array(w * h).fill(0xffffff), pens = new Map();
+  for (const { text, x, y, pen = [0, 0, 0], font = ROMAN } of lines) {
+    const { page: p } = draw([{ font, text, x, y }], { w, h }); pens.set(pen.join(), pen);
+    for (let i = 0; i < w * h; i++) if (p.gray[i] < 255) ideal[i] = pack(over(pen, p.gray[i] ? 256 - Math.ceil(p.gray[i] * 256 / 255) : 256));
+  }
+  let quant = null, px = ideal;
+  if (step) {
+    const entries = new Set([0xffffff]);
+    // (every second gray, as on a page of black text; a gray pen has no entries of its own)
+    for (const [pen, n] of [[[0, 0, 0], 2], ...[...pens.values()].filter(C => C[0] !== C[1]).map(C => [C, step])]) for (let e = 256; e > 0; e -= n) {
+      const g = Array.from({ length: Math.min(n, e) }, (_, k) => over(pen, e - k)); entries.add(pack([0, 1, 2].map(c => Math.round(g.reduce((n, q) => n + q[c], 0) / g.length))));
+    }
+    const list = [...entries], P = Engine.pagePalette({ w: list.length, h: 1, gray: new Uint8Array(list.length), rgb: Uint8Array.from(list.flatMap(c => [c >> 16, c >> 8 & 255, c & 255])) });
+    px = Int32Array.from(Engine.producerPalette(P, ideal, w, 0), k => P.colours[k]);
+    quant = Uint8Array.from({ length: 256 }, (_, v) => { let b = 0, bd = 1e9; for (const c of list) { const d = ((c >> 16) - v) ** 2 + ((c >> 8 & 255) - v) ** 2 + ((c & 255) - v) ** 2; if (d < bd) { bd = d; b = Math.round(((c >> 16) + (c >> 8 & 255) + (c & 255)) / 3); } } return b; });
+  }
+  if (spoil) px[spoil[1] * w + spoil[0]] = spoil[2];
+  const rgb = Uint8Array.from({ length: 3 * w * h }, (_, i) => px[i / 3 | 0] >> 8 * (2 - i % 3) & 255);
+  return { page: pageFromRecord(4, w, h, rgb, () => {}), quant, px };
+}
+const GRAY = [135, 135, 135], INK = [33, 33, 33], VIOLET = [112, 94, 250], WORD = [31, 73, 125];
+const certified = r => records(r.lines).filter(l => !l.unread && l.clean).map(l => l.text.replace(/ +/g, ' '));
+const body3 = [{ text: 'The quick brown fox jumps over the lazy dog', x: 30, y: 160 }];
+
+for (const step of [0, 3]) test(`gray words: read beside black ones, each through its own pen (${step ? 'palette' : 'plain'} page)`, async () => {
+  const c = () => inInk([{ text: 'When', x: 30, y: 40, pen: GRAY }, { text: 'Tue Nov 13', x: 90, y: 40 }, { text: 'Eastern Time', x: 190, y: 40, pen: GRAY }, { text: 'Calendar items', x: 320, y: 40, pen: INK },
+    { text: 'Unauthorized use, disclosure or copying', x: 30, y: 80, pen: GRAY }, ...body3], { step });
+  assert.deepStrictEqual(certified(await readFree(c(), { inks: false })), [body3[0].text]);
+  const r = await readFree(c());
+  assert.deepStrictEqual(certified(r).map(t => t.replace(/ /g, '')), ['WhenTueNov13EasternTimeCalendaritems', 'Unauthorizeduse,disclosureorcopying', body3[0].text.replace(/ /g, '')]);
+  assert.deepStrictEqual(r.report.inks.pens.map(p => p[0]).sort(), ['135,135,135', '33,33,33']);
+  assert.deepStrictEqual(r.lines.map(L => L.inks?.length ?? 0), [2, 1, 0]);
+  assert.strictEqual(r.report.regions.length, 0);
+});
+
+test('a wrong pen certifies nothing: 1 to 40 levels off, on a palette page', async () => {
+  const { page: pg, quant } = inInk([{ text: 'Unauthorized use of this e-mail', x: 30, y: 60, pen: GRAY }, ...body3], { step: 3 });
+  const det = Engine.detectObjects(pg), bands = Engine.findBands(pg, det.mask), look = Engine.otherInks(pg, det, quant, [bands[0]]);
+  assert.deepStrictEqual(look.groups.map(g => [g.kind, g.pens[0]]), [['gray', GRAY]]);
+  const read = async pen => certified(await Lookup.readPage(freeIndex(), look.page([pen]), { quant, sets: freeSet, inks: false, propose: true }));
+  assert.strictEqual((await read(GRAY)).length, 1);
+  for (const off of [-40, -20, -8, -3, -2, -1, 1, 2, 3, 8, 20, 40]) assert.deepStrictEqual(await read(GRAY.map(v => v + off)), [], `pen ${off} off`);
+});
+
+test('a pen has to be proven: one sign sets none, and takes one that other text has proven', async () => {
+  const sign = { text: 'G', x: 30, y: 40, pen: GRAY }, more = { text: 'Unauthorized use of this', x: 30, y: 80, pen: GRAY };
+  const alone = await readFree(inInk([sign, ...body3], { step: 3 }));
+  assert.deepStrictEqual(certified(alone), [body3[0].text]);
+  assert.strictEqual(alone.report.regions.length, 1);
+  assert.deepStrictEqual(certified(await readFree(inInk([sign, more, ...body3], { step: 3 }))), ['G', more.text, body3[0].text]);
+});
+
+test('a colour paler than a pen of the page may be is read on the second look, or its row is open', async () => {
+  const line = { text: 'On Friday, January 5, 2018, she wrote:', x: 30, y: 60, pen: VIOLET };
+  const r = await readFree(inInk([line, ...body3], { step: 3 }));
+  assert.deepStrictEqual(certified(r), [line.text, body3[0].text]);
+  assert.deepStrictEqual(r.lines[0].inks, ['112,94,250']);
+  assert.ok(r.lines[0].moved.length > 200, 'the pixels the page itself has as paper are named');
+  const without = await readFree(inInk([line, ...body3], { step: 3 }), { inks: false });
+  assert.deepStrictEqual([without.lines[0].wiped, without.report.regions[0].reason], [true, 'UNKNOWN_COLOUR']);
+  // one stray pixel of that colour in the row, and nothing explains it
+  const { px } = inInk([line, ...body3], { step: 3 }), stray = await readFree(inInk([line, ...body3], { step: 3, spoil: [290, 55, px.find(c => c !== 0xffffff)] }));
+  assert.deepStrictEqual(certified(stray), [body3[0].text]);
+});
+
+test('coloured text with moved pixels everywhere: a loose read proposes, the redrawn palette step proves', async () => {
+  const line = { text: 'More for your amusement: see page 17', x: 30, y: 60, pen: WORD }, c = spoil => inInk([line, ...body3], { step: 12, spoil });
+  const r = await readFree(c());
+  assert.deepStrictEqual(certified(r), [line.text, body3[0].text]);
+  assert.strictEqual(r.report.inks.by[0].loose, true);
+  // the same with a pixel the step does not give
+  const { px, page: pg } = c(), at = px.findIndex((q, i) => i > 52 * pg.w && q !== 0xffffff && pg.gray[i] < 120), other = [at % pg.w, at / pg.w | 0, px.find(q => q !== 0xffffff && q !== px[at])];
+  assert.deepStrictEqual(certified(await readFree(c(other))), [body3[0].text]);
 });
 
 test('under a bar: the one-pixel K stays marked in the UI, JSON and compact bulk read', async () => {

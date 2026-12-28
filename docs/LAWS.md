@@ -161,6 +161,13 @@ page of at most 256 colours, comes here:
    certified (or gaps are filled and nothing else moved) and if its own redrawing
    still gives every pixel it leaned on.
 
+**A line the strict scan cannot even start** (2026-12-28). In coloured text the step moves pixels everywhere, so
+no letter is exact, no baseline is found, and the line never came to the redrawing: `More for your
+amusement:` (EFTA00104754). On the second look at the inks (§9) a loose probe (2, then 4 levels) may name font and
+baseline, loose scans propose letters, each helped by the pixels the redrawing has shown so far, and steps 1 to 3
+decide as before. Only the whole line counts here. The loose scan's word is never taken: a line of which one pixel is not given by the
+step stays unread.
+
 A pixel off by one that the step does not produce stays unexplained: this is no
 tolerance. Lines that needed it carry `dithered`, the number of such pixels, and
 `moved`, which they are: `[x, y, lo, hi]`, the ideal bytes each may stand for. The
@@ -816,6 +823,53 @@ an underline is the baseline row, and a glyph's unexplained foot must stay a
 `email` 7 □ → 4 with its transcript untouched; 300 random corpus documents:
 **documents right at tolerance 0 55 → 99 (18.3 % → 33.0 %)**, 161 lines
 better, none worse, no text changed, no glyph gained or lost.
+
+### What a pen's byte can be
+
+The colours of these pages were web or Office colours, written into a PDF with four
+decimals and turned back into bytes by cutting off:
+
+    byte = trunc(round(v / 255, 4) · 255)          (penByte)
+
+`#888888` is 135 on the page, not 136; `#808080` stays 128; Word's `#1F497D` is 31,73,125. 55 of the
+256 values cannot occur, never two in a row. 254 of 268 rows read exactly had the pen of a known web or Office
+colour by this rule; with three decimals it is 214, with five 181, and no pen that reads has one of the
+55 values (2026-12-28).
+
+### The second look: gray, pale and mistaken pens
+
+`colourInk` finds its pens before a letter is read. Three kinds of text escape it, and their rows stayed open:
+
+- **Neutral gray.** It has no colour to start from and was compared with black letters. `#888888`, the ink of a
+  signature block, stood in open rows of 100 of the 3,016 Times 16 e-mails of the four samples.
+- **Colour too pale for a pen** (less than 128 below white): the violet and light blue rows that were wiped.
+- **A pen taken from the palette.** The darkest entry is the mean of its cluster, often a level or two lighter than the
+  pen: 129 for 128, 32,74,126 for 31,73,125. And `colourInk` asks for the nearest entry by plain distance, the producer in its gamma
+  space (§4).
+
+`otherInks` (engine) and `otherLook` (lookup) take only the rows still open, put nothing else on the page, and read
+them again. So nothing that is read can change. On these rows:
+
+1. **The pen belongs to the word.** `When  Tue Nov 13  Eastern Time` is gray, almost black (33) and gray again. A word
+   shows its pen where its darkest gray comes back three times; a shorter or thinner one takes the pen of
+   the nearest such word of its row.
+2. **The candidates** are the values a pen can have (`penByte`) whose nearest entry, in gamma space, is that darkest
+   entry; known web and Office colours first. The first one is right in 19 rows of 20.
+3. **The ramp** goes through the palette in gamma space, and gives each entry its range of black-ink bytes. A
+   colour the ramp cannot give gets a range no byte is in. Without a palette in the PDF the colour has to be there to the byte.
+4. The strict scan reads. Where it leaves a row open on a palette page, a loose one may propose (§4).
+
+**A pen has to be proven.** With the pen free, a dot or a dash fits some gray by itself. A pen counts once
+the lines certified with it hold three letters of three kinds, anywhere on the page. `G` alone on its row is certified if a
+sentence elsewhere has proven its gray, and stays open if not.
+
+**A wrong pen reads nothing.** 710 gray rows read again with their pens 1, 2, 3, 8, 20 and 40 levels off, up and down:
+0 of 8,520 certified. Every newly certified line was drawn again from its letters, in its pens, through the palette step, and held to the
+page's original colours: no pixel differs.
+
+Not read here: rows on a panel (their paper is no white), stretches of one flat colour, rows taller than 60 px. Text a rule runs through is
+left out by the reader (§8), and a line of the second look says so by a residual. A line read here carries `inks`, the pens of its row, and `moved`, every
+pixel that stands for other bytes than the page's own.
 
 **Re-measure:** `node test/engine.test.js` draws "ABC" in blue and in black
 through this law and asserts the converted bytes equal the black twin's, a
