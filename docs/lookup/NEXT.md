@@ -17,7 +17,8 @@ else.
 ([what it brought](REPORT.md#links-and-bars-on-the-common-e-mail-page)), short quote
 bars ([what it brought](REPORT.md#short-quote-bars)), signs in plain sight at a bar
 ([what was wrong](REPORT.md#signs-at-a-bar)) and the browser's missing-picture icon
-([what it brought](REPORT.md#the-missing-picture-icon)).
+([what it brought](REPORT.md#the-missing-picture-icon)). Coloured ink that the cleanup takes off beside a line is read or marked
+([what was wrong](REPORT.md#coloured-ink-beside-a-line)).
 
 **Open: what comes next is the user's choice.** The counts for it are below.
 
@@ -33,17 +34,19 @@ with the finished code.
 | … with links and bars | 582 | 584 | 281 | 575 |
 | … with short quote bars | 610 | 606 | 295 | |
 | … with signs at a bar read or marked | 605 | 597 | 290 | |
-| … with the icon masked, now | 622 | 613 | 299 | 608 |
-| every row read, some line not certified | 95 | 108 | 56 | 106 |
+| … with the icon masked | 622 | 613 | 299 | 608 |
+| … with coloured ink beside a line read or marked, now | 621 | 612 | 299 | 607 |
+| every row read, some line not certified | 96 | 109 | 56 | 107 |
 | some row open | 145 | 148 | 70 | 139 |
 | nothing certified | 4 | 2 | 1 | 0 |
 
-In the first sample 244 are short of certified, 90 of them by one line and 33 by two.
+In the first sample 245 are short of certified, 90 of them by one line and 33 by two.
 
 ## What stops them
 
 The documents of the first sample with one or two open lines, sorted by the same simple rules
-as before (121 documents, 154 lines). Take single counts as approximate.
+as before (121 documents, 154 lines). Counted before the last step, which opened one document more (an emoji). Take single
+counts as approximate.
 
 | what is open | lines | documents | held back by this alone |
 |---|---:|---:|---:|
@@ -80,6 +83,9 @@ text, gray, blue or small.
 - **Bullets are taken for dust.** The cleanup masks a 3 × 3 `•` some 14 px left of the text, and the line is certified
   without it: 15 lines in 3 documents of the third sample (EFTA00301097 p2, baselines 644 to 698). None of the three documents is
   certified in full.
+- A coloured line whose colours the palette step moved by two levels is not read (`Sepia`, EFTA00628998 p2). The colour step allows one.
+- The repair through the palette step stops at six open places in a line. `Shop Now` (EFTA00563767 p2) has seven.
+- `test/bulk.test.js` ("the rest goes on beside it") fails when other programs take all 16 threads, and passes on a free machine.
 - White lettering on a dark panel is not read, and nothing says so (EFTA00448879 p1).
 - Quote bars two pixels wide, blue or dark, are not masked: 3 of 1,913 documents.
 - 256 of 1,142 missing-picture icons are not explained to the last pixel and stay open.
@@ -115,4 +121,5 @@ node tools/lookup/runs-diff.mjs <D of the code before> <D of the code after>
 ```
 
 The runs behind this page are in `bulk-out/` on this machine: `links-…` (links and bars), `quote-…` (short quote bars, seeds 8111
-`-new-` and 9241 `-last-` as well), `sign-…` (signs at a bar), `icon-…` (the icon) and `final-new-before` and `-after` (seed 10303).
+`-new-` and 9241 `-last-` as well), `sign-…` (signs at a bar), `icon-…` (the icon), `final-new-before` and `-after` (seed 10303) and
+`lost-known`, `-fresh`, `-third`, `-new` (the finished code on all four, put together from the runs before and the 1,990 documents read again).

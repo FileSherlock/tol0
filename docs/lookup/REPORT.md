@@ -2,12 +2,13 @@
 
 Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. Six parts came later: the
+The lookup still runs separately. Seven parts came later: the
 [second tier](#more-sizes-the-second-tier) with more sizes, the
 [bar check](#letters-at-a-redaction-bar), and the reader's own rules for
 [links and bars](#links-and-bars-on-the-common-e-mail-page),
-[short quote bars](#short-quote-bars), [signs at a bar](#signs-at-a-bar) and
-[the missing-picture icon](#the-missing-picture-icon). Everything else describes the first tier.
+[short quote bars](#short-quote-bars), [signs at a bar](#signs-at-a-bar),
+[the missing-picture icon](#the-missing-picture-icon) and
+[coloured ink beside a line](#coloured-ink-beside-a-line). Everything else describes the first tier.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -35,7 +36,9 @@ at the end.
 - **A sign in plain sight at a bar is read or marked.** Some certificates had passed over a `<`, a `>` or a `(`. 176 lines have
   the sign now, and 91 are no longer certified.
 - **The browser's missing-picture icon is masked** where every pixel is explained. All three together, on a sample no rule had seen:
-  575 → 608 of 852 common e-mails certified in full, 67 → 71 %. No certified line lost a letter.
+  575 → 607 of 852 common e-mails certified in full, 67 → 71 %.
+- **Coloured ink wiped off beside a line now counts.** 73 of 155,124 certified lines lacked a coloured letter, sign or emoji that is
+  plain to see. 12 have it now, 61 are no longer certified. [What was wrong](#coloured-ink-beside-a-line).
 - **Short quote bars are cleaned off the page** before it is read. In another sample no rule had seen, 550 →
   573 of 873 common e-mails are certified in full. No line is lost and no letter changed.
 
@@ -202,8 +205,8 @@ without a palette step. The evidence: [LAWS §16](../LAWS.md#16-the-browsers-ico
 |---|---:|---:|---:|
 | documents with a masked icon | 68 | 72 | 29 |
 | icons masked | 226 | 287 | 155 |
-| documents with main font Times 16 px, certified in full | 605 → 622 | 597 → 613 | 290 → 299 |
-| all fonts | 776 → 793 | 746 → 764 | 363 → 372 |
+| documents with main font Times 16 px, certified in full | 605 → 621 | 597 → 612 | 290 → 299 |
+| all fonts | 776 → 792 | 746 → 762 | 363 → 372 |
 
 - **Said, not hidden:** the page's objects list each icon as `picture`, `pageResult` and the command line count them. 44 of the
   documents certified in full in these samples have one.
@@ -211,31 +214,80 @@ without a palette step. The evidence: [LAWS §16](../LAWS.md#16-the-browsers-ico
   pixels off for no reason found, 92 stand on coloured ground, 43 are a second version of the picture.
 - **Text in the frame is still read:** `Inline image 1` of EFTA00934138 is certified now.
 - Of the 20 rows with an icon in the brief 18 are closed. Two (EFTA00824960, EFTA00851919) are one and two pixels off.
-- Nothing certified is lost. In three uncertified lines the reading changed for the worse: in EFTA00563825 the right column of
+- The first version of this rule lost letters that touch the icon: [see below](#coloured-ink-beside-a-line). The table has the
+  corrected counts.
+- In three uncertified lines the reading changed for the worse: in EFTA00563825 the right column of
   two rows beside a stack of icons is not read any more, in EFTA00556930 an `o` is a □. In EFTA00701921
   the scrap `vebo` of `alivebo` became `ali`, beside the open rest of its line.
 
 ## All three on a sample no rule had seen
 
-Seed 10303, read by the code before the quote bars and by the finished code side by side.
+Seed 10303, read by the code before the quote bars and by the finished code. The correction in the next section came after
+this sample had been looked at. It cost one document (608 before it).
 
 | | before | after |
 |---|---:|---:|
 | documents whose main font is Times New Roman, 16 px | 852 | 852 |
-| **certified in full** | 575 | **608** |
-| lines certified | 26,844 | 26,894 |
+| **certified in full** | 575 | **607** |
+| lines certified | 26,844 | 26,890 |
 | … of these, with a remnant at a bar | 185 | 120 |
 | *all fonts:* documents | 1,283 | 1,283 |
-| certified in full | 716 | 749 |
-| lines certified | 43,483 | 43,545 |
+| certified in full | 716 | 748 |
+| lines certified | 43,483 | 43,533 |
 
-No certified line lost a letter, 74 have one more. 41 lines and 5 documents are no longer certified; every one of the lines was
-looked at. Most have a `(`, `<`, `>`, `"`, an emoji or a cut letter that had been passed over. In a few the □ is no text but the edge of a bar.
+No line that was certified before and still is has fewer letters, and 75 have more. 54 lines and 6 documents are no longer certified; every one of
+the lines was looked at. Most have a `(`, `<`, `>`, `"`, an emoji, a coloured word or a cut letter that had been passed over. In a few the □
+is no text but the edge of a bar.
+
+**Corrected.** This paragraph said that no certified line lost a letter. That was true of the lines certified before. Some of the newly certified
+lines lacked their first letter, because it touches the icon.
 
 **Cost.** About 6 % more CPU time: 262 → 277 s on 84 pages, each read twice by both versions side by side. (The
 run above took 2,050 → 2,184 s; a needless call in the cleanup was found after it and removed. The 385 documents with a
 bar or an icon were read again without it, and not one line differs.) A page without a green hill costs 1 ms for the
 icon. Lines that now say something is open are searched in more fonts, which takes 2 s on some pages.
+
+## Coloured ink beside a line
+
+ChatGPT Astra copied 120 certified lines of seed 10303 without seeing our reading. One of its eight differences was our error: `Build.com`
+was certified as `uild.com` (EFTA00434221 p2). The blue `B` touches the icon, and the colour step took both off the page as one blob.
+Before the icon was masked, its rest left a □ on the line. After that nothing did.
+
+**The letters at the icon.** The icon now comes off before the colours are looked at. Of the six lines reported, five read in full: `James Ce,
+your Personal Genius,`, `Bloomingdale's`, `DENIM DAYS`, `Build.com`, and the four cut words in EFTA00545019. The sixth, `Sepia`, is open: the page's palette
+step moved a quarter of the `S`'s dark pixels by two levels, one more than the colour step allows. Two more came to light: `ENIM DAYSHOT
+SAVINGS` (so written) and `Twinsies VOLUME II`. Of 94 certified lines right of a masked icon none has ink between the two any more.
+
+**The general case, counted before the rule was changed.** Of the 155,124 certified lines in the four samples 245, in 40 documents, had dark coloured ink
+in or within 30 px of them that the colour step had taken off the page:
+
+- 190 stand beside something 30 px tall or more: a coloured quote bar, a frame. That is no text, and they stay certified.
+- 55 stand beside something as tall as a line: an emoji, a coloured word, a link, a check mark.
+
+18 more were not in that count: 7 lines that lack a letter at the icon, 5 that lack a small coloured sign (a hyphen, a colon, a full stop) and 6
+beside a cut sign or a pale link.
+
+**The rules now** ([LAWS §9](../LAWS.md#9-coloured-ink-is-coverage)): such ink beside a line counts as left over, as ink inside it always has, and the line is not certified. A
+coloured dot or hyphen up to 12 px from text whose colour fits it exactly is read with that text.
+
+| | first sample | second | third | seed 10303 |
+|---|---:|---:|---:|---:|
+| certified lines with more letters | 3 | 2 | 5 | 2 |
+| lines no longer certified | 32 | 13 | 2 | 14 |
+| lines newly certified | 3 | 2 | 0 | 2 |
+| main font Times 16 px, certified in full | 622 → 621 | 613 → 612 | 299 | 608 → 607 |
+| all fonts | 793 → 792 | 764 → 762 | 372 | 749 → 748 |
+
+- **The 61 lines:** 12 end or begin with an emoji, 12 have a check mark (one document), 12 are the `|` between two pale blue links of one e-mail footer, and 25 stand beside a
+  coloured word, a link or a cut sign at a bar.
+- **How it was read again:** of the 4,492 documents 1,990 have ink this can reach. Those were read again. On all others the colour step gives the same
+  page, byte for byte.
+- **Open lines that read less:** ten or so. In `Shop Now` (EFTA00563767) the recovered `S` is a seventh open place, and the repair through the palette
+  step stops at six.
+- **A frame with text in it stays:** the thin frame round a small icon is masked with it, as before. Where text touches that frame, both had been masked without a word
+  (`Ti…` in EFTA00490497). They stay on the page now.
+- **Not caught:** ink too pale to have a dark pixel, and anything more than 30 px from the text.
+- **Cost:** 1 % more CPU time.
 
 ## What it costs
 
