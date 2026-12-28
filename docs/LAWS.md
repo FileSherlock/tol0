@@ -162,13 +162,17 @@ page of at most 256 colours, comes here:
    still gives every pixel it leaned on.
 
 A pixel off by one that the step does not produce stays unexplained: this is no
-tolerance. Lines that needed it carry `dithered`, the number of such pixels.
+tolerance. Lines that needed it carry `dithered`, the number of such pixels, and
+`moved`, which they are: `[x, y, lo, hi]`, the ideal bytes each may stand for. The
+app's pixel view compares by them.
 `tools/bulk.mjs compare --lines` and `tools/lookup/runs-diff.mjs` count them.
 
 **Limits.** The palette is read off the page, so an entry no pixel uses is not
 known. Ink the reader did not read (another line, a picture) goes in as the page
-shows it. The app passes no colours to the reader yet and works as before; pages of
-the linear producer have another palette step and are left alone.
+shows it. Pages of the linear producer have another palette step and are left alone.
+A page whose colours were read or taken off and are not at hand (`rgb` missing) has no
+palette here: its grays are not all of its entries. The app passes its colours since
+2026-12-28 (`BlindOCR.whitenColored`), on pages of at most 256 colours.
 
 **Re-measure:** `node test/engine.test.js` ("producerPalette", "a pixel the palette
 step moved"). The entries in those tests are the corpus's, the rasters made up.

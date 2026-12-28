@@ -1,7 +1,7 @@
 # Next: the common e-mail page
 
-*Session brief, 27 December 2026, branch `v2-lookup`. Delete it when its open
-items are closed; what lasts belongs in [REPORT.md](REPORT.md) and
+*Session brief, 27 December 2026, written on the branch `v2-lookup`, which went into
+`master` on 28 December. Delete it when its open items are closed; what lasts belongs in [REPORT.md](REPORT.md) and
 [LAWS.md](../LAWS.md).*
 
 **Decided by the user:** work on the common type of text only, Times New Roman at
@@ -18,7 +18,8 @@ else.
 bars ([what it brought](REPORT.md#short-quote-bars)), signs in plain sight at a bar
 ([what was wrong](REPORT.md#signs-at-a-bar)) and the browser's missing-picture icon
 ([what it brought](REPORT.md#the-missing-picture-icon)). Coloured ink that the cleanup takes off beside a line is read or marked
-([what was wrong](REPORT.md#coloured-ink-beside-a-line)).
+([what was wrong](REPORT.md#coloured-ink-beside-a-line)). The app has all of it since 28 December: it hands the reader
+the page's own colours, and measures nothing from a letter with fewer than three open pixels.
 
 **Open: what comes next is the user's choice.** The counts for it are below.
 
@@ -113,7 +114,8 @@ other, with specks or gray around them. No font size will read them exactly. The
 - **Fair sample:** seeds 5077, 6113, 7919, 8111, 9241 and 10303 have all been looked at now. Tune on them, then
   confirm on a new seed that leaves out all earlier runs (`--except`).
 - **The engine is shared** with the bulk reader and the app. Run the gate, look at every
-  transcript that changes before touching a reference, and leave Recto alone.
+  transcript that changes before touching a reference. Recto gets a change by a sync, when
+  the user asks for one.
 
 ```
 node tools/bulk.mjs compare --in <corpus> --sample 1500 --seed <new> --except <all earlier runs> --inventory <I> --sizes --lines --out <D>

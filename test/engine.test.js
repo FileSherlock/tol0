@@ -836,6 +836,10 @@ test('pagePalette: a page of more than 256 colours, or without paper, has none',
   for (let i = 0; i < 257; i++) rgb.set([i & 255, i >> 8, 7], 3 * i);
   assert.strictEqual(E.pagePalette({ w: 300, h: 1, rgb, gray: new Uint8Array(300) }), null);
   assert.strictEqual(E.pagePalette({ w: 4, h: 1, gray: Uint8Array.of(0, 9, 200, 254) }), null);
+  // nor one whose colours were taken off and are not at hand: its grays are not all its entries
+  const grays = { w: 4, h: 1, gray: Uint8Array.of(0, 9, 200, 255) };
+  assert.ok(E.pagePalette({ ...grays }));
+  assert.strictEqual(E.pagePalette({ ...grays, whitened: Uint8Array.of(0, 0, 0, 1) }), null);
 });
 
 // a blue word and its page after the palette step. `|` has a foot of ideal 211
@@ -856,6 +860,33 @@ function palettePage(spoil) {
   const pg = { w: W, h: 40, gray: c.gray, converted: c.converted, bandLo: c.bandLo, bandHi: c.bandHi, rgb: page.rgb, pens: c.pens, penAt: c.penAt };
   return { set, page: pg, at: (x, y) => page.rgb[3 * (y * W + x)] };
 }
+
+// a page's colours the way a browser's canvas hands them to the app
+const asCanvas = ({ w, h, rgb }) => {
+  const rgba = new Uint8ClampedArray(4 * w * h).fill(255), gray = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) { rgba.set(rgb.subarray(3 * i, 3 * i + 3), 4 * i); gray[i] = (rgb[3 * i] + rgb[3 * i + 1] + rgb[3 * i + 2]) / 3; }
+  return Blind.whitenColored({ w, h, gray }, rgba);
+};
+
+test('the app hands its page\'s colours over: a moved pixel is proven there too, and named', async () => {
+  const { set, page } = palettePage(), own = asCanvas(page);
+  assert.deepStrictEqual([...own.rgb], [...page.rgb]);
+  assert.ok(own.pens.length && own.penAt && own.pictures.length === 0);
+  const read = async pg => (await Blind.readPage(pg, [set], { tol: 0 })).lines.find(L => L.baseline === 18);
+  const L = await read(own);
+  assert.ok(L.clean, `□ ${L.fails.length}, left ${L.residual}`);
+  // the pixel, and the bytes it may stand for: what the page shows and what belongs there
+  assert.strictEqual(L.moved.length, L.dithered);
+  const [[x, y, lo, hi]] = L.moved;
+  assert.deepStrictEqual([x, y, hi], [99, 17, 255]);
+  assert.ok(lo <= 254);
+  // the same page without its colours
+  assert.ok(!(await read({ ...asCanvas(page), rgb: null, pens: null, penAt: null })).clean, 'it stays open');
+  // a page of more than 256 colours went through no palette: it carries none along
+  const many = Uint8Array.from(page.rgb);
+  for (let i = 0; i < 300; i++) many.set([i & 255, 90 + (i >> 8), 200], 3 * (30 * page.w + i));
+  assert.strictEqual(asCanvas({ ...page, rgb: many }).rgb, undefined);
+});
 
 test('readPage: a pixel the palette step moved is proven by redrawing it, and only then', async () => {
   const { set, page, at } = palettePage();
@@ -1853,6 +1884,8 @@ test('missingPictures: the icon as it is, and as the page\'s palette step has it
   // one pixel of the sky a shade darker is no longer what the step makes of it
   const i = 3 * (16 * 120 + 21 + 8); rgb[i + 2] = Math.max(0, rgb[i + 2] - 3); delete reduced._palette;
   assert.deepStrictEqual(picturesOf({ ...reduced }), ['62,13,78,29']);
+  // the app's page has them too
+  assert.deepStrictEqual(picturesOf(asCanvas(iconPage(120, 60, [[21, 10]]))), ['21,10,37,26']);
   // a green dot of the same size is no hill
   assert.deepStrictEqual(picturesOf(iconPage(120, 60, [], { touch: px => { for (let y = 20; y < 26; y++) px.fill(0x58ae39, y * 120 + 30, y * 120 + 38); } })), []);
 });
