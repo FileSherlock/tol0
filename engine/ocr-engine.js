@@ -4399,7 +4399,10 @@
           const x = px[k] % w, y = (px[k] - x) / w; if (y < y0) y0 = y; if (y > y1) y1 = y;
           for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = px[k] + dy * w + dx; if (x + dx < 0 || x + dx >= w || j < 0 || j >= N || big[j] || !free(j)) continue; if (page.lost?.[j]) core = true; big[j] = 1; px.push(j); }
         }
-        if (!core && y1 - y0 < 24) for (const i of px) ink[i] = 2;           // (with a dark core it is a piece wipedPieces has judged)
+        // (with a dark core it is a piece wipedPieces has judged; all but white it is a letter's edge on an open
+        // row, and beyond the row a pixel the palette step moved)
+        const faint = px.every(i => Math.min(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]) >= 244);
+        if (!core && y1 - y0 < 24 && !(faint && !(rowsOpen[y0] && rowsOpen[y1]))) for (const i of px) ink[i] = 2;
       }
     }
     const only = { w, h, gray: ink.map(v => (v ? 0 : 255)) };
@@ -4506,12 +4509,12 @@
       }
       for (const [p, px] of byPen) {
         const own = page.pens[p - 1].slice(0, 3);
-        groups.push({ band, px, ...spanOf(px), kind: 'colour', pens: pick(keyOfPen(own[0], own[1], own[2]), [], own) });
+        groups.push({ band, px, ...spanOf(px), kind: 'colour', at: p, pens: pick(keyOfPen(own[0], own[1], own[2]), [], own) });
       }
       // colour taken off that a pen of this row explains is that pen's: a thin stroke of it, a dot
       const here = groups.filter(g => g.band === band && g.kind === 'colour'), left = [];
       for (const piece of off.length ? piecesOf(off) : []) {
-        const g = here.find(g => { const m = rampOf(g.pens[0]); return piece.every(i => m.has(keyOf(i))); });
+        const g = here.find(g => { const m = rampOf(g.pens[0]); return piece.every(i => m.has(keyOf(i)) || Math.min(...rgbOf(keyOf(i))) >= 240); });   // (almost white, the step can have moved it)
         (g ? g.px : left).push(...piece);
       }
       // the rest: its darkest colour that comes back is the pen, for as much as it explains
@@ -4559,6 +4562,19 @@
     });
     for (let k = groups.length - 1; k >= 0; k--) if (!groups[k].pens.length) groups.splice(k, 1);
     if (!groups.length) return null;
+    // What lies in a rule's pad (mask 4) is no band's ink, but a letter's all the same: the dot of
+    // a link stands with seven of its nine pixels in the pad of the underline. It goes through
+    // the pen of the word above it, or the dot is refused for want of evidence.
+    for (const g of groups) {
+      const [top, bot] = bands[g.band]; g.pads = [];
+      const near = new Uint8Array(w); for (const i of g.px) near.fill(1, Math.max(0, i % w - 3), Math.min(w, i % w + 4));
+      for (let y = Math.max(0, top - 6); y < Math.min(h, bot + 6); y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+        if (mask[i] !== 4 || !near[x]) continue;
+        const taken = page.gray[i] === 255, conv = page.converted?.[i] ? page.penAt?.[i] ?? 0 : 0;
+        const wiped = taken && page.whitened?.[i] === 1;
+        if (g.kind === 'colour' ? conv === g.at || wiped : g.kind === 'gray' ? !taken && !page.converted?.[i] : wiped) g.pads.push(i);
+      }
+    }
     const own = new Set((page.pens ?? []).map(p => p.slice(0, 3).join()));      // found by colourInk, from fully covered pixels: proven as they are
     for (const g of groups) {
       g.own = own; g.shown ??= true;
@@ -4581,6 +4597,10 @@
         const C = chosen[k]; if (!C) return;
         const ramp = rampOf(C), id = C.join();
         if (!at.has(id)) { pens.push([...C, g.px.length]); at.set(id, pens.length); }
+        for (const i of g.pads) {
+          const r = ramp.get(keyOf(i));
+          if (r) { converted[i] = 1; penAt[i] = at.get(id); bandLo[i] = r[0]; bandHi[i] = r[1]; gray[i] = Math.min(254, (r[0] + r[1]) >> 1); }
+        }
         for (const i of g.px) {
           const r = ramp.get(keyOf(i));
           converted[i] = 1; penAt[i] = at.get(id);

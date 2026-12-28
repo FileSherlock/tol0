@@ -867,6 +867,14 @@ sentence elsewhere has proven its gray, and stays open if not.
 0 of 8,520 certified. Every newly certified line was drawn again from its letters, in its pens, through the palette step, and held to the
 page's original colours: no pixel differs.
 
+**Nothing is passed over.** The first check of the finished rule against the page's colours found eight lines
+certified without a letter, seven of them links without a dot: `…@gmailcom`. The dot stands with most of its pixels in the pad of the underline
+(mask 4), which went on carrying the old pen's bytes, so it was refused for want of evidence, and the rest
+was taken for the rule's crumbs. Two things now hold. What lies in a pad goes through the pen of the word above it.
+And a line of the second look is not certified if the page's own colours leave 0.8 pixels of full ink or more that no
+letter covers, between its first and last letter, from its highest row down to the baseline; a coloured line of a
+table, which runs on above and below, is not counted. On the first look the same count finds 1 line of 13,355, on a page that is open anyway.
+
 Not read here: rows on a panel (their paper is no white), stretches of one flat colour, rows taller than 60 px. Text a rule runs through is
 left out by the reader (§8), and a line of the second look says so by a residual. A line read here carries `inks`, the pens of its row, and `moved`, every
 pixel that stands for other bytes than the page's own.

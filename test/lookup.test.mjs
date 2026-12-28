@@ -113,12 +113,13 @@ test('two colours of ink: each is looked up through its own intervals', async ()
 // white, then, with `step`, reduced to a palette whose entries are the means of `step`
 // neighbouring colours of each coloured pen's ramp, through its palette step.
 const ROMAN = 'nimbusrom1024', over = (C, e) => C.map(c => (65280 - (255 - c) * e) >> 8), pack = c => c[0] << 16 | c[1] << 8 | c[2];
-function inInk(lines, { step = 0, w = 640, h = 200, spoil = null } = {}) {
+function inInk(lines, { step = 0, w = 640, h = 200, spoil = null, under = [] } = {}) {
   const ideal = new Int32Array(w * h).fill(0xffffff), pens = new Map();
   for (const { text, x, y, pen = [0, 0, 0], font = ROMAN } of lines) {
     const { page: p } = draw([{ font, text, x, y }], { w, h }); pens.set(pen.join(), pen);
     for (let i = 0; i < w * h; i++) if (p.gray[i] < 255) ideal[i] = pack(over(pen, p.gray[i] ? 256 - Math.ceil(p.gray[i] * 256 / 255) : 256));
   }
+  for (const [x0, x1, y, pen] of under) ideal.fill(pack(pen), y * w + x0, y * w + x1);
   let quant = null, px = ideal;
   if (step) {
     const entries = new Set([0xffffff]);
@@ -177,6 +178,18 @@ test('a colour paler than a pen of the page may be is read on the second look, o
   // one stray pixel of that colour in the row, and nothing explains it
   const { px } = inInk([line, ...body3], { step: 3 }), stray = await readFree(inInk([line, ...body3], { step: 3, spoil: [290, 55, px.find(c => c !== 0xffffff)] }));
   assert.deepStrictEqual(certified(stray), [body3[0].text]);
+});
+
+test('underlined text of another pen: the dot in the underline\'s pad is read, and never passed over', async () => {
+  // `…@gmail.com` was certified as `…@gmailcom` (EFTA01039843): seven of the dot's nine pixels lie in the pad
+  for (const pen of [GRAY, INK]) for (const step of [0, 3]) {
+    const line = { text: 'write to someone@gmail.com today', x: 30, y: 60, pen }, c = more => inInk([line, ...body3], { step, under: [[82, 205, 61, pen]], ...more });
+    const r = await readFree(c()), got = certified(r);
+    assert.deepStrictEqual(got, [line.text, body3[0].text], `${pen} ${step}`);
+    // a mark in the pad that no letter is: the line is open
+    const at = [...c().px].findIndex((q, i) => i > 59 * 640 && i < 60 * 640 && i % 640 > 60 && i % 640 < 80 && q === 0xffffff && c().px[i + 1] === 0xffffff && c().px[i - 1] === 0xffffff);
+    assert.ok(at > 0); assert.deepStrictEqual(certified(await readFree(c({ spoil: [at % 640, at / 640 | 0, pack(pen)] }))), [body3[0].text], `a mark, ${pen} ${step}`);
+  }
 });
 
 test('coloured text with moved pixels everywhere: a loose read proposes, the redrawn palette step proves', async () => {

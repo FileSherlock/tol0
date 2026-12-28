@@ -622,8 +622,8 @@
       for (const r of rows) for (const x of r.inks) x.tried = new Set();
       const proof = new Map(), certified = R => R.some(L => L.set) && !R.some(open);
       const letters = (r, x) => r.won.lines.flatMap(L => (L.set && L.clean ? L.glyphs.filter(g => g.exact >= PARAMS.smallInk && x.g.on(Math.floor(g.pen + g.adv / 2))) : []));
-      const known = (x, C) => (proof.get(key(C))?.n ?? 0) >= lim.penProof && proof.get(key(C)).kinds.size >= 3;
-      const sure = r => certified(r.won?.lines ?? []) && r.inks.every(x => x.g.own.has(key(x.pen)) || known(x, x.pen));
+      const isProven = (x, C) => (proof.get(key(C))?.n ?? 0) >= lim.penProof && proof.get(key(C)).kinds.size >= 3;
+      const sure = r => certified(r.won?.lines ?? []) && r.inks.every(x => x.g.own.has(key(x.pen)) || isProven(x, x.pen));
       const count = () => { proof.clear(); for (const r of rows) if (certified(r.won?.lines ?? [])) for (const x of r.inks) { const p = proof.get(key(x.pen)) ?? { n: 0, kinds: new Set(), pen: x.pen }; for (const g of letters(r, x)) { p.n++; p.kinds.add(g.ch); } proof.set(key(x.pen), p); } };
       const fontsSeen = new Map(); let reads = 0;
       const round = async (todo, propose) => {
@@ -634,10 +634,12 @@
         const got = await readPage(ix, p, { ...opts, inks: false, propose, alsoFonts: propose ? nom.fonts.filter(f => !f.mark).slice(0, 2).map(f => f.set) : [] });
         reads++;
         for (const f of got.report.fonts) fontsSeen.set(f.set, (fontsSeen.get(f.set) ?? 0) + f.evidence);
+        const known = [...old.flat(), ...rows.flatMap(r => r.won?.lines ?? []), ...got.lines];
         for (const r of todo) {
           const lines = got.lines.filter(L => (L.set ? L.baseline - 4 : L.top) < r.bot && (L.set ? L.baseline : L.bot) > r.top && L.top < r.bot && L.bot > r.top);
           // (text under a line drawn through it is not transcribed, and here nothing else would say so)
           for (const L of lines) if (L.struck) { L.residual += L.struck.length; L.clean = false; }
+          for (const L of lines) if (L.set && L.clean) { const n = bare(L, known); if (n) { L.residual += n; L.clean = false; } }
           for (const L of lines) { L.inks = [...new Set(r.inks.map(x => key(x.next)))]; L.moved = leaned(p, L); }
           const w = worthOf(lines);
           if (!r.won || certified(lines) || w > r.won.worth) { r.won = { lines, worth: certified(lines) ? Infinity : w, loose: propose }; for (const x of r.inks) x.pen = x.next; }
@@ -645,6 +647,21 @@
           for (const x of r.inks) x.right = lines.some(L => L.set) && lines.every(L => !L.set || !L.fails.some(c => x.g.on(c) || x.g.on(c + 1))) && lines.some(L => L.set && L.glyphs.some(g => x.g.on(Math.floor(g.pen + g.adv / 2)))) && !lines.some(L => !L.set && !L.fragOnly);
         }
         count();
+      };
+      // NOTHING PASSED OVER. A line certified here has no ink of the page's own colours on its letters'
+      // rows, from its first letter to its last, that no letter of the row lies on: the reader forgives what it
+      // takes for a rule's crumbs, and `…@gmailcom` was clean with the dot in the underline's pad (2026-12-28).
+      // Counted in pixels of full ink; what is almost white is the palette step's, what the line names
+      // as the rest of a bar or a table's line (frags) is said already.
+      const inkAt = page.rgb ? i => 255 - Math.min(page.rgb[3 * i], page.rgb[3 * i + 1], page.rgb[3 * i + 2]) : i => 255 - page.gray[i];
+      const bare = (L, all) => {
+        const last = L.glyphs[L.glyphs.length - 1], from = Math.max(L.xFrom, Math.floor(L.glyphs[0].pen)), to = Math.min(L.xTo, Math.ceil(last.pen + last.adv)), on = new Set(); let sum = 0, top = L.baseline;
+        for (const M of all) if (M.set && Math.abs(M.baseline - L.baseline) < 40) for (const g of M.glyphs) inkOf(library(), page.w, M, g, i => { on.add(i); if (M === L) top = Math.min(top, Math.floor(i / page.w)); });
+        // (a coloured line of a table or frame was taken off the page too, and runs on above and below the letters)
+        const runsOn = x => { if (!page.whitened) return false; for (let y = Math.max(0, L.baseline - 13); y < Math.min(page.h, L.baseline + 5); y++) if (!page.whitened[y * page.w + x]) return false; return true; };
+        for (let y = top; y < L.baseline; y++) for (let x = from, i = y * page.w + x; x < to; x++, i++)      // (above its highest letter begins the line before)
+          if ((!det.mask[i] || det.mask[i] === 4) && inkAt(i) > 20 && !on.has(i) && !L.frags?.some(f => x >= f - 1 && x <= f + 3) && !runsOn(x)) sum += inkAt(i) / 255;
+        return sum >= 0.8 ? Math.ceil(sum) : 0;
       };
       // the pixels of a line that stand for other bytes than the page's own (as settleLine's `moved`)
       const leaned = (p, L) => {
@@ -655,7 +672,7 @@
       };
       // the pens other rows have proven that this ink could be of, the best proven first
       const proven = x => [...proof.values()].filter(p => p.n >= lim.penProof && p.kinds.size >= 3).sort((a, b) => b.n - a.n).map(p => p.pen).filter(C => x.g.can(C));
-      const right = x => x.right && (x.g.own.has(key(x.pen)) || known(x, x.pen));
+      const right = x => x.right && (x.g.own.has(key(x.pen)) || isProven(x, x.pen));
       const next = r => {
         let news = 0;                                      // 1: a pen not tried yet, 2: one another row has proven
         for (const x of r.inks) {
@@ -697,7 +714,7 @@
         const mine = bands.map((b, i) => i).filter(i => bands[i][0] < r.bot && bands[i][1] > r.top && old[i].some(open)), was = mine.flatMap(i => old[i]);
         const whole = certified(r.won.lines);
         // (nor does a clean line of a row with others open stand on a pen nobody has proven)
-        if (!whole && !r.inks.every(x => x.g.own.has(key(x.pen)) || known(x, x.pen)) && r.won.lines.some(L => L.set && L.clean)) continue;
+        if (!whole && !r.inks.every(x => x.g.own.has(key(x.pen)) || isProven(x, x.pen)) && r.won.lines.some(L => L.set && L.clean)) continue;
         if (whole ? !sure(r) || !keepsClean(was, r.won.lines) : !(r.won.lines.some(L => L.set) && worthOf(r.won.lines) > worthOf(was) && keepsClean(was, r.won.lines))) continue;
         for (const i of mine) old[i] = [];
         taken.push(r);
