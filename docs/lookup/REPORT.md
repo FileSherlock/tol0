@@ -2,11 +2,12 @@
 
 Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. Five parts came later the same day: the
+The lookup still runs separately. Six parts came later: the
 [second tier](#more-sizes-the-second-tier) with more sizes, the
 [bar check](#letters-at-a-redaction-bar), and the reader's own rules for
 [links and bars](#links-and-bars-on-the-common-e-mail-page),
-[short quote bars](#short-quote-bars) and [signs at a bar](#signs-at-a-bar). Everything else describes the first tier.
+[short quote bars](#short-quote-bars), [signs at a bar](#signs-at-a-bar) and
+[the missing-picture icon](#the-missing-picture-icon). Everything else describes the first tier.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -33,6 +34,8 @@ at the end.
   faults in the reader. Some earlier certificates were wrong and are gone.
 - **A sign in plain sight at a bar is read or marked.** Some certificates had passed over a `<`, a `>` or a `(`. 176 lines have
   the sign now, and 91 are no longer certified.
+- **The browser's missing-picture icon is masked** where every pixel is explained. All three together, on a sample no rule had seen:
+  575 → 608 of 852 common e-mails certified in full, 67 → 71 %. No certified line lost a letter.
 - **Short quote bars are cleaned off the page** before it is read. In another sample no rule had seen, 550 →
   573 of 873 common e-mails are certified in full. No line is lost and no letter changed.
 
@@ -187,6 +190,52 @@ The certificates that went were wrong: an unread `(`, `"`, `;`, half a telephone
 line was looked at. In 18 of them the sign is read, a `>` or `<`, but one or two cells on the bar's soft edge are a byte
 off, and nothing on the page says why. Those lines stay uncertified. In a few the □ is no text but the step where
 two bars of different width meet (EFTA00366602).
+
+## The missing-picture icon
+
+The user's decision: the browser's icon for a missing picture is taken off the page in the cleanup, that exact icon and
+nothing else. It is one picture everywhere, and the page's palette step makes 61 to 216 of its 256 pixels
+differ. It is masked where every pixel is what that step makes of the original, which was found on pages
+without a palette step. The evidence: [LAWS §16](../LAWS.md#16-the-browsers-icon-for-a-missing-picture-is-one-picture).
+
+| | first sample | second | third |
+|---|---:|---:|---:|
+| documents with a masked icon | 68 | 72 | 29 |
+| icons masked | 226 | 287 | 155 |
+| documents with main font Times 16 px, certified in full | 605 → 622 | 597 → 613 | 290 → 299 |
+| all fonts | 776 → 793 | 746 → 764 | 363 → 372 |
+
+- **Said, not hidden:** the page's objects list each icon as `picture`, `pageResult` and the command line count them. 44 of the
+  documents certified in full in these samples have one.
+- **Left open:** 256 of 1,142 icons are not explained to the last pixel and stay on the page as ink: 121 are one to four
+  pixels off for no reason found, 92 stand on coloured ground, 43 are a second version of the picture.
+- **Text in the frame is still read:** `Inline image 1` of EFTA00934138 is certified now.
+- Of the 20 rows with an icon in the brief 18 are closed. Two (EFTA00824960, EFTA00851919) are one and two pixels off.
+- Nothing certified is lost. In three uncertified lines the reading changed for the worse: in EFTA00563825 the right column of
+  two rows beside a stack of icons is not read any more, in EFTA00556930 an `o` is a □. In EFTA00701921
+  the scrap `vebo` of `alivebo` became `ali`, beside the open rest of its line.
+
+## All three on a sample no rule had seen
+
+Seed 10303, read by the code before the quote bars and by the finished code side by side.
+
+| | before | after |
+|---|---:|---:|
+| documents whose main font is Times New Roman, 16 px | 852 | 852 |
+| **certified in full** | 575 | **608** |
+| lines certified | 26,844 | 26,894 |
+| … of these, with a remnant at a bar | 185 | 120 |
+| *all fonts:* documents | 1,283 | 1,283 |
+| certified in full | 716 | 749 |
+| lines certified | 43,483 | 43,545 |
+
+No certified line lost a letter, 74 have one more. 41 lines and 5 documents are no longer certified; every one of the lines was
+looked at. Most have a `(`, `<`, `>`, `"`, an emoji or a cut letter that had been passed over. In a few the □ is no text but the edge of a bar.
+
+**Cost.** About 6 % more CPU time: 262 → 277 s on 84 pages, each read twice by both versions side by side. (The
+run above took 2,050 → 2,184 s; a needless call in the cleanup was found after it and removed. The 385 documents with a
+bar or an icon were read again without it, and not one line differs.) A page without a green hill costs 1 ms for the
+icon. Lines that now say something is open are searched in more fonts, which takes 2 s on some pages.
 
 ## What it costs
 

@@ -14,63 +14,83 @@ stay marked as unread. In the first sample that is 13 lines, and 10 documents ar
 else.
 
 **Done:** links and leftover ink beside bars
-([what it brought](REPORT.md#links-and-bars-on-the-common-e-mail-page)), and short quote
-bars ([what it brought](REPORT.md#short-quote-bars)).
+([what it brought](REPORT.md#links-and-bars-on-the-common-e-mail-page)), short quote
+bars ([what it brought](REPORT.md#short-quote-bars)), signs in plain sight at a bar
+([what was wrong](REPORT.md#signs-at-a-bar)) and the browser's missing-picture icon
+([what it brought](REPORT.md#the-missing-picture-icon)).
 
 **Open: what comes next is the user's choice.** The counts for it are below.
 
 ## Where it stands
 
-Documents whose main font is `times16`. "At the start" is before links and bars.
+Documents whose main font is `times16`. "At the start" is before links and bars. The last sample was read only
+with the finished code.
 
-| | first sample | second | third | fourth | last, untouched |
-|---|---:|---:|---:|---:|---:|
-| documents | 866 | 871 | 426 | 852 | 873 |
-| certified in full, at the start | 378 | 378 | 190 | | |
-| … with links and bars | 582 | 584 | 281 | 577 | 550 |
-| … with short quote bars, now | 610 | 606 | 295 | 598 | 573 |
-| every row read, some line not certified | 93 | 104 | 54 | 93 | 121 |
-| some row open | 158 | 159 | 76 | 161 | 178 |
-| nothing certified | 5 | 2 | 1 | 0 | 1 |
+| | first sample | second | third | last (seed 10303) |
+|---|---:|---:|---:|---:|
+| documents | 866 | 871 | 426 | 852 |
+| certified in full, at the start | 378 | 378 | 190 | |
+| … with links and bars | 582 | 584 | 281 | 575 |
+| … with short quote bars | 610 | 606 | 295 | |
+| … with signs at a bar read or marked | 605 | 597 | 290 | |
+| … with the icon masked, now | 622 | 613 | 299 | 608 |
+| every row read, some line not certified | 95 | 108 | 56 | 106 |
+| some row open | 145 | 148 | 70 | 139 |
+| nothing certified | 4 | 2 | 1 | 0 |
 
-In the first sample 256 are short of certified, 96 of them by one line and 33 by two.
+In the first sample 244 are short of certified, 90 of them by one line and 33 by two.
 
 ## What stops them
 
 The documents of the first sample with one or two open lines, sorted by the same simple rules
-as before (127 documents, 160 lines). Take single counts as approximate.
+as before (121 documents, 154 lines). Take single counts as approximate.
 
 | what is open | lines | documents | held back by this alone |
 |---|---:|---:|---:|
-| black text, no bar | 40 | 36 | 32 |
-| row of text with no reading | 38 | 35 | 26 |
-| scrap up to 6 px high | 29 | 24 | 19 |
-| line with a redaction bar | 26 | 23 | 18 |
-| underlined link | 16 | 15 | 12 |
-| coloured text, no underline | 11 | 9 | 5 |
+| black text, no bar | 38 | 34 | 29 |
+| line with a redaction bar | 34 | 30 | 21 |
+| row of text with no reading | 33 | 31 | 23 |
+| scrap up to 6 px high | 20 | 17 | 13 |
+| underlined link | 18 | 17 | 12 |
+| coloured text, no underline | 11 | 9 | 6 |
 
-All 40 lines of black text were looked at:
+The black text, looked at line by line:
 
 | | lines | documents | held back by this alone |
 |---|---:|---:|---:|
 | `®`, in "BlackBerry®" (left out) | 10 | 8 | 7 |
 | `å`, in "från" (left out) | 3 | 3 | 3 |
-| emoji and the browser's sign for a missing picture | 11 | 10 | 9 |
-| others: `th` set high, Cyrillic, a single dot or dash, letters at a bar | 16 | | |
+| emoji | 7 | 6 | 6 |
+| others: `th` set high, Cyrillic, a single dot or dash, letters at a bar | 18 | | |
 
-The other groups have not been looked at line by line.
+The rows with no reading and the scraps were sorted by another session with ChatGPT Astra
+(`tol0-rust/prototype/astra/README.md` on this machine). Of its 75 rows 27 are closed now. Most of the open ones are readable
+text, gray, blue or small.
 
 ## Suggestions, in this order
 
-1. **The rows with no reading and the scraps:** look first, 67 lines. Set aside for another session.
-2. **Emoji and pictures** are no text. Whether a line with one may count as certified is a question
-   of what "certified" should mean, and so the user's.
-3. The lines with a bar or a link that are still open, 42 in all.
+1. **Gray, blue and small text** in rows with no reading: the largest group left.
+2. **Lines with a bar.** The largest causes: a `(` or `<` of a link with a stub of its underline between it and the bar, a `"` in a
+   font the page's pool lacks, and the step where two bars of different width meet, which is no text.
+3. **Emoji.** Whether a line with one may count as certified is a question of what "certified" should
+   mean, and so the user's.
+
+## Noticed, not fixed
+
+- **Bullets are taken for dust.** The cleanup masks a 3 × 3 `•` some 14 px left of the text, and the line is certified
+  without it: 15 lines in 3 documents of the third sample (EFTA00301097 p2, baselines 644 to 698). None of the three documents is
+  certified in full.
+- White lettering on a dark panel is not read, and nothing says so (EFTA00448879 p1).
+- Quote bars two pixels wide, blue or dark, are not masked: 3 of 1,913 documents.
+- 256 of 1,142 missing-picture icons are not explained to the last pixel and stay open.
+- Once, in one of some 400 processes, under a very high load, the build before the last read all its pages without finding a single short
+  quote bar, and never again in 180 tries. No cause found. The saved runs do not have it: all
+  385 documents with a bar or an icon were read again, and every line is the same.
 
 ## Why "rows without a reading" is not the number to work on
 
-Of the first sample 1,300 documents have rendered pages. Their 28,719 open rows are
-very unevenly spread: 25,368 are in 107 documents on which nothing is certified, a third of
+Of the first sample 1,300 documents have rendered pages. Their 28,530 open rows are
+very unevenly spread: 25,300 are in 106 documents on which nothing is certified, a third of
 all in one alone (EFTA00237816, 258 pages). One page each of six of the seven largest was
 looked at. Four look scanned or scaled after drawing: letters of one kind differ from each
 other, with specks or gray around them. No font size will read them exactly. The other two
@@ -84,7 +104,7 @@ other, with specks or gray around them. No font size will read them exactly. The
 - **Must not happen:** a certified line lost, or a letter of one changed. Look at every case.
 - **The rule is exactness.** What is left over must be explained by how the page was drawn,
   not allowed.
-- **Fair sample:** seeds 5077, 6113, 7919, 8111 and 9241 have all been looked at now. Tune on them, then
+- **Fair sample:** seeds 5077, 6113, 7919, 8111, 9241 and 10303 have all been looked at now. Tune on them, then
   confirm on a new seed that leaves out all earlier runs (`--except`).
 - **The engine is shared** with the bulk reader and the app. Run the gate, look at every
   transcript that changes before touching a reference, and leave Recto alone.
@@ -94,7 +114,5 @@ node tools/bulk.mjs compare --in <corpus> --sample 1500 --seed <new> --except <a
 node tools/lookup/runs-diff.mjs <D of the code before> <D of the code after>
 ```
 
-The runs behind this page are in `bulk-out/` on this machine: `links-known-…`, `links-fresh-…` and `links-third-…`
-(`-before` and `-after` links and bars), `quote-known-after`, `quote-fresh-after` and `quote-third-after`
-(short quote bars, held against the `links-…-after` runs), `quote-new-…` (seed 8111) and
-`quote-last-…` (9241), both `-before` and `-after`.
+The runs behind this page are in `bulk-out/` on this machine: `links-…` (links and bars), `quote-…` (short quote bars, seeds 8111
+`-new-` and 9241 `-last-` as well), `sign-…` (signs at a bar), `icon-…` (the icon) and `final-new-before` and `-after` (seed 10303).
