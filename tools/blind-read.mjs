@@ -137,7 +137,7 @@ async function main() {
     if (!truthByLetters.has(k)) truthByLetters.set(k, t);
   }
 
-  let totLines = 0, totGlyphs = 0, totFails = 0, totFrags = 0, totColour = 0;
+  let totLines = 0, totGlyphs = 0, totFails = 0, totFrags = 0, totColour = 0, totPictures = 0;
   let rowExact = 0, rowDiff = 0, spacedExact = 0;
   const diffs = [];
   const outLines = [];
@@ -149,7 +149,7 @@ async function main() {
       { tol: o.tol, quant: (o.palette && palLuts?.get(pno)) || o.quant, shadow: o.shadow, carry });
     const r = pageResult(pno, lines, objects);
     jsonPages.push(r.json); outLines.push(...r.texts);
-    totLines += r.tot.lines; totGlyphs += r.tot.glyphs; totFails += r.tot.fails; totFrags += r.tot.frags; totColour += r.tot.colour;
+    totLines += r.tot.lines; totGlyphs += r.tot.glyphs; totFails += r.tot.fails; totFrags += r.tot.frags; totColour += r.tot.colour; totPictures += r.tot.pictures;
     if (truth) for (const jl of r.json.lines) {
       if (jl.baseline === undefined) continue;
       // row index from baseline is unknown to the reader — compare against
@@ -168,6 +168,7 @@ async function main() {
   console.log(`\n${totLines} lines, ${totGlyphs} glyphs, ${totFails} unreadable clusters (□)` +
     (totColour ? ` of which ${totColour} coloured ink` : '') +
     (totFrags ? `, ${totFrags} box fragments` : '') +
+    (totPictures ? `, ${totPictures} missing-picture icon${totPictures === 1 ? '' : 's'} masked` : '') +
     `, ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   if (truth) {
     console.log(`vs truth: ${rowExact} rows letter-exact (${spacedExact} also space-exact), ${rowDiff} rows differ`);

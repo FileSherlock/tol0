@@ -1358,6 +1358,35 @@ Without any one of the conditions it is 27 to 180. Each condition has a test tha
 **Not covered:** bars two pixels wide in blue or dark gray, as some mail programs draw
 them (EFTA00562609, EFTA00211199): 3 of 1,913 random documents have a short one.
 
+## 16. The browser's icon for a missing picture is one picture
+
+A mail printed from a browser shows a small icon where a picture could not be loaded: 16 × 16, a gray
+outline, light blue sky, a green hill. It is no text, and the user decided to take it off the page in
+the cleanup (2026-12-27). It differs from page to page: against the original 61 to 216 of its 256 pixels are
+others, by up to 28.
+
+**The original is on the pages themselves.** A page with fewer than 256 colours needs no palette step, so
+nothing on it was changed. On 12 such documents the icon stands 58 times with the same bytes:
+`MISSING_PICTURE` in `engine/ocr-engine.js`.
+
+**Everywhere else it is the palette step (§4) of that original.** Of 1,142 icons in 276 documents (four random
+samples, up to 12 pages each) 828 come out at every one of the 256 pixels when the original is sent through
+the page's own palette. That is also the condition: `detectObjects` masks an icon if all its 256 pixels are the
+original's or the step's, and none if one is not.
+
+| | icons | documents |
+|---|---:|---:|
+| the original, byte for byte | 58 | 12 |
+| the palette step of it, byte for byte | 828 | 229 |
+| *left open:* one to four pixels off, no reason found | 121 | 57 |
+| *left open:* on coloured ground, which shows through its transparent corner | 92 | 37 |
+| *left open:* another version of the original, a shade lighter along the fold | 43 | 8 |
+
+Neither 32-bit arithmetic, as the library has, nor the other icons of the page in their original colours
+changes the 121. **Masked is the icon and nothing else:** the frame around it and the text in the frame stay. A line
+or bar found inside it is dropped. It is listed among the page's objects as `picture`, and `pageResult` counts it,
+so that a certified page says it has one. A page without the green hill costs 1 ms.
+
 ## Word spacing for added text in Recto
 
 The portable entry point is `engine/word-text.mjs`. The caller supplies the

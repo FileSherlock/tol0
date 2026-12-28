@@ -133,6 +133,74 @@
     };
   }
 
+  // ---- the browser's icon for a missing picture (docs/LAWS.md §16) ----
+  // A mail printed from a browser shows this where a picture could not be loaded:
+  // gray outline, light blue sky, green hill, 16 × 16. It is one picture, copied
+  // here from pages of fewer than 256 colours, where nothing was reduced (25 prints
+  // in 12 documents, the same bytes). On a page of 256 colours its pixels are what
+  // the producer's palette step makes of it, another set on every page.
+  const MISSING_PICTURE = Int32Array.from([
+    'a3a3a3 a3a3a3 a3a3a3 a3a3a3 a3a3a3 a3a3a3 a3a3a3 a3a3a3 a3a3a3 a3a3a3 a3a3a3 aaaaaa fafafa ffffff ffffff ffffff',
+    'a2a2a3 e3e7ec f1f6fe f1f6fe f1f6fe f1f6fe f1f6fe f1f6fe f1f6fe f1f6fd b2b4b6 9c9c9d 9f9f9f f9f9f9 ffffff ffffff',
+    'a1a1a2 d7deeb dde8fb dae6fb dae6fb dae6fb dae6fb dae6fb dae6fb dee9fa adb0b5 d0d0d0 d5d5d6 99999a f7f7f7 ffffff',
+    'a0a0a0 d0dbeb d2e1fa cedef9 e3ecfb ffffff f5f8fd cedef9 cedef9 d6e2f8 aaaeb4 d0d0d0 ffffff e1e1e1 989898 f5f5f5',
+    '9e9e9f cfdaeb d1e0f9 e9f0fb ffffff ffffff ffffff fbfcfe d0dff8 d5e1f8 a6aab1 919191 919191 919191 939393 9e9e9f',
+    '9d9d9e cfd9eb f3f7fe ffffff ffffff ffffff ffffff fbfcfe ceddf7 cddbf3 dde7f8 eaf0fb eef3fc eff4fc e2e6ec 9d9d9e',
+    '9b9b9c ced8ea cedef7 c9daf5 c9daf5 c9daf5 c9daf5 c9daf5 c9daf5 cbdbf5 d0def6 d3e1f7 d5e2f7 d9e5f8 d5dcea 9b9b9c',
+    '9a9a9b cdd7e9 cbdcf6 c6d8f4 c6d8f4 c6d8f4 c6d8f4 c6d8f4 c6d8f4 c6d8f4 c6d8f4 c6d8f4 c6d8f4 cbdcf6 cdd7e9 9a9a9b',
+    '989899 cbd7e9 cadbf5 c5d6f3 c5d6f3 c5d6f3 c5d6f3 c5d6f3 c5d6f3 c5d6f3 c5d6f3 c5d6f3 c5d6f3 cadaf5 dce6f6 ffffff',
+    '969697 cbd6e9 c9d9f5 c3d4f3 c3d4f3 c2d4f2 bed2eb b1ced4 b3ced8 c0d3ee c3d4f3 c3d4f3 c3d4f3 d7e2f6 ffffff ffffff',
+    '959596 cad5e8 c7d7f3 c0d1f0 b1ccd7 88bc8f 56a938 58ae39 58ae39 69b257 9cc4b2 b9cee5 dbe5f6 ffffff ffffff ffffff',
+    '939394 c9d4e8 c5d6f3 a4c7c3 78b873 58ae39 58ae39 58ae39 58ae39 58ae39 5bae3f c7e0c7 ffffff ffffff eeeff0 939394',
+    '929293 c9d4e8 aececa 76b76f 58ae39 58ae39 58ae39 58ae39 58ae39 58ae39 cbe6c2 ffffff ffffff eaf2f2 c9d4e8 929293',
+    '909092 bcced6 7fbe78 5bae3e 58ae39 58ae39 58ae39 58ae39 58ae39 e0f0da ffffff ffffff bcddb4 8dc292 c7d3e6 909092',
+    '8f8f90 80b577 63b34a 58ae39 58ae39 58ae39 58ae39 62b345 f4f9f2 ffffff ffffff a7ca9b 58ae39 68b552 8dbb8c 8d908e',
+    '868687 838384 838384 838384 838384 838384 959e92 ffffff ffffff ffffff a9a9aa 838384 838384 838384 848485 8a8b8b',
+  ].join(' ').split(' '), v => parseInt(v, 16));
+  /**
+   * missingPictures(page) → [{x, y}]: where the icon stands and every one of its 256
+   * pixels is the original's, or the page's palette step of it. Never "about the
+   * same": what the step does not explain stays on the page as ink. A look at every
+   * sixteenth pixel finds the hill, so that a page without one costs nothing.
+   */
+  function missingPictures(page) {
+    const { w, h, rgb } = page, found = [];
+    if (!rgb) return found;
+    const green = i => rgb[i + 1] > rgb[i] + 40 && rgb[i + 1] > rgb[i + 2] + 40;
+    const at = (x, y) => { const i = 3 * (y * w + x); return rgb[i] << 16 | rgb[i + 1] << 8 | rgb[i + 2]; };
+    // near enough to be worth the exact look (the palette step moves a channel by 28 at most)
+    const alike = (X, Y) => {
+      for (let k = 0; k < 256; k++) {
+        const a = at(X + (k & 15), Y + (k >> 4)), b = MISSING_PICTURE[k];
+        if (Math.abs((a >> 16) - (b >> 16)) > 40 || Math.abs((a >> 8 & 255) - (b >> 8 & 255)) > 40 || Math.abs((a & 255) - (b & 255)) > 40) return false;
+      }
+      return true;
+    };
+    const exact = (X, Y) => {
+      let same = true;
+      for (let k = 0; same && k < 256; k++) same = at(X + (k & 15), Y + (k >> 4)) === MISSING_PICTURE[k];
+      const palette = same ? null : pagePalette(page);
+      if (!palette) return same;
+      const y0 = Math.max(0, Y - 14), y1 = Math.min(h, Y + 30), ideal = new Int32Array((y1 - y0) * w);
+      for (let i = 0; i < ideal.length; i++) ideal[i] = palette.colours[palette.index[y0 * w + i]];
+      for (let k = 0; k < 256; k++) ideal[(Y - y0 + (k >> 4)) * w + X + (k & 15)] = MISSING_PICTURE[k];
+      const out = producerPalette(palette, ideal, w, y0);
+      for (let k = 0; k < 256; k++) { const i = (Y + (k >> 4)) * w + X + (k & 15); if (out[i - y0 * w] !== palette.index[i]) return false; }
+      return true;
+    };
+    // the hill is green on columns 4-7 of rows 11-14: one pixel of it on every 4 × 4 grid
+    for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
+      if (!green(3 * (y * w + x)) || found.some(q => x >= q.x && x < q.x + 16 && y >= q.y && y < q.y + 16)) continue;
+      search: for (let r = 11; r < 15; r++) for (let c = 4; c < 8; c++) {
+        const X = x - c, Y = y - r;
+        if (X < 0 || Y < 0 || X + 16 > w || Y + 16 > h || !alike(X, Y)) continue;
+        if (exact(X, Y)) found.push({ x: X, y: Y });
+        break search;
+      }
+    }
+    return found;
+  }
+
   // ---- non-text objects (rules, redaction boxes) ----
   // Long near-solid horizontal ink runs cannot be glyphs. Thin groups (≤4 rows)
   // are rules/underlines, tall groups are boxes. Their pixels (padded for AA
@@ -163,11 +231,11 @@
     const vdS = new Int32Array(w).fill(-1), vdGap = new Int32Array(w);
     const vlS = new Int32Array(w).fill(-1), vlMn = new Int32Array(w), vlMx = new Int32Array(w);
     const shortV = [];                                    // light vertical runs of 15–39 px and one byte: quote bars? (below)
-    const lightEnds = (x, y) => {                         // a light vertical run ends above row y
-      const len = y - vlS[x];
-      if (len >= 40) vcols.push({ x, y0: vlS[x], y1: y });
-      else if (len >= 15 && vlMn[x] === vlMx[x]) shortV.push({ x, y0: vlS[x], y1: y, short: true });
-      vlS[x] = -1;
+    // a light vertical run of 15 px or more ends above row y (asked there, not here:
+    // nearly every run is a letter's edge and shorter, and a call for each costs)
+    const lightEnds = (x, y) => {
+      if (y - vlS[x] >= 40) vcols.push({ x, y0: vlS[x], y1: y });
+      else if (vlMn[x] === vlMx[x]) shortV.push({ x, y0: vlS[x], y1: y, short: true });
     };
     // ---- white-word fast path ----
     // A white pixel's effect on every machine is fixed: the row machines are
@@ -199,7 +267,7 @@
         if (y - vdGap[x] + 1 - vdS[x] >= 40) vcols.push({ x, y0: vdS[x], y1: y - vdGap[x] + 1 });
         vdS[x] = -1; vdGap[x] = 0;
       }
-      if (vlS[x] >= 0) lightEnds(x, y);
+      if (vlS[x] >= 0) { if (y - vlS[x] >= 15) lightEnds(x, y); vlS[x] = -1; }
       if (vdS[x] < 0 && vlS[x] < 0) colAct[x >> 5] &= ~(1 << (x & 31));
     };
     for (let y = 0; y <= h; y++) {                        // y == h: column sentinel row
@@ -266,9 +334,9 @@
             vdS[x] = -1; vdGap[x] = 0;
           }
           if (v >= 255 || v < 160) {
-            if (vlS[x] >= 0) lightEnds(x, y);
+            if (vlS[x] >= 0) { if (y - vlS[x] >= 15) lightEnds(x, y); vlS[x] = -1; }
           } else {
-            if (vlS[x] >= 0 && Math.max(vlMx[x], v) - Math.min(vlMn[x], v) > 8) lightEnds(x, y);
+            if (vlS[x] >= 0 && Math.max(vlMx[x], v) - Math.min(vlMn[x], v) > 8) { if (y - vlS[x] >= 15) lightEnds(x, y); vlS[x] = -1; }
             if (vlS[x] < 0) { vlS[x] = y; vlMn[x] = vlMx[x] = v; }
             else { vlMn[x] = Math.min(vlMn[x], v); vlMx[x] = Math.max(vlMx[x], v); }
           }
@@ -841,6 +909,12 @@
     // the blanket ±2 in Y: underlines live UNDER text and their over/under
     // rows are a legitimate glyph∩rule composite zone (link rows regressed
     // when rules went adaptive).
+    // the browser's icon for a missing picture is no text; a line found in it is its own
+    const pictures = missingPictures(page);
+    for (const q of pictures) for (let i = objects.length - 1; i >= 0; i--) {
+      const o = objects[i];
+      if (o.x0 >= q.x && o.x1 <= q.x + 16 && o.y0 >= q.y && o.y1 <= q.y + 16) objects.splice(i, 1);
+    }
     const mask = new Uint8Array(w * h);    // 1 = rule/vrule/dust cell, 2 = box cell
     // COLOUR UNDER A BAR'S EDGE. The bar is drawn last, so what shows through
     // its soft edge lies under it: black letters as darker grays, a link as a
@@ -998,6 +1072,14 @@
         walkRows(y0, 1); walkRows(y1 - 1, -1);
         walkCols(x0, 1); walkCols(x1 - 1, -1);
       }
+    }
+    // (masked to the pixel: the frame around it and the text in the frame stay)
+    for (const { x, y } of pictures) {
+      for (let r = y; r < y + 16; r++) {
+        for (let i = r * w + x; i < r * w + x + 16; i++) if (!mask[i]) mask[i] = 1;
+        mRows[r] = 1; (rowIvs[r] ??= []).push([x, x + 16]);
+      }
+      objects.push({ y0: y, y1: y + 16, x0: x, x1: x + 16, type: 'picture', name: 'missing picture' });
     }
     // The last rows of a bar can come as a slice of their own (typed rule), and
     // a rule has no soft side: the corner cells beside it, 179 and 225 next to
@@ -4091,7 +4173,7 @@
   }
 
   const api = { unionSets, quantMap, rgbQuantMap, detectObjects, barShapes, findBands, anchorGroups, boxBetween,
-    CHAIN_PROBES, scanLine, probeBaseline, spaceCalib, readPage, colourInk, snapConverted, pagePalette, producerPalette };
+    CHAIN_PROBES, scanLine, probeBaseline, spaceCalib, readPage, colourInk, snapConverted, pagePalette, producerPalette, missingPictures, MISSING_PICTURE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OCREngine = api;
 })(typeof self !== 'undefined' ? self : this);

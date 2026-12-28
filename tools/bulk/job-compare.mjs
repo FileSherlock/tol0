@@ -111,7 +111,7 @@ export async function run(item, config, ctx) {
         for (const g of R.regions) reasons[g.reason] = (reasons[g.reason] ?? 0) + 1;
         return { now, r, json, s: { ...count(now), cpu: Math.round(cpu() - t), ms: Object.fromEntries(Object.entries(R.ms).map(([a, b]) => [a, Math.round(b * 10) / 10])),
           search: R.search, levels: R.levels, pens: R.pens, refusedUnderBars: R.refusedUnderBars, ambiguousUnderBars: R.ambiguousUnderBars,
-          unprovenUnderBars: R.unprovenUnderBars, fonts: R.fonts.map(f => [f.set, f.evidence, f.rows, f.mark ? 1 : 0]), offered: R.offered, cut: R.cut, checks: R.checks, bands: R.bands, bandsRead: R.bandsRead, reasons, won: R.won, passes: R.passes.map(x => [x.kind, x.bands, Math.round(x.ms)]) } };
+          unprovenUnderBars: R.unprovenUnderBars, ...(json.objects.some(o => o.type === 'picture') ? { pictures: json.objects.filter(o => o.type === 'picture').length } : {}), fonts: R.fonts.map(f => [f.set, f.evidence, f.rows, f.mark ? 1 : 0]), offered: R.offered, cut: R.cut, checks: R.checks, bands: R.bands, bandsRead: R.bandsRead, reasons, won: R.won, passes: R.passes.map(x => [x.kind, x.bands, Math.round(x.ms)]) } };
       };
       const lk = await look([]); out.lk = lk.s; let last = lk;
       if (v1) { const eq = await look(ctx.without); Object.assign(out, { eq: eq.s, dLk: slimDiff(diff(was, lk.now)), dEq: slimDiff(diff(was, eq.now)) }); }

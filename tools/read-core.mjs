@@ -246,12 +246,13 @@ export function withSpaces(L, spaceAdv) {
 // ---------------- one page's read, as the JSON and the transcript carry it ----------------
 // lines, objects: Engine.readPage's. Returns {json: {pno, spaceAdv, objects,
 // lines}, texts: one transcript row per line that is not a bare box fragment,
-// tot: {lines, glyphs, fails, frags, colour, unproven}} — the CLI sums tot over a
+// tot: {lines, glyphs, fails, frags, colour, unproven, pictures}} — the CLI sums tot over a
 // document, the bulk runner keeps json.
 export function pageResult(pno, lines, objects) {
   const spaceAdv = Engine.spaceCalib(lines);
   const jsonLines = [], texts = [];
-  const tot = { lines: 0, glyphs: 0, fails: 0, frags: 0, colour: 0, unproven: 0 };
+  // a picture taken off the page is said, here and as an object of its own: a certified page hides none
+  const tot = { lines: 0, glyphs: 0, fails: 0, frags: 0, colour: 0, unproven: 0, pictures: objects.filter(o => o.type === 'picture').length };
   for (const L of lines) {
     if (!L.set) {
       if (L.fragOnly) { tot.frags++; jsonLines.push({ top: L.top, fragOnly: true }); continue; }

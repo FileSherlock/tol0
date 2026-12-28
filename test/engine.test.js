@@ -1818,6 +1818,50 @@ const fillRect = (page, x0, y0, x1, y1, v) => {
 };
 const boxesOf = objects => objects.filter(o => o.type === 'box').map(o => [o.x0, o.y0, o.x1, o.y1]);
 
+// ---- the browser's icon for a missing picture (LAWS §16) ----
+// A page of w × h with the icon at each of `at`, on white; `reduce` sends it through
+// the palette step of a page that has grays and every second colour of the icon.
+function iconPage(w, h, at, { reduce = false, touch = () => {} } = {}) {
+  const ideal = new Int32Array(w * h).fill(0xffffff), I = E.MISSING_PICTURE;
+  if (reduce) [...Array(180).keys()].map(v => v * 0x010101).concat([...new Set(I)].filter((_, k) => k % 2)).forEach((c, v) => { ideal[v % w + w * (h - 1 - (v / w | 0))] = c; });
+  const bytes = px => { const rgb = new Uint8Array(3 * w * h); px.forEach((c, i) => rgb.set([c >> 16, c >> 8 & 255, c & 255], 3 * i)); return rgb; };
+  const palette = reduce ? E.pagePalette({ w, h, gray: new Uint8Array(w * h), rgb: bytes(ideal) }) : null;
+  for (const [x, y] of at) for (let k = 0; k < 256; k++) ideal[(y + (k >> 4)) * w + x + (k & 15)] = I[k];
+  touch(ideal);
+  const rgb = bytes(palette ? Int32Array.from(E.producerPalette(palette, ideal, w, 0), k => palette.colours[k]) : ideal), c = E.colourInk(w, h, rgb, 3);
+  return { w, h, gray: c.gray, converted: c.convertedN ? c.converted : null, bandLo: c.bandLo, bandHi: c.bandHi, whitened: c.removed ? c.whitened : null, lost: c.lost, rgb, pens: c.pens, penAt: c.penAt };
+}
+const picturesOf = page => E.detectObjects(page).objects.filter(o => o.type === 'picture').map(o => [o.x0, o.y0, o.x1, o.y1].join());
+
+test('missingPictures: the icon as it is, and as the page\'s palette step has it; one pixel off and it stays ink', () => {
+  assert.deepStrictEqual(picturesOf(iconPage(120, 60, [[21, 10], [60, 27]])), ['21,10,37,26', '60,27,76,43']);
+  const reduced = iconPage(120, 60, [[21, 10], [62, 13]], { reduce: true }), { rgb } = reduced;
+  let moved = 0;
+  for (let k = 0; k < 256; k++) { const i = 3 * ((10 + (k >> 4)) * 120 + 21 + (k & 15)); if ((rgb[i] << 16 | rgb[i + 1] << 8 | rgb[i + 2]) !== E.MISSING_PICTURE[k]) moved++; }
+  assert.ok(moved > 100, `${moved} of 256 pixels are not the original's`);
+  assert.deepStrictEqual(picturesOf(reduced), ['21,10,37,26', '62,13,78,29']);
+  // one pixel of the sky a shade darker is no longer what the step makes of it
+  const i = 3 * (16 * 120 + 21 + 8); rgb[i + 2] = Math.max(0, rgb[i + 2] - 3); delete reduced._palette;
+  assert.deepStrictEqual(picturesOf({ ...reduced }), ['62,13,78,29']);
+  // a green dot of the same size is no hill
+  assert.deepStrictEqual(picturesOf(iconPage(120, 60, [], { touch: px => { for (let y = 20; y < 26; y++) px.fill(0x58ae39, y * 120 + 30, y * 120 + 38); } })), []);
+});
+
+test('missingPictures: masked to the pixel — the frame and the text in it stay, and the reader says so', async () => {
+  const W = 160, H = 60, set = abcSet(), glyphs = new Map(set.byPhy.get(0).map(g => [g.ch, g]));
+  const page = iconPage(W, H, [[13, 12]], { touch: px => {
+    for (let x = 10; x < 90; x++) { px[5 * W + x] = 0xbfbfbf; px[54 * W + x] = 0xbfbfbf; }
+    for (let y = 5; y < 55; y++) { px[y * W + 10] = 0xbfbfbf; px[y * W + 89] = 0xbfbfbf; }
+    [...'ABC'].forEach((ch, n) => { const g = glyphs.get(ch); for (let k = 0; k < g.inkC.length; k++) px[(26 + g.dy + g.inkR[k]) * W + 40 + 6 * n + g.inkC[k]] = 0; });
+  } });
+  const { objects, mask } = E.detectObjects(page), box = (x, y) => x >= 13 && x < 29 && y >= 12 && y < 28;
+  for (let y = 12; y < 29; y++) for (let x = 13; x < 60; x++) if (box(x, y)) assert.ok(mask[y * W + x], `${x},${y}`); else if (x > 30) assert.ok(!mask[y * W + x], `${x},${y} is no icon`);
+  assert.ok(objects.filter(o => o.type !== 'picture').every(o => !box(o.x0, o.y0)), 'no line or bar of its own');
+  const { lines, objects: said } = await E.readPage(page, [set], { tol: 0 });
+  assert.deepStrictEqual(lines.map(L => [L.glyphs.map(g => g.ch).join(''), L.fails.length, L.residual]), [['ABC', 0, 0]]);
+  assert.deepStrictEqual(said.filter(o => o.type === 'picture').map(o => o.name), ['missing picture']);
+});
+
 // ---- short quote bars (LAWS §15): under 40 px a gray stroke is a rule only when it is all a bar is ----
 const barsOf = page => E.detectObjects(page).objects.filter(o => o.type === 'vrule').map(o => [o.x0, o.y0, o.x1, o.y1].join());
 
