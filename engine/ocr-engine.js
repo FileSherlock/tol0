@@ -3832,7 +3832,7 @@
     // an unread band may be explained by a line BELOW it (an 'i' dot separated
     // from its stem by a blank row precedes its own line's band): re-check
     // against the final explained map before calling it a □
-    return { lines: lines.filter(L => {
+    const kept = lines.filter(L => {
       if (L.set) return true;
       for (let y = L.top; y < L.bot; y++) {
         const off = y * page.w;
@@ -3840,7 +3840,72 @@
           if (page.gray[off + x] < 255 && !mask[off + x] && !explained[off + x]) return true;
       }
       return false;
-    }), objects };
+    });
+    // …and a row whose colour was taken off left no band at all (a caller that hands
+    // over some of the page's bands only asks for these itself: det.part)
+    return { lines: det.part ? kept : withWiped(kept, wipedRows(page, det, kept)), objects };
+  }
+
+  // ---- colour taken off where no line stands (docs/LAWS.md §9) ----
+  // Colour no pen explains is whitened. Beside a line scanLine counts it (page.lost);
+  // a whole row of it was gone from the page with nothing said, and the page
+  // certified without it: `On Friday, … wrote:` in violet (EFTA00465885, 2026-12-28).
+  // Such a row is open, just as one of black ink would be that no font reads: what
+  // lies wholly in a bar's halo is the bar's (fragOnly's rule). Nothing is said of
+  // what is no text: a stroke two rows high at most and 16 px long, a shape of 30 px
+  // and more (page.lost 2) and what stands within its extent, whatever an object covers.
+  /** the text-like pieces of colour taken off a page: [{ px, x0, x1, y0, y1, spill: all of it in a bar's halo }], bounds inclusive */
+  function wipedPieces(page, det) {
+    if (page._wiped && page._wiped.det === det.mask) return page._wiped.pieces;
+    const { w, h, lost, whitened } = page, pieces = [], tall = [];
+    if (lost && whitened) {
+      const seen = new Uint8Array(w * h);
+      for (let s = 0; s < w * h; s++) {
+        if (!lost[s] || seen[s]) continue;
+        const px = [s]; seen[s] = 1;
+        let x0 = w, x1 = 0, y0 = h, y1 = 0, covered = 0;
+        for (let k = 0; k < px.length; k++) {
+          const i = px[k], x = i % w, y = (i - x) / w;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          if (det.mask[i]) covered++;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const j = i + dy * w + dx;
+            if (x + dx < 0 || x + dx >= w || j < 0 || j >= w * h || seen[j] || !whitened[j] || page.gray[j] !== 255) continue;
+            seen[j] = 1; px.push(j);
+          }
+        }
+        if (lost[s] === 2) { tall.push([x0, x1, y0, y1]); continue; }
+        if ((y1 - y0 < 2 && x1 - x0 >= 15) || covered * 2 >= px.length) continue;
+        // (one row that comes out of a bar is the end of a hidden link's underline: EFTA00957724)
+        const spill = det.objects.some(o => o.type === 'box' && y0 >= o.y0 - 3 && y1 < o.y1 + 3 && (y0 === y1 ? x1 >= o.x0 - 2 && x0 < o.x1 + 2 : x0 >= o.x0 - 2 && x1 < o.x1 + 2));
+        pieces.push({ px, x0, x1, y0, y1, spill });
+      }
+    }
+    const out = pieces.filter(p => !tall.some(t => p.x0 >= t[0] - 2 && p.x1 <= t[1] + 2 && p.y0 >= t[2] - 2 && p.y1 <= t[3] + 2));
+    page._wiped = { det: det.mask, pieces: out };
+    return out;
+  }
+  /** the open rows wiped colour leaves beside the lines read: unread lines, `wiped` */
+  function wipedRows(page, det, lines) {
+    const rows = [];
+    for (const p of page.lost ? wipedPieces(page, det) : []) {
+      // on a line's own rows and near its letters scanLine has counted it; an unread row says it is open
+      if (lines.some(L => (L.set && L.glyphs.length ? p.y1 >= L.baseline - 10 && p.y0 < L.baseline && p.x1 >= L.glyphs[0].pen - 30 && p.x0 <= L.glyphs[L.glyphs.length - 1].pen + L.glyphs[L.glyphs.length - 1].adv + 30
+        : !L.fragOnly && p.y1 >= L.top && p.y0 < L.bot))) continue;
+      if (p.spill) continue;
+      const on = rows.find(r => p.y0 < r.bot && p.y1 >= r.top);
+      if (on) { on.top = Math.min(on.top, p.y0); on.bot = Math.max(on.bot, p.y1 + 1); on.x0 = Math.min(on.x0, p.x0); }
+      else rows.push({ top: p.y0, bot: p.y1 + 1, x0: p.x0 });
+    }
+    return rows.map(({ top, bot, x0 }) => ({ top, bot, baseline: null, glyphs: [], fails: [x0], fragOnly: false, colour: true, wiped: true,
+      residual: 0, boxes: det.objects.filter(o => o.type === 'box' && o.y0 < bot && o.y1 > top).map(o => [o.x0 - 2, o.x1 + 2]), objects: [], set: null }));
+  }
+  /** lines with these rows among them, each before the first line that starts below it */
+  function withWiped(lines, rows) {
+    if (!rows.length) return lines;
+    const out = [...lines];
+    for (const r of rows) { const at = out.findIndex(L => (L.top ?? 0) >= r.bot); out.splice(at < 0 ? out.length : at, 0, r); }
+    return out;
   }
 
   // snap every converted pixel of a page into palette space through Q, once
@@ -4218,7 +4283,8 @@
   }
 
   const api = { unionSets, quantMap, rgbQuantMap, detectObjects, barShapes, findBands, anchorGroups, boxBetween,
-    CHAIN_PROBES, scanLine, probeBaseline, spaceCalib, readPage, colourInk, snapConverted, pagePalette, producerPalette, missingPictures, MISSING_PICTURE };
+    CHAIN_PROBES, scanLine, probeBaseline, spaceCalib, readPage, colourInk, snapConverted, pagePalette, producerPalette, missingPictures, MISSING_PICTURE,
+    wipedRows, withWiped };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.OCREngine = api;
 })(typeof self !== 'undefined' ? self : this);

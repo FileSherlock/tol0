@@ -467,7 +467,7 @@
         progress: opts?.progress && ((d, t) => opts.progress(pass, d, t)) });
       if (opts?.onPass) opts.onPass(pass, r, Date.now() - t0);
       const fails = r.lines.reduce((s, L) => s + L.fails.length, 0) +
-        r.lines.filter(L => !L.set && !L.fragOnly).length;
+        r.lines.filter(L => !L.set && !L.fragOnly && !L.wiped).length;   // (a wiped row is open on every rung)
       const glyphs = r.lines.reduce((s, L) => s + L.glyphs.length, 0);
       return { res: r, pass, fails, glyphs };
     }
@@ -485,7 +485,7 @@
           // labelled ±1 read if it completes the page without losing ink.
           if (fails && fails * 200 <= glyphs) {
             const retry = await run({ ...pass, tol: 1 }, true);
-            if (!retry.fails && retry.glyphs >= glyphs && retry.res.lines.every(l => l.clean))
+            if (!retry.fails && retry.glyphs >= glyphs && retry.res.lines.every(l => l.clean || l.wiped))
               return { res: retry.res, pass: retry.pass };
           }
           return { res: r, pass };

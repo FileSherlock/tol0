@@ -149,7 +149,7 @@ async function unrestricted(page, quant, lk, config, ctx) {
     // The reader looks up from its work every sixth band only, and one band with
     // 127 fonts took 161 s of a budget of 20: so a few fonts at a time.
     for (; k < ctx.roster.length && !over(); k += AT_ONCE) {
-      const { lines } = await Engine.readPage({ ...page, _det: { gray: page.gray, mask: d.mask, objects: d.objects, bands: [band], quant: null } },
+      const { lines } = await Engine.readPage({ ...page, _det: { gray: page.gray, mask: d.mask, objects: d.objects, bands: [band], part: true, quant: null } },
         ctx.roster.slice(k, k + AT_ONCE).map(ctx.sets), { tol: 0, quant });
       if (!best || Lookup.worthOf(lines) > Lookup.worthOf(best)) best = lines;
       if (best.some(L => L.set) && best.every(L => (L.set ? L.clean : L.fragOnly))) { k = Infinity; break; }

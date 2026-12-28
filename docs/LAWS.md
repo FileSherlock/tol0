@@ -717,6 +717,16 @@ Two consequences the reader lives with:
   of a `+` before a bar. Inside the line it takes four, or three round a corner on
   the letters' own rows: the `:` of a `mailto:` that a bar cuts, and not the tail of
   a `g` hidden under a bar.
+- **A whole row of it is an open row.** Where no line stands there was nobody to count the lost
+  ink: `On Friday, … wrote:` in violet was wiped, left no band, and two pages were certified
+  without it (EFTA00465885, EFTA00554361). `wipedRows` reports such a row as unread, just as one of black ink
+  that no font reads. Not reported is what is no text: a stroke at most two rows high and 16 px or
+  longer, a shape 30 px tall or more and what stands inside its extent, whatever an object covers, and
+  what lies wholly in a bar's halo, or is one row coming out of it (the end of a hidden link's underline):
+  that is the bar's, as it is for black ink. The same goes for a piece on a
+  line's rows but more than 30 px from its letters: the blue full stop behind a bar (EFTA00472614). Of 2,674
+  certified documents in four samples 7 lost their certificate, each rightly (2026-12-28). In the gate's
+  FBI memo it brought six headings to light, `Financial Information` on a tinted panel.
 - **A coloured dot or hyphen belongs to the text of its colour on its rows.**
   It is too small to choose a pen by itself, and takes the pen of the coloured ink
   near it if every pixel fits. Near was 3 px: right for the dot of an `i`,

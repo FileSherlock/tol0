@@ -1930,6 +1930,33 @@ test('missingPictures: a coloured letter that touches the icon is read, and wipe
   assert.strictEqual(await clean(lost(84, 8, 100, 50)), true, 'a logo 42 px tall');
 });
 
+test('readPage: a row whose colour no pen explains is an open row, a thin rule, a logo and a bar\'s rest are not', async () => {
+  const { pageFromRecord } = await import('../tools/read-core.mjs');
+  // EFTA00465885: `On Friday, … wrote:` in violet was taken off, and the page certified without it
+  const W = 160, H = 120, set = abcSet(), glyphs = new Map(set.byPhy.get(0).map(g => [g.ch, g])), VIOLET = 0x705efa;
+  const word = (text, x0, base, ink) => px => [...text].forEach((ch, n) => { const g = glyphs.get(ch); for (let k = 0; k < g.inkC.length; k++) px[(base + g.dy + g.inkR[k]) * W + x0 + 6 * n + g.inkC[k]] = ink; });
+  const fill = (x0, y0, x1, y1, c) => px => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px[y * W + x] = typeof c === 'function' ? c(x, y) : c; };
+  const read = async (...marks) => {
+    const px = new Int32Array(W * H).fill(0xffffff); word('ABCABC', 20, 26, 0)(px); for (const m of marks) m(px);
+    const rgb = Uint8Array.from({ length: 3 * W * H }, (_, i) => px[i / 3 | 0] >> 8 * (2 - i % 3) & 255);
+    const { lines } = await E.readPage(pageFromRecord(4, W, H, rgb, () => {}), [set], { tol: 0 });
+    return lines.map(L => (L.set ? L.glyphs.map(g => g.ch).join('') + (L.clean ? '' : ' open') : L.wiped ? `wiped ${L.top}-${L.bot}` : L.fragOnly ? 'rest of a bar' : 'unread'));
+  };
+  const emoji = (x, y) => ((x + y) % 3 ? 0xd08020 : 0xa03060);
+  assert.deepStrictEqual(await read(word('ABC', 20, 60, VIOLET)), ['ABCABC', 'wiped 55-60']);
+  assert.deepStrictEqual(await read(fill(20, 50, 34, 62, emoji)), ['ABCABC', 'wiped 50-62']);
+  assert.deepStrictEqual(await read(fill(20, 50, 34, 62, emoji), word('BCA', 20, 80, 0)), ['ABCABC', 'wiped 50-62', 'BCA'], 'in its place among the lines');
+  // on a line's own rows, too far from its letters for the line to count it: a full stop behind a bar (EFTA00472614)
+  assert.deepStrictEqual(await read(fill(120, 20, 134, 26, emoji)), ['ABCABC', 'wiped 20-26']);
+  assert.deepStrictEqual(await read(fill(70, 20, 80, 26, emoji)), ['ABCABC open'], 'near them it is the line that is open, once');
+  // no text
+  assert.deepStrictEqual(await read(fill(10, 60, 150, 61, 0x9080c0)), ['ABCABC'], 'a thin rule');
+  assert.deepStrictEqual(await read(fill(20, 50, 60, 90, emoji)), ['ABCABC'], 'a logo');
+  assert.deepStrictEqual(await read(fill(20, 50, 110, 64, 0), fill(40, 64, 44, 66, emoji)), ['ABCABC'], 'the tail of a letter under a bar');
+  assert.deepStrictEqual(await read(fill(20, 50, 110, 64, 0), fill(111, 60, 117, 61, x => (x % 2 ? 0x0000ed : 0xd08020))), ['ABCABC'], 'the end of an underline out of a bar');
+  assert.deepStrictEqual(await read(fill(20, 50, 110, 64, 0), fill(111, 56, 119, 62, emoji)), ['ABCABC', 'wiped 56-62'], 'a sign out of a bar');
+});
+
 test('colourInk: a coloured hyphen between two spaces is its text\'s, and one no pen explains is recorded as lost', () => {
   // `arrive - about` in blue read `arrive about`, certified (EFTA01141414)
   const W = 80, H = 30, BLUE = [0, 0, 238], ramp = e => BLUE.map(c => (65280 - (255 - c) * e) >> 8);

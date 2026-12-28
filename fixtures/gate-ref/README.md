@@ -22,7 +22,7 @@ fresh clone can read (also at the end):
 | courier_2 | 4,899 | 374,462 | 0 |
 | nimbusrom | 223 | 13,034 | 155 (135 coloured) |
 | nimbus791 block (3 docs) | 1,449 | 103,264 | 0 |
-| fbimemo | 1,090 | 48,569 | 3,021 (415 coloured) |
+| fbimemo | 1,090 | 48,569 | 3,027 (421 coloured) |
 | **total (the 10 certified)** | **30,157** | **2,183,079** | **157 (135 coloured)** |
 | synth_email | 71 | 4,127 | 0 |
 | synth_memo | 58 | 2,886 | 12 (inside its seal and its table's black header row) |
@@ -83,6 +83,10 @@ held a coloured pixel to its recovered byte and not to the range it stands for
 each gaining exactly those characters: `visacentral.com/amex`, `866-529-6553` and
 `www.adobe.com/products/acrobat/readstep.html`. The text layer another program left in
 the PDF has the same.
+
+**2026-12-28: wiped colour is an open row** ([LAWS §9](../../docs/LAWS.md#9-coloured-ink-is-coverage)). One entry
+changed: `fbimemo` 3,021 □ → 3,027. The six are its headings `Financial Information`, black on a gray panel with a
+tint, which the colour step takes off whole. No letter and no other line changed.
 
 **2026-12-27, later: a sign in plain sight at a bar is read or marked** ([LAWS §8](../../docs/LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph)).
 Three entries changed, each row looked at:

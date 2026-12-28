@@ -543,7 +543,7 @@
     const passes = [], best = new Map(), from = new Map(), seen = bands.map(() => false);
     async function pass(kind, sets, which) {
       const t = now(), only = bands.filter((_, i) => which[i]);
-      const r = await Engine.readPage({ ...page, _det: { ...det, bands: only } }, sets, { tol: 0, quant, progress: opts.progress });
+      const r = await Engine.readPage({ ...page, _det: { ...det, bands: only, part: true } }, sets, { tol: 0, quant, progress: opts.progress });
       const by = new Map(); for (const L of r.lines) { const i = bandOf(L); if (!by.has(i)) by.set(i, []); by.get(i).push(L); }
       passes.push({ kind, bands: only.length, ms: now() - t });
       return by;
@@ -642,11 +642,12 @@
       if (!L.glyphs.length && !L.fails.length && !L.residual) { L.fragOnly = true; L.set = null; }   // no letter left: the bar's residue, no line
     }
     const t5 = now();
-    const lines = [], regions = [];
+    const read = [], regions = [];
     bands.forEach(([top, bot], i) => {
-      if (seen[i]) { lines.push(...best.get(i) ?? []); return; }
-      const u = unreadBand(page, det, top, bot); if (u) lines.push(u);
+      if (seen[i]) { read.push(...best.get(i) ?? []); return; }
+      const u = unreadBand(page, det, top, bot); if (u) read.push(u);
     });
+    const lines = Engine.withWiped(read, Engine.wipedRows(page, det, read));   // colour no pen explains is an open row too
     const shortlist = fonts.flatMap(f => [f.set, ...lines.some(L => f.twins?.includes(L.font) || L.glyphs.some(g => f.twins?.includes(g.src))) ? f.twins : []]).map(opts.sets);
     const mixed = shortlist.length ? twins(shortlist, quant) : null;
     // a search cut short proves nothing about a row nobody read: neither that the font is unknown nor that none reads it
@@ -654,7 +655,7 @@
     for (const L of lines) {
       if (L.set && mixed) markAmbiguous(L, mixed, quant);
       if (open(L)) regions.push({ top: L.top, bot: L.bot, baseline: L.baseline ?? null, marks: L.fails.length,
-        reason: L.set ? 'UNEXPLAINED_INK' : limited ? 'BUDGET_EXHAUSTED' : seen[bandOf(L)] ? 'NO_FONT_READS_IT' : 'UNKNOWN_FONT' });
+        reason: L.set ? 'UNEXPLAINED_INK' : L.wiped ? 'UNKNOWN_COLOUR' : limited ? 'BUDGET_EXHAUSTED' : seen[bandOf(L)] ? 'NO_FONT_READS_IT' : 'UNKNOWN_FONT' });
     }
     const t6 = now(), cardOf = f => ({ set: f.set, evidence: f.evidence, hits: f.hits, rows: f.rows.size, ...(f.tier ? { tier: f.tier } : {}), ...(f.twins ? { twins: f.twins } : {}), ...(f.mark ? { mark: true } : {}) });
     return { lines, objects: det.objects, report: {
