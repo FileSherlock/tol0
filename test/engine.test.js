@@ -2002,6 +2002,20 @@ test('detectObjects: a quote bar beside one or two lines is a rule — single, n
   assert.ok(!mask[19 * 200 + 50] && !mask[38 * 200 + 50]);
 });
 
+test('detectObjects: a black stroke as long as one space of Times 12 pt, alone, is an underlined blank', async () => {
+  const W = 200, H = 90, set = abcSet();
+  const page = (bytes, ...more) => { const p = makePage(W, H); drawWord(p, set, 'ABC', [30, 36, 42], 26); bytes.forEach((v, k) => { p.gray[60 * W + 30 + k] = v; }); for (const [x, y, v] of more) p.gray[y * W + x] = v; return p; };
+  const read = async p => (await E.readPage(p, [set], { tol: 0 })).lines.map(L => (L.set ? L.clean : 'open'));
+  const named = p => E.detectObjects(p).objects.filter(o => o.name === 'underlined blank').map(o => [o.type, o.x0, o.x1, o.y0, o.y1]);
+  for (const bytes of [[0, 0, 0, 0], [210, 0, 0, 0, 44], [195, 0, 0, 0, 59]]) {          // where it starts between two pixels does not matter
+    assert.deepStrictEqual(named(page(bytes)), [['rule', 30, 30 + bytes.length, 60, 61]]);
+    assert.deepStrictEqual(await read(page(bytes)), [true]);
+  }
+  // another length, a lighter stroke, two rows, or ink near it: nobody has shown what it is
+  for (const bytes of [[210, 0, 0, 0, 165], [0, 0, 0, 0, 104], [9, 9, 9, 9], [0, 0, 0]]) assert.deepStrictEqual(await read(page(bytes)), [true, 'open'], String(bytes));
+  for (const near of [[31, 61, 0], [48, 60, 90], [32, 50, 90]]) assert.deepStrictEqual(named(page([0, 0, 0, 0], near)), [], String(near));
+});
+
 test('detectObjects: what only looks like a short quote bar stays ink', () => {
   const none = (what, draw) => { const page = makePage(200, 120); draw((x0, y0, x1, y1, v) => fillRect(page, x0, y0, x1, y1, v)); assert.deepStrictEqual(barsOf(page), [], what); };
   none('14 px: a letter can be that tall', f => f(50, 20, 51, 34, 204));

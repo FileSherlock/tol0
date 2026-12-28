@@ -1214,6 +1214,20 @@
       // against the frame here and there, and no letter fits in two.
       const iconFrame = r => pictures.some(({ x, y }) => cX0[r] < x && cX1[r] > x + 15 && cY0[r] < y && cY1[r] > y + 15
         && cN[r] <= 2 * (cX1[r] - cX0[r] + cY1[r] - cY0[r]) + 2 && 198 >= 0.15 * (cX1[r] - cX0[r] + 5) * (cY1[r] - cY0[r] + 5));
+      // AN UNDERLINED BLANK (docs/LAWS.md §17): a mail's underlined line of one space is a
+      // black stroke one row high and as long as the space of Times 12 pt, 4 px, wherever it
+      // starts: `0 0 0 0` or `210 0 0 0 44`, whose coverage is 4.00 too. It is a line and no
+      // letter: of 339,693 glyph pictures of the library (every character, phase and size) none
+      // is one row of black with that coverage. Alone only, no ink 16 px beside, 14 above and 6 below.
+      const blank = r => {
+        if (cY0[r] !== cY1[r] || cN[r] < 4 || cN[r] > 5 || cMin[r] !== 0) return false;
+        const y = cY0[r], x0 = cX0[r], x1 = cX1[r]; let cover = 0;
+        for (let x = x0; x <= x1; x++) { const v = gray[y * w + x]; if (v && x !== x0 && x !== x1) return false; cover += (255 - v) / 255; }
+        if (Math.abs(cover - 4) > 0.02) return false;
+        for (let a = Math.max(0, y - 14); a <= Math.min(h - 1, y + 6); a++) for (let x = Math.max(0, x0 - 16); x <= Math.min(w - 1, x1 + 16); x++)
+          if ((gray[a * w + x] < 255 || wh?.[a * w + x]) && !mask[a * w + x] && !(a === y && x >= x0 && x <= x1)) return false;
+        return true;
+      };
       // classify roots in first-run (raster) order; cls 1 = mask its pixels
       const cls = new Uint8Array(nRuns);
       for (let i = 0; i < nRuns; i++) {
@@ -1221,6 +1235,7 @@
         if (!cN[r] || cls[r]) continue;                   // visited via earlier run
         cls[r] = 2;                                       // classified, keep
         if (cMin[r] >= 244 || (cN[r] <= 12 && inGraphic(cX0[r], cX1[r], cY0[r], cY1[r]))) cls[r] = 1;
+        else if (blank(r)) { cls[r] = 1; objects.push({ y0: cY0[r], y1: cY0[r] + 1, x0: cX0[r], x1: cX1[r] + 1, type: 'rule', name: 'underlined blank' }); }
         else if (cN[r] > 12) { if (iconFrame(r) || (sat && whitenedShare(cX0[r], cX1[r], cY0[r], cY1[r]) >= 0.15)) cls[r] = 1; else bigs.push([cX0[r], cX1[r], cY0[r], cY1[r]]); }
         else if (cX1[r] - cX0[r] < 4 && cY1[r] - cY0[r] < 4)
           smalls.push({ x0: cX0[r], x1: cX1[r], y0: cY0[r], y1: cY1[r], minv: cMin[r], r });

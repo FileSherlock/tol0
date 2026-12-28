@@ -1478,6 +1478,22 @@ round a small icon (its area at most 198 cells ÷ 15 %) that no text touches. A 
 is dropped. It is listed among the page's objects as `picture`, and `pageResult` counts it,
 so that a certified page says it has one. A page without the green hill costs 1 ms.
 
+## 17. A black stroke of one space is an underlined blank
+
+A mail's underlined line that holds one space is drawn as its underline alone: a black stroke one row high, 4 px
+long, with nothing near it. It stood open on 14 e-mails of the four samples, as an unread row on a page
+otherwise read. What it is follows from its length: the space of Times 12 pt is a quarter of 16 px. `0 0 0 0` is
+that stroke starting on a pixel, `210 0 0 0 44` the same between two (LAWS §11: a filled rectangle's edge
+pixels carry the part they cover), and both cover 4.00 px. `detectObjects` takes it off as a rule named `underlined
+blank` if
+
+- it is one row, black from end to end but for the two end pixels, and covers 4.00 px, give or take 0.02;
+- there is no ink 16 px beside it, 14 rows above and 6 below.
+
+It cannot be a letter: of 339,693 glyph pictures in the library, all characters, phases and sizes, none is one black row
+that covers 4 px (2026-12-28). Strokes of 3.53, 4.65 and 4.71 px occur too, the space of some other
+face; they stay open. **Re-measure:** `node test/engine.test.js` ("underlined blank").
+
 ## Word spacing for added text in Recto
 
 The portable entry point is `engine/word-text.mjs`. The caller supplies the
