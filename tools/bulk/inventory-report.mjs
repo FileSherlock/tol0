@@ -17,7 +17,7 @@
 //
 // Classes, from the pixels alone (classify.mjs):
 //   rendered   the commonest level is exact white and covers ≥ 60 % of the page
-//   blank      rendered, and nothing on it darker than 128
+//   blank      rendered, and nothing on it: every pixel is white
 //   scan       anything else with an image: paper that is not 255, or a photo
 //   small      the largest image is under 600 px wide — a thumbnail or a logo,
 //              not a page

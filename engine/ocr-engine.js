@@ -38,7 +38,7 @@
         for (const g of arr) byPhy.get(phy).push({ ...g, lin: s.linear, src: s.name });
       }
     }
-    return { name: sets.map(s => s.name).join('+'), sizePx: sets[0].sizePx,
+    return { name: sets.map(s => s.name).join('+'), sizePx: sets[0].sizePx, parts: sets.flatMap(s => s.parts ?? [s]),
       linear: sets.some(s => s.linear), fontFile: sets[0].fontFile, byPhy, maxAsc, maxDesc };
   }
 
@@ -3216,15 +3216,13 @@
   }
 
   // ---- spaces from measured gaps ----
-  // ONE space advance per page, over every line's gaps. Measured 2026-07-26 on
-  // the synthetic gate's page (tools/synth-gate.mjs): a page whose faces have
-  // DIFFERENT space advances transcribes the wider ones as multiples — 16-px
-  // Nimbus Roman (space 4.0 px) and 12.36-px Courier (7.41 px) on one page
-  // calibrate to 3.98 and the Courier lines come back "Received:  by  10.229…".
-  // Not a defect to patch blind: the cluster is what makes narrow styled spaces
-  // measurements instead of errors, and every gate document that carries a
-  // truth file is single-family. It is a limit to know before certifying
-  // spacing on a mixed-family page.
+  // ONE space advance over the gaps of the lines it is given: hand it the lines
+  // of one font. Over a whole page it is the space of the narrowest print, and
+  // wider ones come out as multiples — 16-px Nimbus Roman (space 4.0 px) and
+  // 12.36-px Courier (7.41 px) on one page calibrate to 3.98 and the Courier
+  // lines come back "Received:  by  10.229…". Both readers ask font by font
+  // (blindocr.js readPage; tools/read-core.mjs spacing, since 2026-12-29, when
+  // one certified line in twenty had two spaces for one).
   function spaceCalib(lines) {
     // gaps between consecutive glyphs, minus advance: cluster the positive ones
     const gaps = [];
@@ -3312,7 +3310,7 @@
     // (a slice touches its box; a link's underline with paper between it and the
     // next line's bar does not, and its pieces between two descenders are its own)
     const touchesBox = o => objects.some(b => b.type === 'box' && o.y1 >= b.y0 && o.y0 <= b.y1 && Math.min(o.x1, b.x1) > Math.max(o.x0, b.x0));
-    const scanOpts = { rules: objects.filter(o => o.type === 'rule' && !touchesBox(o)), shadow: !!opts?.shadow };
+    const scanOpts = { rules: objects.filter(o => o.type === 'rule' && o.name !== 'underlined blank' && !touchesBox(o)), shadow: !!opts?.shadow };
     const bands = det.bands;
     const lines = [];
     // ink already explained by an earlier line's scan window: a line without
@@ -4397,6 +4395,7 @@
     '002060', '0070c0', '00b050', '008000', '006600', '800000', '990000', 'cc0000', '993366', '222222', '333333', '444444', '555555', '575757', '5f5f5f', '666666', '6d6d6d', '777777', '7f7f7f',
     '808080', '888888', '8c8c8c', '959595', '999999', 'a0a0a0', 'a6a6a6', 'aaaaaa', 'b2b2b2', 'b5b5b5', 'bfbfbf', '212121', '262626', '292929', '3f3f3f', '404040', '4d4d4d', '505050', '595959', '606060']
     .map(h => (h.length === 3 ? [...h].map(c => c + c).join('') : h)).map(h => [0, 2, 4].map(k => penByte(parseInt(h.slice(k, k + 2), 16))));
+  const BLACK_PEN = [0, 0, 0];
   const BLACK = 16;                                    // thin black text need not reach 0; the darkest gray anyone writes in is 17
   const penOver = (C, e) => (65280 - (255 - C) * e) >> 8;                  // a pen's channel on white paper at coverage e
 
@@ -4657,9 +4656,12 @@
         if (g.kind === 'colour' ? conv === g.at || wiped : g.kind === 'gray' ? !taken && !page.converted?.[i] : wiped) g.pads.push(i);
       }
     }
-    const own = new Set((page.pens ?? []).map(p => p.slice(0, 3).join()));      // found by colourInk, from fully covered pixels: proven as they are
+    const own = new Set([BLACK_PEN.join(), ...(page.pens ?? []).map(p => p.slice(0, 3).join())]);      // found by colourInk, from fully covered pixels: proven as they are
     for (const g of groups) {
       g.own = own; g.shown ??= true;
+      // (beside black words it can be black's own: a whole letter of one can wear a tint, `4f4f4e` in the stems of an `N`)
+      g.byBlack = g.kind === 'pale' && words.some(o => o.band === g.band && o.d <= BLACK);
+      if (g.byBlack) g.pens = [...g.pens.slice(0, 2), BLACK_PEN, ...g.pens.slice(2)];
       const cols = new Uint8Array(w); for (const i of g.px) cols[i % w] = 1;
       g.on = x => x >= 0 && x < w && cols[x] === 1;
       g.can = C => { if (g.least !== undefined && (C[0] !== C[1] || C[1] !== C[2] || C[0] < g.least)) return false; const m = rampOf(C); let n = 0; for (const i of g.px) if (m.has(keyOf(i))) n++; return n >= 0.9 * g.px.length; };
@@ -4707,7 +4709,9 @@
       out._det = { gray, mask, objects: det.objects, bands: findBands(out, mask), part: true, quant: null };
       return out;
     };
-    return { bands, groups, mask, page: build, taken: pieces.length };
+    // does this pen, where it covers as black ink of `byte` does, give the colour pixel i has?
+    const gives = (C, i, byte) => { const r = rampOf(C).get(keyOf(i)); return r !== undefined && byte >= r[0] && byte <= r[1]; };
+    return { bands, groups, mask, black: BLACK_PEN, gives, page: build, taken: pieces.length };
   }
 
   // Does a redaction box separate two consecutive glyphs? `boxes` are a

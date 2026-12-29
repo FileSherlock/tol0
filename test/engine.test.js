@@ -2040,6 +2040,19 @@ test('detectObjects: a quote bar beside one or two lines is a rule — single, n
   assert.ok(!mask[19 * 200 + 50] && !mask[38 * 200 + 50]);
 });
 
+test('an underlined blank has no crumbs: a dash in another column on its rows is a □', async () => {
+  // no letter of the set is this flat stroke, and it lies on the row of a blank far to the right (a rule's own crumbs are
+  // forgiven: an underline ends in pieces between two descenders)
+  const set = abcSet(), W = 400, H = 60;
+  for (const [what, x0, x1] of [['nothing', 0, 0], ['a blank', 300, 304]]) {
+    const page = makePage(W, H); drawWord(page, set, 'ABCAB', [20, 26, 32, 60, 66], 30);
+    for (let x = 44; x < 53; x++) page.gray[27 * W + x] = 40;
+    for (let x = x0; x < x1; x++) page.gray[27 * W + x] = 0;
+    const L = (await E.readPage(page, [set], { tol: 0 })).lines.find(q => q.baseline === 30);
+    assert.ok(L && L.fails.some(c => c >= 44 && c < 53) && !L.clean, `${what}: □ ${L?.fails}`);
+  }
+});
+
 test('detectObjects: a black stroke as long as one space of Times 12 pt, alone, is an underlined blank', async () => {
   const W = 200, H = 90, set = abcSet();
   const page = (bytes, ...more) => { const p = makePage(W, H); drawWord(p, set, 'ABC', [30, 36, 42], 26); bytes.forEach((v, k) => { p.gray[60 * W + 30 + k] = v; }); for (const [x, y, v] of more) p.gray[y * W + x] = v; return p; };

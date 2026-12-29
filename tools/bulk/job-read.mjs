@@ -98,7 +98,7 @@ async function read(item, config, sets, bytes, doc) {
           progress() { if (cpu() > deadline) throw BUDGET; },
           onPass(p, r) {
             ran.set(passKey(p), { p, r, glyphs: r.lines.reduce((n, L) => n + L.glyphs.length, 0),
-              fails: r.lines.reduce((n, L) => n + L.fails.length, 0) + r.lines.filter(L => !L.set && !L.fragOnly && !L.wiped).length });
+              fails: B.unreadIn(r.lines) });
             if (config.ladder === 'tol0' && ran.has('0|0|0') && (!lut || ran.has('0|1|0')) && [...ran.values()].every(x => !x.glyphs)) throw NOBODY;
           } });
       } catch (e) {

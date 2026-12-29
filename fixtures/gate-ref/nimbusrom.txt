@@ -1,12 +1,12 @@
 U.S. Department of Justice
 Federal Bureau of Prisons
 
-OPI:                 CPD/CSB
+OPI:                  CPD/CSB
 NUMBER:       5521.06
 DATE:             June 4, 2015
 RULES EFFECTIVE:  July 6, 2015
-Searches  of  Housing  Units,  Inmates,
-and  Inmate  Work  Areas
+Searches of Housing Units, Inmates,
+and Inmate Work Areas
 /s/
 Approved:  Charles E. Samuels, Jr.
 Director, Federal Bureau of Prisons
@@ -143,7 +143,7 @@ Ray Examination form (BP-A0313).
 
 
 
-3.  CLOSE OBSERVATION                    1'
+3.  CLOSE OBSERVATION                   1'
 
 
 

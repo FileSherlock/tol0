@@ -113,7 +113,7 @@ test('two colours of ink: each is looked up through its own intervals', async ()
 // white, then, with `step`, reduced to a palette whose entries are the means of `step`
 // neighbouring colours of each coloured pen's ramp, through its palette step.
 const ROMAN = 'nimbusrom1024', over = (C, e) => C.map(c => (65280 - (255 - c) * e) >> 8), pack = c => c[0] << 16 | c[1] << 8 | c[2];
-function inInk(lines, { step = 0, w = 640, h = 200, spoil = null, under = [] } = {}) {
+function inInk(lines, { step = 0, w = 640, h = 200, spoil = null, under = [], tint = null } = {}) {
   const ideal = new Int32Array(w * h).fill(0xffffff), pens = new Map();
   for (const { text, x, y, pen = [0, 0, 0], font = ROMAN } of lines) {
     const { page: p } = draw([{ font, text, x, y }], { w, h }); pens.set(pen.join(), pen);
@@ -127,7 +127,8 @@ function inInk(lines, { step = 0, w = 640, h = 200, spoil = null, under = [] } =
     for (const [pen, n] of [[[0, 0, 0], 2], ...[...pens.values()].filter(C => C[0] !== C[1]).map(C => [C, step])]) for (let e = 256; e > 0; e -= n) {
       const g = Array.from({ length: Math.min(n, e) }, (_, k) => over(pen, e - k)); entries.add(pack([0, 1, 2].map(c => Math.round(g.reduce((n, q) => n + q[c], 0) / g.length))));
     }
-    const list = [...entries], P = Engine.pagePalette({ w: list.length, h: 1, gray: new Uint8Array(list.length), rgb: Uint8Array.from(list.flatMap(c => [c >> 16, c >> 8 & 255, c & 255])) });
+    // (tint: [from, to, entry], these grays share one entry that wears a tint)
+    const list = [...[...entries].filter(c => !tint || (c >> 16) !== (c & 255) || (c & 255) < tint[0] || (c & 255) > tint[1]), ...(tint ? [pack(tint[2])] : [])], P = Engine.pagePalette({ w: list.length, h: 1, gray: new Uint8Array(list.length), rgb: Uint8Array.from(list.flatMap(c => [c >> 16, c >> 8 & 255, c & 255])) });
     px = Int32Array.from(Engine.producerPalette(P, ideal, w, 0), k => P.colours[k]);
     quant = Uint8Array.from({ length: 256 }, (_, v) => { let b = 0, bd = 1e9; for (const c of list) { const d = ((c >> 16) - v) ** 2 + ((c >> 8 & 255) - v) ** 2 + ((c & 255) - v) ** 2; if (d < bd) { bd = d; b = Math.round(((c >> 16) + (c >> 8 & 255) + (c & 255)) / 3); } } return b; });
   }
@@ -165,6 +166,12 @@ test('a pen has to be proven: one sign sets none, and takes one that other text 
   assert.deepStrictEqual(certified(alone), [body3[0].text]);
   assert.strictEqual(alone.report.regions.length, 1);
   assert.deepStrictEqual(certified(await readFree(inInk([sign, more, ...body3], { step: 3 }))), ['G', more.text, body3[0].text]);
+  // black letters prove no gray, though the edge of one can wear a tint and look like a word of it: 112 of them had
+  // proven 84,84,84 (EFTA01140206 p1). The rows are read, as black ones
+  const black = ['The information contained in this communication is', 'confidential, and is intended only for the use of'].map((text, k) => ({ text, x: 30, y: 80 + 24 * k }));
+  const r = await readFree(inInk([sign, ...black, ...body3], { step: 3, tint: [126, 143, [131, 134, 139]] }));
+  assert.deepStrictEqual(certified(r), [...black, ...body3].map(l => l.text));
+  assert.deepStrictEqual(r.lines.filter(L => L.set).flatMap(L => L.inks ?? []), [], 'and no pen is named for them');
 });
 
 test('a colour paler than a pen of the page may be is read on the second look, or its row is open', async () => {
@@ -227,6 +234,31 @@ test('ink beside a line that no letter covers: found behind the last letter, bef
   }
 });
 
+test('one space for each font: a fixed-width body under a header, justified text, the columns of a table', async () => {
+  const mono = 'dejavusansmonolin1024', head = ['From: a friend of the house', 'Subject: the list of items'].map((text, k) => ({ text, x: 30, y: 30 + 20 * k }));
+  const body = ['the first line of a body in', 'a face of one width, and it', 'has wide and even spaces too'].map((text, k) => ({ text, x: 30, y: 80 + 22 * k, font: mono }));
+  const texts = async c => { const r = await readFree(c); return pageResult(1, r.lines, r.objects).json.lines.map(l => l.text); };
+  assert.deepStrictEqual(await texts(inInk([...head, ...body])), [...head, ...body].map(l => l.text));
+  // set word by word: gaps of 7 px are one space each, where all are alike; 60 px are a column
+  const words = (ws, y, gap) => { let x = 30; return ws.map(text => { const l = { text, x: Math.round(x), y }; x = l.x + wide(text) + gap; return l; }); };
+  assert.deepStrictEqual(await texts(inInk([...head, ...words(['justified', 'to', 'both', 'margins'], 80, 7)])), [...head.map(l => l.text), 'justified to both margins']);
+  const [, , row] = await texts(inInk([...head, ...words(['Item', 'Price', 'Sum'], 80, 60)])); assert.match(row, /^Item {10,}Price {10,}Sum$/);
+});
+
+test('a row of colour taken off does not keep the app\'s ladder from stopping', async () => {
+  // it counted as a failure on every rung: 7 rungs instead of 1, and a tolerant one could win over a full exact read
+  const ran = [], c = inInk([{ text: 'On Friday she wrote a letter', x: 30, y: 60, pen: VIOLET }, ...body3]), { res, pass } = await Blind.readPageAuto(c.page, [freeSet(ROMAN)], { onPass: p => ran.push(p) });
+  assert.ok(res.lines.some(L => L.wiped), 'the row is said'); assert.strictEqual(ran.length, 1); assert.strictEqual(pass.tol, 0);
+  assert.strictEqual(Blind.unreadIn([{ set: null, wiped: true, fails: [30] }, { set: null, fails: [30] }, { set: {}, fails: [4, 9] }, { set: null, fragOnly: true, fails: [] }]), 4);
+});
+
+test('open lines that a new reading of part of their band does not meet are kept', () => {
+  const line = (baseline, from, to, clean = false) => ({ set: {}, baseline, clean, glyphs: [{ pen: from }, { pen: to }] }), left = line(60, 30, 200), right = line(66, 400, 470), row = { set: null, glyphs: [] };
+  assert.deepStrictEqual(Lookup.notMet([left, right, row], [line(61, 28, 210)]), [right], 'another column stays, the row read again goes, and so does its unread mark');
+  assert.deepStrictEqual(Lookup.notMet([left, right], [line(60, 30, 480)]), [], 'one line over both takes both');
+  assert.deepStrictEqual(Lookup.notMet([left], [line(76, 30, 200)]), [left], 'a line eight rows lower is another');
+});
+
 test('small gray print does not change the spaces of the lines above it', async () => {
   const big = ['Subject: Andrew Farkas and the list of items', 'From: a friend of the house in New York'].map((text, k) => ({ text, x: 30, y: 40 + 24 * k }));
   const small = ['Unauthorized use of this message is not', 'allowed to anyone but the one it was sent to', 'and you are asked to tell us of any error'].map((text, k) => ({ text, x: 30, y: 100 + 16 * k, pen: GRAY, font: 'nimbusromlin686' }));
@@ -238,12 +270,13 @@ test('small gray print does not change the spaces of the lines above it', async 
 test('underlined text of another pen: the dot in the underline\'s pad is read, and never passed over', async () => {
   // `…@gmail.com` was certified as `…@gmailcom` (EFTA01039843): seven of the dot's nine pixels lie in the pad
   for (const pen of [GRAY, INK]) for (const step of [0, 3]) {
-    const line = { text: 'write to someone@gmail.com today', x: 30, y: 60, pen }, c = more => inInk([line, ...body3], { step, under: [[82, 205, 61, pen]], ...more });
+    const line = { text: 'write to someone@gmail.com today', x: 30, y: 60, pen }, c = more => inInk([line, ...body3], { step, under: [[30, 205, 61, pen]], ...more });
     const r = await readFree(c()), got = certified(r);
     assert.deepStrictEqual(got, [line.text, body3[0].text], `${pen} ${step}`);
     // a mark in the pad that no letter is: the line is open
     const at = [...c().px].findIndex((q, i) => i > 59 * 640 && i < 60 * 640 && i % 640 > 60 && i % 640 < 80 && q === 0xffffff && c().px[i + 1] === 0xffffff && c().px[i - 1] === 0xffffff);
-    assert.ok(at > 0); assert.deepStrictEqual(certified(await readFree(c({ spoil: [at % 640, at / 640 | 0, pack(pen)] }))), [body3[0].text], `a mark, ${pen} ${step}`);
+    assert.ok(at > 0); assert.strictEqual(Engine.detectObjects(c().page).mask[at], 4, 'the mark lies in the pad');
+    assert.deepStrictEqual(certified(await readFree(c({ spoil: [at % 640, at / 640 | 0, pack(pen)] }))), [body3[0].text], `a mark, ${pen} ${step}`);
   }
 });
 

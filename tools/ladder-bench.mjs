@@ -62,7 +62,7 @@ console.log(`page ${o.page}: ${W}x${H} mode ${mode}, colour convert ${Date.now()
 const key = p => `${p.tol}|${p.quant ? 1 : 0}|${p.union ? 1 : 0}`;
 const passLog = [];
 const onPass = (pass, r, ms) => {
-  const fails = r.lines.reduce((s, L) => s + L.fails.length, 0) + r.lines.filter(L => !L.set && !L.fragOnly).length;
+  const fails = B.unreadIn(r.lines);
   const glyphs = r.lines.reduce((s, L) => s + L.glyphs.length, 0);
   const unread = r.lines.filter(L => !L.set && !L.fragOnly).length;
   passLog.push({ pass: key(pass), ms, glyphs, fails, unread, lines: r.lines.length });
@@ -71,7 +71,7 @@ const onPass = (pass, r, ms) => {
 const t2 = Date.now();
 const { res, pass } = await B.readPageAuto(page, sets, { passHint: o.hint, onPass });
 const total = Date.now() - t2;
-const fails = res.lines.reduce((s, L) => s + L.fails.length, 0) + res.lines.filter(L => !L.set && !L.fragOnly).length;
+const fails = B.unreadIn(res.lines);
 const glyphs = res.lines.reduce((s, L) => s + L.glyphs.length, 0);
 console.log(`ladder ${total} ms, winner ${key(pass)}: ${glyphs} glyphs, ${fails} fails, ${res.lines.length} lines`);
 if (o.json) writeFileSync(o.json, JSON.stringify({ pdf: o.pdf, page: o.page, sets: sets.map(s => s.name), total, winner: key(pass), glyphs, fails, passes: passLog,

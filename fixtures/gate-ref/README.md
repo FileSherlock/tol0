@@ -84,6 +84,11 @@ each gaining exactly those characters: `visacentral.com/amex`, `866-529-6553` an
 `www.adobe.com/products/acrobat/readstep.html`. The text layer another program left in
 the PDF has the same.
 
+**2026-12-29, later: one space for each font** (`spacing` in tools/read-core.mjs). The transcripts of six entries changed, in their spaces
+only: letter for letter they are the same, and no word of a sentence is joined or cut. `courier_1` 39 lines, `report` 6 (`attorneys  for  the` → `attorneys for the`),
+`courier_2` 3 (`To:BorisNikolic` → `To: Boris Nikolic`), `nimbusrom` 4, `email` 1 (`> IDI3…`, one row more is space-exact against its truth: 663), `fbimemo` 311,
+nearly all of them its leaders and table columns.
+
 **2026-12-29: a □ has the pixels of all it stands for** ([LAWS §13](../../docs/LAWS.md#13-a-band-is-rows-a-baseline-is-a-cells)). One entry
 changed: `fbimemo` 48,569 glyphs → 48,754, 3,027 □ → 2,918. Table cells on seven pages (9, 20 to 23, 25, 26), every one held to the page: `E  STEIN` →
 `Jeffrey Edward` / `EPSTEIN`, `New    ork, N` → `New York, NY`, `ank` / `Trus` → `Deutsche Bank` / `Trust Company` / `Americas/`, account numbers

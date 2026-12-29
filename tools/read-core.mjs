@@ -224,9 +224,16 @@ export function loadSets(specs, { matchcols = 0, union = false } = {}) {
 }
 
 // ---------------- spaces from measured gaps ----------------
+// A line whose gaps are all alike has one space in each, however wide: justified text (the app's rule too, blindocr.js
+// lineEntries). Up to three spaces wide; beyond that they are the columns of a table.
 export function withSpaces(L, spaceAdv) {
   let out = '', flags = 0;
-  const boxes = L.boxes ?? [];
+  const boxes = L.boxes ?? [], gaps = [];
+  for (let i = 1; i < L.glyphs.length; i++) {
+    const gap = L.glyphs[i].pen - L.glyphs[i - 1].pen - L.glyphs[i - 1].adv;
+    if (gap > 0.55 * spaceAdv && !Engine.boxBetween(boxes, L.glyphs[i - 1], L.glyphs[i])) gaps.push(gap);
+  }
+  const widest = Math.max(...gaps), even = gaps.length > 1 && widest - Math.min(...gaps) <= 0.7 && widest <= 3 * spaceAdv;
   for (let i = 0; i < L.glyphs.length; i++) {
     if (i) {
       const a = L.glyphs[i - 1].pen + L.glyphs[i - 1].adv, b = L.glyphs[i].pen;
@@ -234,9 +241,9 @@ export function withSpaces(L, spaceAdv) {
       if (Engine.boxBetween(boxes, L.glyphs[i - 1], L.glyphs[i])) {
         out += ' ';                                         // gap spans a redaction box:
       } else if (spaceAdv && gap > 0.55 * spaceAdv) {       // measured spaces meaningless
-        const n = Math.max(1, Math.round(gap / spaceAdv));
+        const n = even ? 1 : Math.max(1, Math.round(gap / spaceAdv));
         out += ' '.repeat(n);
-        if (Math.abs(gap - n * spaceAdv) > 0.75) flags++;   // narrow/odd space
+        if (!even && Math.abs(gap - n * spaceAdv) > 0.75) flags++;   // narrow/odd space
       }
     }
     const ch = L.glyphs[i].ch;
@@ -245,15 +252,20 @@ export function withSpaces(L, spaceAdv) {
   return { text: out, oddGaps: flags };
 }
 
-// One space for the page, from the gaps of all its lines. What the lookup's second look adds (L.inks)
-// is often small print, and its narrow gaps made every space above it two (`Andrew  Farkas`): so the
-// page keeps the space it had before that look (lines.spaceAdv, lookup.js), and an added line has the
-// one its own font shows on the page, or else the page's.
+// One space for each font of the page, from the gaps of its own lines, as the app has it (blindocr.js readPage). One for the
+// whole page is that of its narrowest print: a 13-px Courier body under a Times header has 7.8 px and not 4, and every
+// space of it was written twice, on one certified line in twenty (2026-12-29).
+//
+// A set holds no space glyph. What it says is a quarter em, or the common advance of a fixed-width face, and what is
+// measured counts only near that: Calibri has 0.90 of it, Verdana 1.41. Justified text or small print beside it does not.
+const plainSpace = L => {
+  const set = L.set?.parts?.find(s => s.name === L.font) ?? L.set, of = ch => (set?.byPhy?.get(0) ?? []).find(g => g.ch === ch), i = of('i'), m = of('m');
+  return i && m && i.adv === m.adv ? i.adv : (set?.sizePx ?? 0) / 4;
+};
 export function spacing(lines) {
-  const spaceAdv = lines.spaceAdv !== undefined ? lines.spaceAdv ?? Engine.spaceCalib(lines) : Engine.spaceCalib(lines), own = new Map();
+  const spaceAdv = Engine.spaceCalib(lines), own = new Map();
   const spaceOf = L => {
-    if (!L.inks) return spaceAdv;
-    if (!own.has(L.font)) own.set(L.font, Engine.spaceCalib(lines.filter(M => M.inks && M.font === L.font)) ?? spaceAdv);
+    if (!own.has(L.font)) { const q = plainSpace(L), c = Engine.spaceCalib(lines.filter(M => M.font === L.font)); own.set(L.font, !(q > 0) ? c ?? spaceAdv : c > 0.8 * q && c < 1.6 * q ? c : q); }
     return own.get(L.font);
   };
   return { spaceAdv, spaceOf };

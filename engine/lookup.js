@@ -615,7 +615,7 @@
      * proven elsewhere, or stays open.
      */
     async function otherLook() {
-      const old = bands.map((_, i) => linesOf(i)), spaceAdv = Engine.spaceCalib(old.flat()), look = Engine.otherInks(page, det, quant, bands.filter((_, i) => old[i].some(open)), old.flat());
+      const old = bands.map((_, i) => linesOf(i)), look = Engine.otherInks(page, det, quant, bands.filter((_, i) => old[i].some(open)), old.flat());
       if (!look) return null;
       const t = now(), key = C => C.join(), rows = look.bands.map(([top, bot], k) => ({ top, bot, k, inks: look.groups.map((g, j) => ({ g, j })).filter(x => x.g.band === k), won: null }))
         .filter(r => r.inks.length).sort((a, b) => a.top - b.top);
@@ -623,9 +623,24 @@
       for (const r of rows) r.bands = bands.map((_, i) => i).filter(i => bands[i][0] < r.bot && bands[i][1] > r.top && old[i].some(open));
       for (const r of rows) for (const x of r.inks) x.tried = new Set();
       const proof = new Map(), certified = R => R.some(L => L.set) && !R.some(open), exact = R => R.some(L => L.set) && !R.some(L => open(L) && !L.passedOver);
-      const letters = (r, x) => r.won.lines.flatMap(L => (L.set && (L.clean || L.passedOver) ? L.glyphs.filter(g => g.exact >= PARAMS.smallInk && x.g.on(Math.floor(g.pen + g.adv / 2))) : []));
+      // The pen of a letter is that of most of its dark pixels: the tinted edge of a black letter makes a `pale` group too,
+      // and 112 black letters had proven the gray 84,84,84 (EFTA01140206). -1: of no pen looked at here, so black, or read before
+      const groupAt = new Map(); for (const r of rows) for (const x of r.inks) for (const i of x.g.px) groupAt.set(i, x.j);
+      const penOf = (L, g) => {
+        const votes = new Map(); inkOf(library(), page.w, L, g, (i, p) => { if (p < 128) { const j = groupAt.get(i) ?? -1; votes.set(j, (votes.get(j) ?? 0) + 1); } });
+        return [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? -1;
+      };
+      const letters = (r, x) => r.won.lines.flatMap(L => (L.set && (L.clean || L.passedOver) ? L.glyphs.filter(g => g.exact >= PARAMS.smallInk && penOf(L, g) === x.j) : []));
+      // An ink that no letter has for its pen needs no proof, if the pens of the letters give each of its pixels, or the
+      // redrawn palette step does (L.redrawn): black letters some of whose grays wear a tint, neutral edges of coloured ones
+      const noPen = (r, x) => r.won.lines.every(L => !L.set || L.glyphs.every(g => {
+        const j = penOf(L, g), C = j < 0 ? look.black : r.inks.find(q => q.j === j)?.pen; let ok = j !== x.j && !!C;
+        if (ok) inkOf(library(), page.w, L, g, (i, p) => { if (ok && groupAt.get(i) === x.j && !L.redrawn?.has(i) && !look.gives(C, i, p)) ok = false; });
+        return ok;
+      }));
       const isProven = (x, C) => (proof.get(key(C))?.n ?? 0) >= lim.penProof && proof.get(key(C)).kinds.size >= 3;
-      const sure = r => certified(r.won?.lines ?? []) && r.inks.every(x => x.g.own.has(key(x.pen)) || isProven(x, x.pen));
+      const stands = r => r.inks.every(x => x.g.own.has(key(x.pen)) || isProven(x, x.pen) || noPen(r, x));
+      const sure = r => certified(r.won?.lines ?? []) && stands(r);
       const count = () => { proof.clear(); for (const r of rows) if (exact(r.won?.lines ?? [])) for (const x of r.inks) { const p = proof.get(key(x.pen)) ?? { n: 0, kinds: new Set(), pen: x.pen }; for (const g of letters(r, x)) { p.n++; p.kinds.add(g.ch); } proof.set(key(x.pen), p); } };
       const fontsSeen = new Map(); let reads = 0;
       // (such a line is open, but its letters are exact in their pen all the same: they go on proving it)
@@ -643,8 +658,12 @@
           // (text under a line drawn through it is not transcribed, and here nothing else would say so)
           for (const L of lines) if (L.struck) { L.residual += L.struck.length; L.clean = false; }
           const others = [...old.flatMap((R, i) => (r.bands.includes(i) ? [] : R)), ...rows.flatMap(q => (q === r ? [] : q.won?.lines ?? [])), ...got.lines];
-          for (const L of lines) { L.inks = [...new Set(r.inks.map(x => key(x.next)))]; if (L.set && L.clean) passedOver(L, others); }
-          for (const L of lines) L.moved = leaned(p, L);
+          for (const L of lines) {
+            const its = new Set(L.glyphs.map(g => penOf(L, g)));
+            L.inks = [...new Set(r.inks.filter(x => !L.set || its.has(x.j)).map(x => key(x.next)))]; L.rowInks = r.inks.map(x => key(x.next));
+            if (L.set && L.clean) passedOver(L, others);
+          }
+          for (const L of lines) { L.redrawn = new Set((L.moved ?? []).map(m => m[1] * page.w + m[0])); L.moved = leaned(p, L); }
           const w = worthOf(lines);
           if (!r.won || certified(lines) || w > r.won.worth) { r.won = { lines, worth: certified(lines) ? Infinity : w, loose: propose }; for (const x of r.inks) x.pen = x.next; }
           // an ink all of whose columns are letters without a □ has its pen; the others try another
@@ -677,8 +696,8 @@
       // wait until a pen is proven on the page (a page with few rows is asked at once). A second pen brought 76 rows more, a third 3:
       // that one is for a pen proven meanwhile.
       const anyProven = () => [...proof.values()].some(p => p.n >= lim.penProof && p.kinds.size >= 3);
-      for (let n = 0; n <= lim.penRounds; n++) {
-        const todo = rows.filter(r => !sure(r) && (rows.length <= 4 || r.inks.every(x => x.g.shown) || anyProven()) && next(r) > ((r.looks ?? 0) < lim.penRounds ? 0 : 1));
+      for (let n = 0; n <= lim.penRounds + 1; n++) {
+        const todo = rows.filter(r => !sure(r) && (rows.length <= 4 || r.inks.every(x => x.g.shown) || anyProven()) && next(r) > ((r.looks ?? 0) < lim.penRounds + (r.inks.some(x => x.g.byBlack) ? 1 : 0) ? 0 : 1));
         if (!todo.length) break;
         for (const r of todo) r.looks = (r.looks ?? 0) + 1;
         await round(todo, false);
@@ -686,12 +705,20 @@
       // the loose look: with the pens that read most, and once more where it has proven one since.
       // For coloured rows, and gray ones that read but for a sign in five: a gray is moved by one
       // level at most, and with more □ than that the font is another
-      for (let n = 0; quant && n < 2; n++) {
+      // (a row that reads but for a few signs is asked a third time, through the next pen: the one the strict scan
+      // read most with is not always the one the redrawing proves)
+      for (let n = 0; quant && n < 3; n++) {
         const todo = rows.filter(r => {
-          if (!r.won || certified(r.won.lines) || !(r.inks.some(x => x.g.kind !== 'gray') || r.won.lines.reduce((n, L) => n + (L.set ? L.glyphs.length - 4 * L.fails.length : -8), 0) > 0)) return false;
-          for (const x of r.inks) x.next = right(x) ? x.pen : proven(x)[0] ?? x.pen;
-          const as = r.inks.map(x => key(x.next)).join(' '); if ((r.loosely ??= []).includes(as)) return false;
-          return r.loosely.push(as);
+          if (!r.won || (n ? sure(r) : certified(r.won.lines)) || !(r.inks.some(x => x.g.kind !== 'gray') || r.won.lines.reduce((n, L) => n + (L.set ? L.glyphs.length - 4 * L.fails.length : -8), 0) > 0)) return false;
+          // first the pens that read most; then, for a row that reads but for a few signs, the next choice of pens not tried
+          const near = n > 0 && r.won.lines.some(L => L.set) && r.won.lines.every(L => !L.set || L.glyphs.length > L.fails.length);
+          const lists = r.inks.map(x => (right(x) && (!near || r.inks.length > 1) ? [x.pen]
+            : [...proven(x).slice(0, 1), x.pen, ...(near ? [...r.inks.map(q => q.pen).filter(C => x.g.can(C)), ...x.g.pens.slice(0, 3)] : [])].filter((C, i, A) => A.findIndex(D => key(D) === key(C)) === i)));
+          let all = [[]]; for (const l of lists.slice(0, 4)) all = all.flatMap(a => l.map((C, i) => [...a, [C, i]]));
+          const next = all.sort((a, b) => a.reduce((m, q) => m + q[1], 0) - b.reduce((m, q) => m + q[1], 0)).find((a, i) => (near || !i) && !(r.loosely ??= []).includes(a.map(q => key(q[0])).join(' ')));
+          if (!next) return false;
+          r.inks.forEach((x, k) => { x.next = next[k]?.[0] ?? lists[k][0]; });
+          return r.loosely.push(next.map(q => key(q[0])).join(' '));
         });
         if (!todo.length) break;
         await round(todo, true);
@@ -703,16 +730,16 @@
         const mine = r.bands, was = mine.flatMap(i => old[i]);
         const whole = certified(r.won.lines);
         // (nor does a clean line of a row with others open stand on a pen nobody has proven)
-        if (!whole && !r.inks.every(x => x.g.own.has(key(x.pen)) || isProven(x, x.pen)) && r.won.lines.some(L => L.set && L.clean)) continue;
+        if (!whole && !stands(r) && r.won.lines.some(L => L.set && L.clean)) continue;
         if (whole ? !sure(r) || !keepsClean(was, r.won.lines) : !(r.won.lines.some(L => L.set) && worthOf(r.won.lines) > worthOf(was) && keepsClean(was, r.won.lines))) continue;
-        for (const i of mine) old[i] = [];
+        for (const i of mine) old[i] = whole ? [] : notMet(old[i], r.won.lines);
         taken.push(r);
       }
       const lines = old.flat();
       for (const r of taken) for (const L of r.won.lines) { const at = lines.findIndex(M => M.top > L.top); lines.splice(at < 0 ? lines.length : at, 0, L); }
       // the last word on every line: against the text as it leaves here
       for (const L of lines) if (L.set && L.inks && L.clean) passedOver(L, lines);
-      return { lines, spaceAdv, rows: rows.length, taken: taken.length, whole: taken.filter(r => certified(r.won.lines)).length, reads, ms: now() - t,
+      return { lines, rows: rows.length, taken: taken.length, whole: taken.filter(r => certified(r.won.lines)).length, reads, ms: now() - t,
         by: taken.map(r => ({ top: r.top, bot: r.bot, whole: certified(r.won.lines), loose: r.won.loose, inks: r.inks.map(x => [x.g.kind, key(x.pen)]) })), fonts: [...fontsSeen].sort((a, b) => b[1] - a[1]).map(f => f[0]),
         pens: [...proof.values()].map(p => [key(p.pen), p.n, p.kinds.size]) };
     }
@@ -779,7 +806,7 @@
     const inks = opts.inks === false || found.levels < lim.minLevels ? null : await otherLook();
     if (inks) read = inks.lines;
     const t6 = now();
-    const lines = Object.assign(Engine.withWiped(read, Engine.wipedRows(page, det, read)), inks ? { spaceAdv: inks.spaceAdv } : {});   // colour no pen explains is an open row too
+    const lines = Engine.withWiped(read, Engine.wipedRows(page, det, read));   // colour no pen explains is an open row too
     const shortlist = fonts.flatMap(f => [f.set, ...lines.some(L => f.twins?.includes(L.font) || L.glyphs.some(g => f.twins?.includes(g.src))) ? f.twins : []]).map(opts.sets);
     const mixed = shortlist.length ? twins(shortlist, quant) : null;
     // a search cut short proves nothing about a row nobody read: neither that the font is unknown nor that none reads it
@@ -849,7 +876,7 @@
    */
   const uncovered = (tiers, page, L, all, mask, rims) => {
     const { w, h, rgb } = page, inkAt = rgb ? i => 255 - Math.min(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]) : i => 255 - page.gray[i];
-    const full = Math.min(255, ...(L.inks ?? []).map(c => Math.max(24, 255 - Math.min(...c.split(',').map(Number))))), least = Math.max(11, 0.08 * full);
+    const full = Math.min(255, ...(L.rowInks ?? L.inks ?? []).map(c => Math.max(24, 255 - Math.min(...c.split(',').map(Number))))), least = Math.max(11, 0.08 * full);
     const last = L.glyphs[L.glyphs.length - 1], from = Math.max(0, Math.floor(L.glyphs[0].pen) - 12), to = Math.min(w, Math.ceil(last.pen + last.adv) + 12), on = new Set(), bare = new Set(); let sum = 0, top = L.baseline;
     for (const M of all) if (M.set && Math.abs(M.baseline - L.baseline) < 40) for (const g of M.glyphs) inkOf(tiers, w, M, g, i => { on.add(i); if (M === L) top = Math.min(top, Math.floor(i / w)); });
     for (const M of all) if (M !== L) for (const c of M.fails) for (const k of M.failPix?.get(c) ?? []) on.add((k & 0xffff) * w + (k >> 16));      // (another line's □: said already)
@@ -867,6 +894,12 @@
       else for (const i of px) sum += inkAt(i) / full;
     }
     return sum;
+  };
+  // Of a band's old lines those with letters that a new reading of part of it does not meet: another column, on its own
+  // baseline. They stay: `4 photos` and `View Profile` were read, and gone with the row beside them (EFTA00701921)
+  const notMet = (was, now) => {
+    const end = L => L.glyphs[L.glyphs.length - 1].pen;
+    return was.filter(L => L.set && L.glyphs.length && !now.some(M => M.set && M.glyphs.length && Math.abs(M.baseline - L.baseline) < 8 && M.glyphs[0].pen <= end(L) + 4 && end(M) + 4 >= L.glyphs[0].pen));
   };
   const underBar = (tiers, mask, w, L, g) => { let under = false; inkOf(tiers, w, L, g, i => { if (mask[i] === 2) under = true; }); return under; };
   /**
@@ -945,7 +978,7 @@
 
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-  const api = { PARAMS, LIMITS, chooseTiles, buildChunk, pack, unpack, joinChunks, project, grayLevels, scan, nominate, poolsOf, worthOf, readPage, rivalsAtBar, uncovered, rowOf };
+  const api = { PARAMS, LIMITS, chooseTiles, buildChunk, pack, unpack, joinChunks, project, grayLevels, scan, nominate, poolsOf, worthOf, readPage, rivalsAtBar, uncovered, notMet, rowOf };
   if (node) module.exports = api;
   else root.OCRLookup = api;
 })(typeof self !== 'undefined' ? self : this);

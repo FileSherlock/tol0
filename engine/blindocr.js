@@ -440,6 +440,11 @@
   // (cross-page baseline hints); it is scoped per pass config here so a
   // hint can never carry one pass's machinery (a union pool, a palette
   // read) into a stricter pass and weaken its certificate label.
+  //
+  // What a rung leaves unread: its □s, and one more for a row nobody read. A row of colour that was taken off
+  // is not counted: no rung brings it back, so on a page that has one no rung would be good enough to stop at,
+  // and a tolerant one could win over a full exact read (EFTA00320308 p21: 7 rungs for 1).
+  const unreadIn = lines => lines.reduce((n, L) => n + (L.wiped ? 0 : L.fails.length + (!L.set && !L.fragOnly ? 1 : 0)), 0);
   async function readPageAuto(page, sets, opts) {
     const key = p => `${p.tol}|${p.quant ? 1 : 0}|${p.union ? 1 : 0}`;
     const hint = opts?.passHint;
@@ -466,8 +471,7 @@
         quant: pass.quant, union: !local && pass.union, formFields: local && pass.union, carry,
         progress: opts?.progress && ((d, t) => opts.progress(pass, d, t)) });
       if (opts?.onPass) opts.onPass(pass, r, Date.now() - t0);
-      const fails = r.lines.reduce((s, L) => s + L.fails.length, 0) +
-        r.lines.filter(L => !L.set && !L.fragOnly && !L.wiped).length;   // (a wiped row is open on every rung)
+      const fails = unreadIn(r.lines);
       const glyphs = r.lines.reduce((s, L) => s + L.glyphs.length, 0);
       return { res: r, pass, fails, glyphs };
     }
@@ -506,7 +510,7 @@
     return { res: best.res, pass: best.pass };
   }
 
-  const api = { loadSets, readPage, readPageAuto, blindPasses, passLabel, boxBetween: Engine.boxBetween,
+  const api = { loadSets, readPage, readPageAuto, unreadIn, blindPasses, passLabel, boxBetween: Engine.boxBetween,
     detectObjects: Engine.detectObjects, findBands: Engine.findBands,
     scanLine: Engine.scanLine, whitenColored, quantMap: Engine.quantMap, snapConverted: Engine.snapConverted,
     unionSets: Engine.unionSets, parseBundleDir, materializeSet };

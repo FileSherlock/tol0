@@ -105,6 +105,13 @@ export function runPool({ jobPath, config = {}, items, workers = availableParall
     try { if (nice) setPriority(child.pid, nice); } catch {}
     const w = { child, inflight: [], taken: 0, ready: false, timer: null, startedItemAt: 0, retiring: false, dead: false, timedOut: false };
     live.add(w);
+    // What is said to a worker that has just gone (`write EPIPE`: one over its memory ceiling leaves by itself) is lost, and
+    // its exit settles what it held. Unheard, the error ended the whole run (EFTA00524160). One that never started has no exit.
+    child.on('error', e => {
+      if (child.pid !== undefined || w.dead) return;
+      failed ??= e; w.dead = true; live.delete(w);
+      if (!live.size) finish(); else for (const o of live) retire(o);
+    });
     child.on('message', m => {
       if (m.type === 'ready') { w.ready = true; feed(w); return; }
       if (m.type === 'fatal') { failed ??= new Error(`job failed to start: ${m.error}`); retire(w); return; }

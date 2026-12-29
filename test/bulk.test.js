@@ -136,6 +136,25 @@ test('pool: a worker is replaced after recycleAfter documents', async () => {
   rmSync(dir, { recursive: true });
 });
 
+test('pool: a worker that is gone when it is told to go does not end the run', async () => {
+  // over its ceiling it leaves by itself after its answer, and a huge document's worker is told to go: `write EPIPE`
+  const { runPool } = await import('../tools/bulk/pool.mjs');
+  const dir = tmp(), jobPath = join(dir, 'toy.mjs');
+  writeFileSync(jobPath, TOY);
+  const wait = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const tot = await runPool({ jobPath, items: Array.from({ length: 3 }, (_, i) => ({ name: 'n' + i, big: true })), workers: 1, maxRssMB: 1, onResult: () => wait(300) });
+  assert.deepStrictEqual([tot.ok, tot.crash], [3, 0]);
+  rmSync(dir, { recursive: true });
+});
+
+test('a page is blank only if there is nothing on it: gray text is read', async () => {
+  const { classOf } = await import('../tools/bulk/classify.mjs'), page = more => ({ n: 1, img: [816, 1056], bg: 255, white: 0.98, levels: 40, ink: [30, 30, 700, 900], ...more });
+  assert.strictEqual(classOf(page()), 'rendered');
+  assert.strictEqual(classOf(page({ ink: null })), 'rendered', '16 lines in #808080, none of it darker than 128 (EFTA00758293 p3)');
+  assert.strictEqual(classOf(page({ ink: null, white: 1, levels: 2 })), 'rendered', 'a share rounded to 1 hides 500 pixels');
+  assert.strictEqual(classOf(page({ ink: null, white: 1, levels: 1 })), 'blank');
+});
+
 test('sink: parts rotate and gzip, the index is the resume list, the last record of a name wins', async () => {
   const { openSink, readRecords } = await import('../tools/bulk/sink.mjs');
   const dir = tmp();

@@ -862,7 +862,10 @@ them again. So nothing that is read can change. On these rows:
 
 **A pen has to be proven.** With the pen free, a dot or a dash fits some gray by itself. A pen counts once
 the lines certified with it hold three letters of three kinds, anywhere on the page. `G` alone on its row is certified if a
-sentence elsewhere has proven its gray, and stays open if not.
+sentence elsewhere has proven its gray, and stays open if not. A letter counts for the pen that most of its dark pixels have
+(2026-12-29). Before, one pixel in its middle column was enough: the tinted edges of black letters made a group too, and 112 black
+letters had proven the gray 84,84,84 (EFTA01140206 p1). A group that no letter has for its pen needs none, if the pens of the letters it
+lies under give each of its pixels, or the redrawn palette step does; and it is not named.
 
 **A wrong pen reads nothing.** 705 gray rows read again: with the right pens 705 certified, with their pens 1, 2, 3, 8, 20 and 40 levels
 off, up and down, 0 of 8,460.
