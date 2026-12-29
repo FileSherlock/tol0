@@ -140,7 +140,7 @@ something wrong. Only the `calibri` pool needs them.
 ## The lookup's own sizes
 
 `node tools/lookup-sizes.mjs` draws Arial, Times New Roman, Verdana, Calibri and
-Georgia, four styles each, at 20 sizes from your own fonts: 364 sets the registry
+Georgia, four styles each, at 23 sizes from your own fonts: 424 sets the registry
 does not have. They are for the font lookup only (`engine/lookup.js`, which asks
 them about rows its first tier leaves open) and lie in
 `assets/glyphs/lookup/sizes/`, not in `glyphs.bin`. The app, the bulk reader and

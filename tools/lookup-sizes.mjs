@@ -49,8 +49,9 @@ export const FAMILIES = {
 const pt = (...n) => n.map(p => p * 4 / 3), span = (a, b, step = 1) => Array.from({ length: Math.round((b - a) / step) + 1 }, (_, i) => a + i * step);
 
 // Every size a page at 96 dpi can reasonably be set in: half points to 14, whole
-// ones and the usual headings above, whole pixels.
-const ALL = [...pt(...span(6, 14, .5), 15, 16, 17, 18, 20, 22, 24), ...span(8, 24), 26, 28, 30, 32];
+// ones and the usual headings above, whole pixels, and what a mail gets that asks for a
+// part of 16 px: .7, .8, .83 (`small`), .85, .9, 1.1, 1.17 (h3) and 1.2 em.
+const ALL = [...pt(...span(6, 14, .5), 15, 16, 17, 18, 20, 22, 24), ...span(8, 24), 26, 28, 30, 32, ...[.7, .8, .83, .85, .9, 1.1, 1.17, 1.2].map(em => 16 * em)];
 export const WIDE = Object.fromEntries(Object.keys(FAMILIES).map(f => [f, ALL]));
 
 // The sizes kept: whole points from 6 to 14, 16 and 18; whole pixels from 10 to
@@ -61,7 +62,11 @@ export const WIDE = Object.fromEntries(Object.keys(FAMILIES).map(f => [f, ALL]))
 // on one half of the 1,500, 20 sizes cover 95 % of the documents of the other.
 // Every family gets the whole row in all four styles: which of them a size turns
 // up in is chance, most sets read one document of 1,500.
-const KEPT = [...pt(...span(6, 14), 16, 18), ...span(10, 20)];
+// And three that phones and mail programs ask for, 9, 12.8 and 13.6 px (2026-12-28), once gray and
+// small rows were read through their own pens: of 5,159 documents 5, 13 and 3 have a line in them that
+// nothing else reads, `Sent from my Samsung device` and `Original message`. Not only Times: Arial,
+// Verdana and the bold italic too. Of the other candidates only 32 px came to more than five, in headings.
+const KEPT = [...pt(...span(6, 14), 16, 18), ...span(10, 20), 9, 12.8, 13.6];
 export const ROWS = Object.fromEntries(Object.keys(FAMILIES).map(f => [f, KEPT]));
 
 const em64 = px => Math.trunc(px * 64 + 1e-6);
