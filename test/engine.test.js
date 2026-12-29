@@ -2275,6 +2275,19 @@ test('withAccount: a □ of the next row beside a letter of this one opens it to
   assert.strictEqual(pair([20, 26, 32], px(22, 33, 30, 10))[1], true, 'below it');
 });
 
+test('withAccount: a box taken over by a cell, white paper as a dotted line, a one-pixel full stop, a row nobody read', () => {
+  const set = { ...abcSet(), sizePx: 12 }, H = 60, say = (ink, more = {}, rest = []) => { const page = makePage(200, H), L = { ...soloLine(set, [at('A', 20), at('B', 26), at('C', 60)], 30), ...more }; drawWord(page, set, 'ABC', [20, 26, 60], 30);
+    for (const [x, y, v] of ink) page.gray[y * 200 + x] = v; const o = E.withAccount(page, [L, ...rest], []); return [L.clean, L.unsaid ?? null, o.length - 1 - rest.length]; };
+  const px = [[34, 28, 0], [35, 28, 0], [34, 29, 0], [35, 29, 0]], key = px.map(([x, y]) => x << 16 | y);
+  // `failPix` keeps a □ the line no longer has: another line took it over, and what that one forgives has to be said here
+  assert.deepStrictEqual(say(px, { failPix: new Map([[34, key]]) }), [false, [34], 0], 'given up');
+  // one black pixel alone was the start of a dotted line over white paper, `Article 1` for `Article 1.` (EFTA00684460)
+  assert.deepStrictEqual(say([[34, 29, 0], [35, 29, 90], [34, 28, 200]]), [false, [34], 0], 'its full stop');
+  // a full stop of one dark pixel, as in 63 sets of 551; under the line and far from it that is a crumb
+  assert.deepStrictEqual(say([[34, 29, 0]]), [false, [34], 0], 'one pixel'); assert.deepStrictEqual(say([[34, 40, 0]]), [true, null, 0], 'a crumb');
+  assert.deepStrictEqual(say(px, {}, [{ set: null, glyphs: [], top: 26, bot: 32, fails: [34], residual: 0, fragOnly: false }]), [false, [34], 0], 'an unread row says it, and the line round it lacks it');
+});
+
 test('withAccount: a crumb beside a □ is no row of its own, further off it is', () => {
   const set = { ...abcSet(), sizePx: 12 }, block = Array.from({ length: 16 }, (_, k) => (60 + k % 4) << 16 | (26 + (k >> 2)));
   const rows = x => { const page = makePage(200, 60), L = { ...soloLine(set, [at('A', 110)], 30), fails: [60], failPix: new Map([[60, block]]), clean: false }, M = soloLine(set, [at('B', 20)], 55); drawWord(page, set, 'A', [110], 30); drawWord(page, set, 'B', [20], 55);

@@ -263,7 +263,8 @@ export function withSpaces(L, spaceAdv) {
   return { text: out, oddGaps: flags };
 }
 
-// One space for each font of the page, from the gaps of its own lines, as the app has it (blindocr.js readPage). One for the
+// One space for each font of the page, from the gaps of its own lines. (The app has a simpler rule of its own, one for each set and
+// the line's own median: blindocr.js readPage and lineEntries.) One for the
 // whole page is that of its narrowest print: a 13-px Courier body under a Times header has 7.8 px and not 4, and every
 // space of it was written twice, on one certified line in twenty (2026-12-29).
 //

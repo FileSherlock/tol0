@@ -4086,7 +4086,8 @@
         const x0 = Math.floor(q.pen) + g.dx, y0 = L.baseline + g.dy;
         for (let k = 0; k < g.inkC.length; k++) { const x = x0 + g.inkC[k], y = y0 + g.inkR[k]; if (x >= 0 && x < w && y >= 0 && y < h) by[y * w + x] = 1; }
       }
-      for (const px of L.failPix?.values() ?? []) for (const k of px) { by[(k & 0xffff) * w + (k >> 16)] = 1; (marks ??= new Uint8Array(N))[(k & 0xffff) * w + (k >> 16)] = 1; }
+      // (a □ still open: `failPix` keeps those a cell has taken over as well, and what the cell forgives nobody says)
+      for (const c of L.fails) for (const k of L.failPix?.get(c) ?? []) { by[(k & 0xffff) * w + (k >> 16)] = 1; (marks ??= new Uint8Array(N))[(k & 0xffff) * w + (k >> 16)] = 1; }
     }
     let open = 0;                                      // most pages are done here: every pixel is a letter's
     for (let y = 0, i = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, i++, o += 3) {
@@ -4122,8 +4123,8 @@
         if (by[s] === 1 || by[s] === 2 || ink[s] <= FAINT) { a++; continue; }
         let b = a, own = 0, last = a;
         for (; b < len; b++) { const i = start + b * step; if (by[i] === 1 || by[i] === 2) continue; if (ink[i] <= FAINT || !(alike(col[i], col[start + last * step]) || alike(col[i], col[s]))) break; own++; last = b; }
-        // (a dotted line: single pixels of one colour with one pixel of paper between)
-        if (last === a) for (let k = a + 2; k < len && col[start + k * step] === col[s] && ink[start + (k - 1) * step] <= FAINT; k += 2) { last = k; own += 2; }
+        // (a dotted line: single pixels of one colour with one pixel of paper between. White paper has colour 0 here, as black has)
+        if (last === a) for (let k = a + 2; k < len && ink[start + k * step] > FAINT && col[start + k * step] === col[s] && ink[start + (k - 1) * step] <= FAINT; k += 2) { last = k; own += 2; }
         if (last - a >= 15 && own >= 8) found.push([a, last, s]); else (bits ??= []).push([a, last, s, own]);
         a = last + 1;
       }
@@ -4250,10 +4251,12 @@
       if (near.some(q => { const d = dark(M, q), has = new Set(d); return d.length > own.length && own.every(i => has.has(i)); })) { open(L, Math.floor(g.pen), own.length / 2); break; }
     }
     for (const q of pieces ?? []) {
-      // a full stop in a pale gray is little ink beside black: at least a pixel of the piece's own darkest colour, and a quarter of a black one
-      if (q.ink * 255 < 1.25 * q.dark || q.ink < 0.25) continue;
+      // a full stop in a pale gray is little ink beside black: a quarter of a black pixel, and more than one pixel of the piece's own
+      // darkest colour. But in 63 of 551 sets a full stop is one dark pixel with next to nothing round it, so among a line's letters one is enough
+      if (q.ink < 0.25) continue;
+      if (q.ink * 255 < 1.25 * q.dark && !lines.some(L => L.set && L.glyphs.length && q.y1 < L.baseline && q.y0 >= L.baseline - 0.8 * L.set.sizePx && q.x1 >= L.glyphs[0].pen - 12 && q.x0 <= L.glyphs[L.glyphs.length - 1].pen + L.glyphs[L.glyphs.length - 1].adv + 12)) continue;
       if (lines.some(L => !L.set && !L.fragOnly && q.y1 >= L.top && q.y0 < L.bot)) {      // (an unread row says it, but not for a line whose letters stand round it)
-        const L = lines.find(L => L.set && L.clean && onRows(L, [q.y0, q.y1]) && inside(L, q.x0, q.x1)); if (L && !q.tip && !L.frags?.some(f => f >= q.x0 - 4 && f <= q.x1 + 4)) open(L, q.x0, q.ink);
+        const L = lines.find(L => L.set && L.clean && onRows(L, [q.y0, q.y1]) && L.glyphs.length > 1 && q.x0 >= L.glyphs[0].pen && q.x1 <= L.glyphs[L.glyphs.length - 1].pen); if (L && !q.tip && !L.frags?.some(f => f >= q.x0 - 4 && f <= q.x1 + 4)) open(L, q.x0, q.ink);
         continue;
       }
       const tall = q.y1 - q.y0 + 1, up = L => Math.ceil(0.8 * L.set.sizePx), down = L => Math.ceil(0.25 * L.set.sizePx);
