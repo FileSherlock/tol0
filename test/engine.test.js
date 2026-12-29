@@ -1968,7 +1968,7 @@ test('missingPictures: a coloured letter that touches the icon is read, and wipe
   assert.strictEqual(await clean(lost(84, 8, 100, 50)), true, 'a logo 42 px tall');
 });
 
-test('readPage: a row whose colour no pen explains is an open row, a thin rule, a logo and a bar\'s rest are not', async () => {
+test('readPage: a row whose colour no pen explains is an open row, a thin rule and a bar\'s rest are not, and a logo is said', async () => {
   const { pageFromRecord } = await import('../tools/read-core.mjs');
   // EFTA00465885: `On Friday, … wrote:` in violet was taken off, and the page certified without it
   const W = 160, H = 120, set = abcSet(), glyphs = new Map(set.byPhy.get(0).map(g => [g.ch, g])), VIOLET = 0x705efa;
@@ -1989,7 +1989,7 @@ test('readPage: a row whose colour no pen explains is an open row, a thin rule, 
   assert.deepStrictEqual(await read(fill(70, 20, 80, 26, emoji)), ['ABCABC open'], 'near them it is the line that is open, once');
   // no text
   assert.deepStrictEqual(await read(fill(10, 60, 150, 61, 0x9080c0)), ['ABCABC'], 'a thin rule');
-  assert.deepStrictEqual(await read(fill(20, 50, 60, 90, emoji)), ['ABCABC'], 'a logo');
+  assert.deepStrictEqual(await read(fill(20, 50, 60, 90, emoji)), ['ABCABC', 'unread'], 'a logo is no text, but nothing explains it (the account)');
   assert.deepStrictEqual(await read(fill(20, 50, 110, 64, 0), fill(40, 64, 44, 66, emoji)), ['ABCABC'], 'the tail of a letter under a bar');
   assert.deepStrictEqual(await read(fill(20, 50, 110, 64, 0), fill(111, 60, 117, 61, x => (x % 2 ? 0x0000ed : 0xd08020))), ['ABCABC'], 'the end of an underline out of a bar');
   assert.deepStrictEqual(await read(fill(20, 50, 110, 64, 0), fill(111, 56, 119, 62, emoji)), ['ABCABC', 'wiped 56-62'], 'a sign out of a bar');
@@ -2216,4 +2216,123 @@ test('barShapes: a block of header bars is bars — separators are slots, line s
   const objects = [[40, 20, 180, 38], [196, 20, 330, 38], [30, 39, 150, 55], [168, 39, 300, 55], [60, 55, 320, 72]]
     .map(([x0, y0, x1, y1]) => ({ type: 'box', x0, y0, x1, y1 }));
   assert.deepStrictEqual(E.barShapes(page, objects).map(v => v.bar), [true, true, true, true, true]);
+});
+
+// ---- the account of a page's ink (LAWS §18) ----
+// Everything on the page that no letter of the lines covers is asked for: what the cleanup masks as well.
+const soloLine = (set, glyphs, baseline) => ({ set, phy: 0, baseline, glyphs, fails: [], frags: [], failPix: new Map(), residual: 0, clean: true, top: baseline - 5, bot: baseline });
+const at = (ch, pen) => ({ ch, pen, adv: 6 });
+
+test('account: letters, bars, lines and what hangs on a bar explain ink; a comma, a dash row and a colon do not', () => {
+  const set = abcSet(), W = 240, H = 90, page = makePage(W, H);
+  drawWord(page, set, 'ABCAB', [20, 26, 32, 38, 44], 30);
+  fillRect(page, 80, 14, 130, 32, 0); fillRect(page, 80, 32, 130, 33, 118);           // a bar with a soft row under it
+  fillRect(page, 95, 33, 98, 35, 60);                                                 // the tail of a letter under the bar
+  for (let x = 18; x < 52; x++) if (x < 30 || x > 33) page.gray[33 * W + x] = 0;      // an underline, left out round a descender,
+  page.gray[33 * W + 31] = 40; page.gray[33 * W + 52] = 140;                          // …its bit there, and its soft end
+  for (let x = 20; x < 60; x += 2) page.gray[60 * W + x] = 153;                       // a dotted line
+  const lines = [soloLine(set, [at('A', 20), at('B', 26), at('C', 32), at('A', 38), at('B', 44)], 30)];
+  const places = () => E.account(page, lines, []).filter(q => !q.tip).map(q => [q.x0, q.x1, q.y0, q.y1]);
+  assert.deepStrictEqual(places(), []);
+  assert.deepStrictEqual(E.account(page, lines, []).map(q => [q.x0, q.tip]), [[95, true]], 'the tail is given as a tip');
+  // a comma beside the letters, a colon 3 px from the bar, ten dashes that join: each is left, and only they
+  fillRect(page, 52, 28, 54, 32, 0);
+  for (const y of [22, 28]) fillRect(page, 134, y, 136, y + 2, 0);
+  for (let x = 20; x < 70; x++) page.gray[75 * W + x] = [209, 0, 0, 0, 239][x % 5];
+  const left = places();
+  assert.deepStrictEqual(left.filter(p => p[2] < 40), [[134, 135, 22, 23], [52, 53, 28, 31], [134, 135, 28, 29]]);
+  assert.strictEqual(left.filter(p => p[2] === 75).reduce((n, p) => n + p[1] - p[0] + 1, 0), 40, 'four pixels of each dash (the fifth is all but white)');
+  // one letter less: its own pixels are left. And what the objects name is explained
+  assert.deepStrictEqual(E.account(page, [soloLine(set, lines[0].glyphs.slice(0, 4), 30)], []).filter(q => q.x0 >= 44 && q.x1 < 50 && q.y1 < 32).length, 1);
+  assert.ok(!E.account(page, lines, [{ type: 'rule', name: 'underlined blank', x0: 52, x1: 54, y0: 28, y1: 32 }]).some(q => q.x0 === 52 && q.y0 === 28));
+  // coloured ink without its colours at hand: no account, and none is claimed
+  assert.strictEqual(E.account({ ...page, converted: new Uint8Array(W * H) }, lines, []), null);
+});
+
+test('account: a slash in the narrow gap between two bars is left, the soft sides of the bars are not', () => {
+  const set = abcSet(), W = 200, H = 60, page = makePage(W, H), lines = [soloLine(set, [at('A', 20)], 30)]; drawWord(page, set, 'A', [20], 30);
+  fillRect(page, 40, 15, 80, 33, 0); fillRect(page, 86, 15, 130, 33, 0); fillRect(page, 80, 15, 81, 33, 150); fillRect(page, 85, 15, 86, 33, 200);
+  assert.deepStrictEqual(E.account(page, lines, []), []);
+  for (let k = 0; k < 12; k++) page.gray[(30 - k) * W + 81 + (k >> 2)] = 20;
+  assert.strictEqual(E.account(page, lines, []).reduce((n, q) => n + q.px, 0), 12);
+});
+
+test('account: a bar explains its edge, a tinted panel no letter that stands on it', () => {
+  const set = abcSet(), W = 200, H = 60, text = v => { const page = makePage(W, H); fillRect(page, 20, 10, 180, 50, v); drawWord(page, set, 'ABCAB', [60, 66, 72, 78, 84], 30); return page; };
+  const page = text(225), L = soloLine(set, [60, 66, 72, 78, 84].map((p, k) => at('ABCAB'[k], p)), 30);
+  assert.deepStrictEqual(E.account(page, [L], []).filter(q => !q.tip), []);
+  assert.ok(E.account(page, [], []).filter(q => !q.tip).reduce((n, q) => n + q.ink, 0) > 30, 'nobody read them: they are left');
+});
+
+test('withAccount: a □ of the next row between two letters of this one opens it too', () => {
+  const set = abcSet(), W = 200, H = 60, px = (x0, y0) => [0, 1, 2].flatMap(y => [0, 1].map(x => (x0 + x) << 16 | (y0 + y)));
+  const pair = pens => { const page = makePage(W, H), L = soloLine(set, pens.map(p => at('A', p)), 30), M = { ...soloLine(set, [at('B', 120)], 36), fails: [33], failPix: new Map([[33, px(33, 28)]]), clean: false };
+    drawWord(page, set, 'AAA', pens, 30); drawWord(page, set, 'B', [120], 36); for (const k of px(33, 28)) page.gray[(k & 0xffff) * W + (k >> 16)] = 0; E.withAccount(page, [L, M], []); return [L.unsaid ?? null, L.clean, M.fails]; };
+  assert.deepStrictEqual(pair([20, 26, 38]), [[33], false, [33]], '`02, 2011`');
+  assert.deepStrictEqual(pair([20, 26, 90]), [null, true, [33]], 'in a wide gap it is the other column\'s');
+});
+
+test('withAccount: what is left opens its line or is an open row; letters and marks stay, an unread row has said it', () => {
+  const set = abcSet(), W = 240, H = 120, page = makePage(W, H), word = [at('A', 20), at('B', 26), at('C', 32)];
+  drawWord(page, set, 'ABC', [20, 26, 32], 30);
+  fillRect(page, 60, 27, 63, 30, 0);                                                  // on the line's rows
+  fillRect(page, 100, 60, 104, 64, 0); fillRect(page, 140, 62, 143, 66, 0);           // on no line's rows, two pieces of one row
+  fillRect(page, 30, 100, 34, 104, 0);                                                // on a row nobody read
+  const line = soloLine(set, word, 30), unread = { set: null, fragOnly: false, top: 98, bot: 106, glyphs: [], fails: [30], residual: 0 };
+  const out = E.withAccount(page, [line, unread], []);
+  assert.deepStrictEqual([line.unsaid, line.residual, line.clean, line.fails, line.glyphs], [[60], 9, false, [], word]);
+  assert.deepStrictEqual(out.map(L => [L.top, L.bot, !!L.unsaid]), [[25, 30, true], [60, 66, true], [98, 106, false]]);
+  assert.deepStrictEqual([out[1].set, out[1].fails, out[1].fragOnly], [null, [100], false]);
+  // asked twice it says the same, once
+  assert.deepStrictEqual(E.withAccount(page, [line, unread], []).length, 3); assert.deepStrictEqual([line.unsaid, line.residual], [[60], 9]);
+  // where no line is certified there is nothing to hold to account
+  assert.deepStrictEqual(E.withAccount(page, [{ ...soloLine(set, word, 30), fails: [50], clean: false }], []).length, 1);
+  // the tail of a hidden letter is named on its line, and costs nothing
+  const p2 = makePage(W, H); drawWord(p2, set, 'ABC', [20, 26, 32], 30); fillRect(p2, 60, 20, 110, 31, 0); fillRect(p2, 70, 31, 73, 34, 90);
+  const l2 = soloLine(set, word, 30); E.withAccount(p2, [l2], []); assert.deepStrictEqual([l2.frags, l2.residual, l2.clean], [[70], 0, true]);
+});
+
+test('detectObjects: a row of signs is no rule, a drawn, dotted or crossed line is one; a list of bullets is no dust', () => {
+  const W = 300, H = 120, rules = draw => { const p = makePage(W, H); draw(p, (y, f, x0 = 40, x1 = 120) => { for (let x = x0; x < x1; x++) p.gray[y * W + x] = f(x - x0); }); const { objects, mask } = E.detectObjects(p); return [objects.map(o => o.type), mask.reduce((n, v, i) => n + (v && p.gray[i] < 255 ? 1 : 0), 0)]; };
+  const dash = k => [209, 0, 0, 40, 239][k % 5], equals = k => (k % 9 === 8 ? 197 : 152), under = k => (k % 8 === 7 ? 145 : 119);
+  assert.deepStrictEqual(rules((p, row) => row(50, dash)), [[], 0], 'dashes');
+  assert.deepStrictEqual(rules((p, row) => { row(48, equals); row(51, equals); }), [[], 0], 'equals signs');
+  assert.deepStrictEqual(rules((p, row) => row(50, under)), [[], 0], 'underscores');
+  assert.deepStrictEqual(rules((p, row) => row(50, () => 0)), [['rule'], 80], 'a drawn line');
+  assert.deepStrictEqual(rules((p, row) => row(50, k => (k % 2 ? 255 : 153))), [['rule'], 40], 'a dotted line');
+  assert.deepStrictEqual(rules((p, row) => row(50, k => (k % 20 < 2 ? 60 : 0))), [['rule'], 80], 'letters cross it');
+  // five dots one under the other, 13 px apart; the same dots as a cloud
+  const dots = spots => rules(p => { for (const [x, y] of spots) fillRect(p, x, y, x + 3, y + 3, 0); fillRect(p, 200, 40, 204, 60, 0); })[1];
+  assert.strictEqual(dots([0, 1, 2, 3, 4].map(k => [24, 30 + 13 * k])), 0, 'a list');
+  assert.strictEqual(dots([[24, 30], [31, 38], [25, 47], [34, 55], [28, 64]]), 45, 'specks');
+});
+
+test('readPage: a row of underscores is read, though it lies all below its baseline', async () => {
+  const bar = makeGlyph('_', ['#######+', '+++++++~'], { dy: 2, adv: 8 }), set = makeSet('synth', [...abcSet().byPhy.get(0), bar]), page = makePage(160, 60);
+  drawWord(page, set, 'ABC', [10, 16, 22], 30); for (let k = 0; k < 8; k++) drawGlyph(page, bar, 40 + 8 * k, 30);
+  const { lines } = await E.readPage(page, [set], { tol: 0 });
+  assert.deepStrictEqual(lines.map(L => [L.baseline, L.glyphs.map(g => g.ch).join(''), L.clean]), [[30, 'ABC', true], [30, '________', true]]);
+});
+
+test('readPage: struck out is what the stroke covers by half, at the height of a stroke, and it costs the certificate', async () => {
+  const set = { ...abcSet(), sizePx: 10 }, W = 200, word = 'ABCABCABCABCABCABC', pens = [...word].map((_, i) => 10 + 6 * i);
+  const read = async draw => { const page = makePage(W, 60); drawWord(page, set, word, pens, 40); draw(page); return (await E.readPage(page, [set], { tol: 0 })).lines.filter(L => L.set).map(L => [L.baseline, L.glyphs.map(g => g.ch).join(''), !!L.struck, L.clean]); };
+  // the stroke begins two pixels into the eighth letter, of which it covers four of six, and ends one pixel into the last
+  const [line] = await read(p => fillRect(p, 54, 37, 113, 38, 0));
+  assert.deepStrictEqual(line, [40, 'ABCABCAC', true, false]);
+  // the underline of the row above stands a whole em over the baseline of small print: no stroke, though ink is above and below it
+  assert.deepStrictEqual(await read(p => { drawWord(p, set, word, pens, 27); fillRect(p, 8, 30, 120, 31, 0); }), [[27, word, false, true], [40, word, false, true]]);
+});
+
+test('readPage: a sign in the margin of a bar is not the rest of a hidden letter', async () => {
+  // `From:` was certified as `From` (EFTA00828545): in the margin of the bar, where the colon shows as on white paper, its cells
+  // counted as hidden. Two signs found by drawing some 3,500 at random; every pixel of them is in sight
+  for (const [pat, y0, y1] of [[['##.', '~~.', '#+.', '...', '+.#', '.#~', '.+.'], 26, 33], [['+~#.', '+~##', '+~#+', '....', '#~.#', '.~.#', '...#'], 27, 31]]) {
+    const w = pat[0].length, sign = makeGlyph(':', pat, { dy: -7, adv: w + 1 }), set = makeSet('synth', [...abcSet().byPhy.get(0), sign]), page = makePage(200, 70);
+    drawWord(page, set, 'ABC:', [10, 16, 22, 28], 34); fillRect(page, 29 + w, y0, 120, y1, 0);
+    for (let y = y0; y < y1; y++) page.gray[y * 200 + 28 + w] = (page.gray[y * 200 + 28 + w] * 200) >> 8;      // the bar's soft side
+    for (let x = 29 + w; x < 120; x++) page.gray[y1 * 200 + x] = (page.gray[y1 * 200 + x] * 200) >> 8;
+    const L = (await E.readPage(page, [set], { tol: 0 })).lines.find(l => l.baseline === 34), text = L.glyphs.map(g => g.ch).join('');
+    assert.ok(text === 'ABC:' || !L.clean, `${text}, ${L.clean ? 'certified' : 'open'}`);
+  }
 });

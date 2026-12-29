@@ -249,7 +249,21 @@ test('a row of colour taken off does not keep the app\'s ladder from stopping', 
   // it counted as a failure on every rung: 7 rungs instead of 1, and a tolerant one could win over a full exact read
   const ran = [], c = inInk([{ text: 'On Friday she wrote a letter', x: 30, y: 60, pen: VIOLET }, ...body3]), { res, pass } = await Blind.readPageAuto(c.page, [freeSet(ROMAN)], { onPass: p => ran.push(p) });
   assert.ok(res.lines.some(L => L.wiped), 'the row is said'); assert.strictEqual(ran.length, 1); assert.strictEqual(pass.tol, 0);
-  assert.strictEqual(Blind.unreadIn([{ set: null, wiped: true, fails: [30] }, { set: null, fails: [30] }, { set: {}, fails: [4, 9] }, { set: null, fragOnly: true, fails: [] }]), 4);
+  assert.strictEqual(Blind.unreadIn([{ set: null, wiped: true, fails: [30] }, { set: null, unsaid: true, fails: [30] }, { set: null, fails: [30] }, { set: {}, fails: [4, 9] }, { set: null, fragOnly: true, fails: [] }]), 4);
+});
+
+test('a picture nobody names is an open row, in the lookup and in the app, with a palette and with too many colours for one', async () => {
+  const line = body3[0], photo = colours => c => { for (let y = 100; y < 140; y++) for (let x = 300; x < 360; x++) c[y * 640 + x] = colours((x - 300) + 60 * (y - 100)); };
+  for (const [what, colours] of [['256 colours', k => pack([40 + k % 90, 120, 200 - k % 50])], ['more', k => pack([40 + k % 199, 60 + k % 97, 200 - k % 31])]]) {
+    const { px, page } = inInk([line]); photo(colours)(px);
+    const rgb = new Uint8Array(3 * px.length); px.forEach((c, i) => { rgb[3 * i] = c >> 16; rgb[3 * i + 1] = c >> 8 & 255; rgb[3 * i + 2] = c & 255; });
+    const at = lines => lines.filter(L => !L.set && !L.fragOnly && L.top < 140 && L.bot > 100), text = lines => lines.filter(L => L.set).map(L => [L.glyphs.map(g => g.ch).join(''), L.clean]), want = [[line.text.replace(/ /g, ''), true]];
+    const own = await Lookup.readPage(freeIndex(), pageFromRecord(4, page.w, page.h, rgb, () => {}), { quant: null, sets: freeSet });
+    assert.ok(at(own.lines).length >= 1, `lookup, ${what}`); assert.deepStrictEqual(text(own.lines), want);
+    const rgba = new Uint8Array(4 * px.length).fill(255); px.forEach((c, i) => { rgba[4 * i] = c >> 16; rgba[4 * i + 1] = c >> 8 & 255; rgba[4 * i + 2] = c & 255; });
+    const app = await Blind.readPageAuto(Blind.whitenColored({ w: page.w, h: page.h, gray: Float32Array.from(px, c => ((c >> 16) + (c >> 8 & 255) + (c & 255)) / 3 | 0) }, rgba), [freeSet(ROMAN)], {});
+    assert.ok(at(app.res.lines).length >= 1, `app, ${what}`); assert.deepStrictEqual(text(app.res.lines), want);
+  }
 });
 
 test('open lines that a new reading of part of their band does not meet are kept', () => {
@@ -508,4 +522,13 @@ for (const n of FEW_GRAYS.levels) test(`few grays: ${FEW_GRAYS.id} at ${n} level
 
 test('the reader the user sees does not use the lookup', () => {
   for (const f of ['blindocr.js', 'ocr-engine.js']) assert.ok(!/lookup\.js|OCRLookup/.test(readFileSync(join(REPO, 'engine', f), 'utf8')), f);
+});
+
+test('text in a coloured frame, on a tinted panel, or in a colour too pale to be wiped with a word: its row is open', async () => {
+  const say = async (line, draw) => { const c = inInk([{ x: 40, y: 60, ...line }, ...body3]); draw?.(c.px); const rgb = new Uint8Array(3 * c.px.length); c.px.forEach((q, i) => { rgb[3 * i] = q >> 16; rgb[3 * i + 1] = q >> 8 & 255; rgb[3 * i + 2] = q & 255; });
+    const { lines } = await Engine.readPage(pageFromRecord(4, c.page.w, c.page.h, rgb, () => {}), [freeSet(ROMAN)], { tol: 0 }); return lines.some(L => !L.fragOnly && (L.set ? !L.clean : true) && L.top < 62 && L.bot > 48); };
+  const text = 'On Friday she wrote', frame = px => { for (let x = 30; x < 300; x++) px[30 * 640 + x] = px[89 * 640 + x] = 0x3070d0; for (let y = 30; y < 90; y++) px[y * 640 + 30] = px[y * 640 + 299] = 0x3070d0; };
+  assert.ok(await say({ text, pen: VIOLET }, frame), 'in a frame');
+  assert.ok(await say({ text, pen: [0xb4, 0xc6, 0xe7] }), 'pale blue');
+  assert.ok(!await say({ text }, frame), 'black text in the frame is read, and the frame is a line');
 });

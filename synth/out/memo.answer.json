@@ -225,7 +225,8 @@
      "kind": "band",
      "rect": [0, 1026, 816, 1056],
      "expect": "page edge",
-     "note": "a footer band with white lettering"
+     "residue": true,
+     "note": "a footer band with white lettering, which nobody reads: a row of its own says so"
     }
    ]
   },

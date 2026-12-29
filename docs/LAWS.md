@@ -336,6 +336,11 @@ What fits nothing, or fits a sign half in sight or more, is a □. Two things ne
 fewer than three open pixels, which prove nothing, and a strip one pixel thick that lies
 against the bar with every pixel, its own border.
 
+*Hidden is what the bar's body covers* (2026-12-29). Every masked cell had counted as hidden, and the mask is wider than the bar: a margin of two
+pixels round each slice, and once a box over two bars and the paper between them. `From:` passed as `From`, five of the colon's cells in a margin and
+each with its own byte. A cell that shows the letter's byte and is no part of a black run of five pixels both ways is in sight. Of 38
+places known to lack a sign beside a bar 37 are open since, on their line or on a row of their own (§18); the last, a `|` two pixels off its bar, is named in `boxFrags`.
+
 Three reasons why such signs had not been read are gone as well:
 
 - *The window ended at the bar.* A line's window is its ink and 4 pixels, and a `p` with its stem in
@@ -728,8 +733,9 @@ Two consequences the reader lives with:
 - **A whole row of it is an open row.** Where no line stands there was nobody to count the lost
   ink: `On Friday, … wrote:` in violet was wiped, left no band, and two pages were certified
   without it (EFTA00465885, EFTA00554361). `wipedRows` reports such a row as unread, just as one of black ink
-  that no font reads. Not reported is what is no text: a stroke at most two rows high and 16 px or
-  longer, a shape 30 px tall or more and what stands inside its extent, whatever an object covers, and
+  that no font reads. Not reported *here*: a stroke at most two rows high and 16 px or
+  longer, a shape 30 px tall or more and what stands inside its extent (which can be text in a frame or on a panel, EFTA00487735 p1),
+  a row paler than gray 191 (it has no dark core), whatever an object covers, all of which the account says since 29 December (§18); and
   what lies wholly in a bar's halo, or is one row coming out of it (the end of a hidden link's underline):
   that is the bar's, as it is for black ink. The same goes for a piece on a
   line's rows but more than 30 px from its letters: the blue full stop behind a bar (EFTA00472614). Of 2,674
@@ -870,10 +876,11 @@ lies under give each of its pixels, or the redrawn palette step does; and it is 
 **A wrong pen reads nothing.** 705 gray rows read again: with the right pens 705 certified, with their pens 1, 2, 3, 8, 20 and 40 levels
 off, up and down, 0 of 8,460.
 
-**Held to the page's own colours.** 7,947 newly certified lines were drawn again from their letters, in their pens, through the
-palette step. 7,750 are the page to the pixel, 193 have pixels that the redrawn palette step moves to just where the page has them. Four have one to
-three pixels that need another reason, and have one: the soft top edge of a bar over the tail of a `g` (EFTA00834067 p1), the end of an underline where it is
-broken for a `g` or a `)` (EFTA00148318 p16, EFTA00551189 p2), and a colour with two palette entries equally near (EFTA00536354 p2).
+**Held to the page's own colours.** 8,221 certified lines were drawn again from their letters, in their pens, through the palette step (29 December,
+995 pages). 7,877 are the page to the pixel, 130 need a tie (below), 209 have pixels that the redrawn step moves to just where the page has them. Three have
+one to three pixels with another reason: the soft top edge of a bar over the tail of a `g` (EFTA00834067 p1), the end of an underline where it is
+broken for a `g` or a `)` (EFTA00148318 p16, EFTA00551189 p2). Two (EFTA00090648 p4 and p6) have one pixel each that the reader's own redrawing gives and this one does not.
+This says that the letters are right, not that none is missing. For that there is §18.
 
 **What the cleanup had taken for debris comes back** (2026-12-29). "Nothing is passed over" stood here before, and was wrong: another check found
 twelve lines certified without a sign in plain sight, `373-33  3` for `373-3313`, `Conn e` for `Connie`, `Per ETC  the`. The cleanup had
@@ -899,8 +906,8 @@ EFTA01136829; 122 certified lines on 995 pages need one.
 piece of ink on a certified line's rows that no letter of the final text covers. The numbers are in the [report](lookup/REPORT.md#gray-pale-and-small-text).
 
 Not read here: rows on a panel (their paper is no white), stretches of one flat colour, rows taller than 60 px. Text a rule runs through is
-left out by the reader (§8), and a line of the second look says so by a residual. A line read here carries `inks`, the pens of its row, and `moved`, every
-pixel that stands for other bytes than the page's own.
+left out by the reader, and its line has no certificate (§14). A line read here carries `inks`, the pens of its row, and `moved`, every
+pixel that stands for other bytes than the page's own, those in an underline's margin too since 29 December. (Neither list is saved.)
 
 **Re-measure:** `node test/engine.test.js` draws "ABC" in blue and in black
 through this law and asserts the converted bytes equal the black twin's, a
@@ -1452,6 +1459,17 @@ such a run has one byte, of a drawn line 43 % and more (57 rules in 32 documents
 nothing between). In 3,000 random documents 156 certified
 lines had a span struck out; 6 have now.
 
+*…and at the height of a stroke* (2026-12-29). The window was ten rows, a whole em of small print, and reached the underline or the frame of the row
+above: `View t` and a whole line `Bob Hoover. 93 (famous pilot)` were gone, and `Subject:` read `Subjec`. It is half an em now (real strokes run at 0.19 to 0.44), a
+letter is struck if the stroke covers more than half of it, and an em dash of two dozen pixels that touches a bar is no underline. **Text that is
+struck out stays out of the transcript, and its line has no certificate**: it is there and legible, and the transcript lacks it.
+
+**A row of signs is no rule** (2026-12-29). `----------`, `*****`, `=====` and `______` join to a dark run of 40 px as well, whole or across
+gaps of one pixel. They went under the mask with not a word: 119 of 3,619 documents certified in full lacked such a row, most of them the dashes round `Forwarded
+message`. A drawn line holds one byte (within 6) for 16 px somewhere; theirs changes every few. If the run also stands on paper, a sign high, it is ink. A dotted
+line, single pixels of one byte, stays a rule. The rows are then read like any text, a row of underscores with its
+baseline above it. A photograph's dark rows and bold print fused solid do not stand on paper, and stay what they were.
+
 
 ## 15. A short gray stroke is a quote bar when it is all a bar is
 
@@ -1538,6 +1556,33 @@ blank` if
 It cannot be a letter: of 339,693 glyph pictures in the library, all characters, phases and sizes, none is one black row
 that covers 4 px (2026-12-28). Strokes of 3.53, 4.65 and 4.71 px occur too, the space of some other
 face; they stay open. **Re-measure:** `node test/engine.test.js` ("underlined blank").
+
+## 18. A certificate stands on an account of all ink
+
+Until 29 December 2026 a line was certified if the reader had nothing left over. But what the reader looks at is what the cleanup leaves it,
+and what the cleanup masks was gone without a word: commas, rows of dashes, bullets, a name between two bars. Another check counted 137 of 3,619 documents
+certified in full that leave out something in plain sight.
+
+So the last step of a page is an **account** (`Engine.account`). It asks neither the cleanup's mask nor its bars, only the page's own colours and the
+finished lines. Ink is explained if
+
+1. a letter of the lines covers it, or a □ of theirs stands for it;
+2. it lies in a block of one colour, 5 × 5 px or more: a bar, a panel;
+3. it lies on an unbroken line of one colour, 16 px or longer, which letters and blocks may cross. With its soft ends, its corners, the seams of
+   its pieces, and the bits of an underline that stand between two descenders. Dots of one colour, a pixel apart, are a line too;
+4. it lies within 2 px of a block: that proves nothing (§8). But not in a gap of 4 to 8 px between two bars, where a `/` or a `,` has no other place, and not if it is darker than the block: a yellow panel hides no letter. Or it hangs on one and reaches no more than 4 px beyond it (6 below): the tail
+   of a hidden `g`, the end of a hidden link's underline. This is *named*, as a rest at a bar (`boxFrags`);
+5. it belongs to something the page's objects name: a missing picture (§16), a blank (§17), a quote bar one line high (§15).
+
+What is left counts if it is half a black pixel of ink and 1.25 pixels of its own darkest colour. **It is said**: on the line on whose rows it stands, among its letters or up to 30 px beside them, which is
+then open (`unsaid`, its columns), or as an open row of its own. A photograph or a logo is such a row. The account changes no letter and no □. It ends every read of a page with a certified line,
+of the lookup, the command line and the app; in the app's ladder a row it adds does not count, since no rung brings it back.
+
+It found every one of them. With the rows of signs read (§14) 3,596 of the 3,619 are whole again. 18 of the 23 open ones are of the 137, and at each of the other five
+something is in sight that the text lacks: a comma between two bars (three), half a `j` at a bar, `______` in blue. **Re-measure:** `node test/engine.test.js` ("account", "withAccount").
+
+*What it does not see:* a sign that is all within 2 px of a bar; ink paler than 24 levels; a stroke that is itself a line of 16 px, an em
+dash of a large font for one; and a wrong letter that covers the ink of the right one, which is §3's matter.
 
 ## Word spacing for added text in Recto
 

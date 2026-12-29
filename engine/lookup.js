@@ -573,7 +573,7 @@
         if (ours) rows.fill(1, found.hits[k + 2], found.hits[k + 2] + ix.rH[r]);
       }
       const holds = bands.map(([a, b], i) => { if (ask[i]) for (let y = a; y < b; y++) if (rows[y]) return true; return false; });
-      return { holds, tryOn: bands.map(([a, b], i) => holds[i] || (ask[i] && fonts.length > 0 && widthOf(page, det.mask, a, b) <= lim.shortBand)) };
+      return { holds, tryOn: bands.map(([a, b], i) => holds[i] || (ask[i] && fonts.length > 0 && (b - a <= 2 || widthOf(page, det.mask, a, b) <= lim.shortBand))) };      // (a row of underscores is two rows high and has no tile)
     }
 
     // One search's fonts on its bands, pass after pass, each where the ones before left something
@@ -655,8 +655,6 @@
         for (const f of got.report.fonts) fontsSeen.set(f.set, (fontsSeen.get(f.set) ?? 0) + f.evidence);
         for (const r of todo) {
           const lines = got.lines.filter(L => (L.set ? L.baseline - 4 : L.top) < r.bot && (L.set ? L.baseline : L.bot) > r.top && L.top < r.bot && L.bot > r.top);
-          // (text under a line drawn through it is not transcribed, and here nothing else would say so)
-          for (const L of lines) if (L.struck) { L.residual += L.struck.length; L.clean = false; }
           const others = [...old.flatMap((R, i) => (r.bands.includes(i) ? [] : R)), ...rows.flatMap(q => (q === r ? [] : q.won?.lines ?? [])), ...got.lines];
           for (const L of lines) {
             const its = new Set(L.glyphs.map(g => penOf(L, g)));
@@ -675,7 +673,7 @@
       const leaned = (p, L) => {
         const out = [...L.moved ?? []], have = new Set(out.map(m => m[1] * page.w + m[0]));
         for (let y = L.y0 ?? 0; y < (L.y1 ?? 0); y++) for (let x = L.xFrom, i = y * page.w + x; x < L.xTo; x++, i++)
-          if (p.converted[i] && !det.mask[i] && p.gray[i] !== 255 && !have.has(i) && (!page.converted?.[i] || page.bandLo[i] !== p.bandLo[i] || page.bandHi[i] !== p.bandHi[i])) out.push([x, y, Math.min(p.bandLo[i], p.bandHi[i]), Math.max(p.bandLo[i], p.bandHi[i])]);
+          if (p.converted[i] && (!det.mask[i] || det.mask[i] === 4) && p.gray[i] !== 255 && !have.has(i) && (!page.converted?.[i] || page.bandLo[i] !== p.bandLo[i] || page.bandHi[i] !== p.bandHi[i])) out.push([x, y, Math.min(p.bandLo[i], p.bandHi[i]), Math.max(p.bandLo[i], p.bandHi[i])]);
         return out;
       };
       // the pens other rows have proven that this ink could be of, the best proven first
@@ -806,15 +804,16 @@
     const inks = opts.inks === false || found.levels < lim.minLevels ? null : await otherLook();
     if (inks) read = inks.lines;
     const t6 = now();
-    const lines = Engine.withWiped(read, Engine.wipedRows(page, det, read));   // colour no pen explains is an open row too
+    // (colour no pen explains is an open row too, and so is what the account of all ink leaves)
+    const said = Engine.withWiped(read, Engine.wipedRows(page, det, read)), lines = page._det?.part ? said : Engine.withAccount(page, said, det.objects);
     const shortlist = fonts.flatMap(f => [f.set, ...lines.some(L => f.twins?.includes(L.font) || L.glyphs.some(g => f.twins?.includes(g.src))) ? f.twins : []]).map(opts.sets);
     const mixed = shortlist.length ? twins(shortlist, quant) : null;
     // a search cut short proves nothing about a row nobody read: neither that the font is unknown nor that none reads it
     const cut = nom.cut + (second?.nom.cut ?? 0), limited = found.exhausted || !!second?.found.exhausted || cut > 0;
     for (const L of lines) {
-      if (L.set && mixed) markAmbiguous(L, mixed, quant);
+      if (L.set && mixed && !L.inks) markAmbiguous(L, mixed, quant);      // (a line of the second look has its marks from that read)
       if (open(L)) regions.push({ top: L.top, bot: L.bot, baseline: L.baseline ?? null, marks: L.fails.length,
-        reason: L.set ? 'UNEXPLAINED_INK' : L.wiped ? 'UNKNOWN_COLOUR' : limited ? 'BUDGET_EXHAUSTED' : seen[bandOf(L)] ? 'NO_FONT_READS_IT' : 'UNKNOWN_FONT' });
+        reason: L.set ? 'UNEXPLAINED_INK' : L.wiped ? 'UNKNOWN_COLOUR' : L.unsaid ? 'UNEXPLAINED_INK' : limited ? 'BUDGET_EXHAUSTED' : seen[bandOf(L)] ? 'NO_FONT_READS_IT' : 'UNKNOWN_FONT' });
     }
     const t7 = now(), cardOf = f => ({ set: f.set, evidence: f.evidence, hits: f.hits, rows: f.rows.size, ...(f.tier ? { tier: f.tier } : {}), ...(f.twins ? { twins: f.twins } : {}), ...(f.mark ? { mark: true } : {}) });
     return { lines, objects: det.objects, report: {

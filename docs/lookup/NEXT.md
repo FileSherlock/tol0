@@ -71,19 +71,17 @@ The rows with no reading are now other fonts, icons that stand on each other, `C
 
 ## Noticed, not fixed
 
-- **A rule at a line's edge can void its letters.** They are taken for struck out, dropped without a word, and the line is certified: `Subjec` for `Subject:` in
-  EFTA00675020, a document certified in full. A wrong certificate, older than this branch's last step. Seven such lines in the four samples (also EFTA00351836 p2, EFTA00163638 p3,
-  EFTA01116190, EFTA00420348, EFTA00080552, EFTA00696738), beside one real strike (EFTA00873585).
 - **Text on a light gray panel** (Google Calendar, some 11 documents) needs a paper colour of its own in the masks and the ramps.
-- **Signs are still taken for dust on the first look**, as on the second until 29 December ([what was wrong](REPORT.md#corrected-signs-that-had-been-taken-for-dust)): the comma after `Jeffrey`
-  (EFTA00777891 p1), two dots of `tomorrow..` (EFTA00436294 p2). The cleanup names its debris now (`mask._debris`), the first look does not ask for it.
-- **Bullets are taken for dust.** The cleanup masks a 3 × 3 `•` some 14 px left of the text, and the line is certified
-  without it: 15 lines in 3 documents of the third sample (EFTA00301097 p2, baselines 644 to 698). None of the three documents is
-  certified in full.
+- **Said, but not read** ([the account](REPORT.md#the-account-of-all-ink) opens these lines, and they could be won back):
+  - the bullets of a hotel's list, 115 lines in 23 documents of the five samples (EFTA00287890 p2). The mail draws its `•` one level off every `•` of the library;
+  - an underscore in an underlined link, 29 lines in 4 documents (`terms_maps.html`, EFTA00344992 p5): it lies in the underline's own row but for a pale one under it;
+  - signs beside and between bars, some 35 lines: most of the sign is in sight, but in the bar's margin, where nothing counts as evidence for a letter;
+  - two dots of a blue `...` (EFTA00436294 p2), two levels off their pen, and a blue comma (EFTA00916409 p1).
+- White paper between bars still goes under the mask with what stands on it (`Barbara Strauch`, EFTA00694840 p1): one box over two bars. The account says so; the words are not read.
 - A coloured line whose colours the palette step moved by two levels is not read (`Sepia`, EFTA00628998 p2). The colour step allows one.
 - The repair through the palette step stops at six open places in a line. `Shop Now` (EFTA00563767 p2) has seven.
 - `test/bulk.test.js` ("the rest goes on beside it") fails when other programs take all 16 threads, and passes on a free machine.
-- White lettering on a dark panel is not read, and nothing says so (EFTA00448879 p1).
+- White lettering on a dark panel is not read (EFTA00448879 p1). Since 29 December an open row says so.
 - Quote bars two pixels wide, blue or dark, are not masked: 3 of 1,913 documents.
 - 256 of 1,142 missing-picture icons are not explained to the last pixel and stay open.
 - Once, in one of some 400 processes, under a very high load, the build before the last read all its pages without finding a single short

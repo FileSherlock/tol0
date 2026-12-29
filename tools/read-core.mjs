@@ -285,7 +285,7 @@ export function pageResult(pno, lines, objects) {
     if (!L.set) {
       if (L.fragOnly) { tot.frags++; jsonLines.push({ top: L.top, fragOnly: true }); continue; }
       tot.fails++; if (L.colour) tot.colour++;
-      texts.push(''); jsonLines.push({ top: L.top, text: '', unread: true, ...(L.colour ? { colour: true } : {}) }); continue;
+      texts.push(''); jsonLines.push({ top: L.top, text: '', unread: true, ...(L.colour ? { colour: true } : {}), ...(L.unsaid ? { unsaid: L.fails, bot: L.bot } : {}) }); continue;
     }
     tot.lines++; tot.glyphs += L.glyphs.length; tot.fails += L.fails.length; tot.colour += (L.colourFails ?? []).length;
     tot.frags += (L.frags ?? []).length;
@@ -306,6 +306,7 @@ export function pageResult(pno, lines, objects) {
       ...(L.frags?.length ? { boxFrags: L.frags } : {}),
       ...(L.colourFails?.length ? { colourFails: L.colourFails } : {}),
       ...(L.struck ? { struck: L.struck } : {}),
+      ...(L.unsaid ? { unsaid: L.unsaid } : {}),             // columns of ink that nothing on the page explains (engine account)
       ...(L.residual ? { residual: L.residual } : {}),       // ink no glyph explains: with it the line is not certified, □ or not
       ...(L.dithered ? { dithered: L.dithered } : {}),       // pixels the producer's palette step moved, proven by redrawing it (LAWS §4)
       ...(L.inks ? { inks: L.inks } : {}),                   // read on the second look (lookup.js otherLook), through these pens

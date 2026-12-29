@@ -48,7 +48,7 @@
         "Nothing in this memo changes who may see a sealed file.",
         [{ "t": "J. P.-W.", "face": "roman-italic" }]
       ] },
-      { "band": "bottom", "size": 30, "note": "a footer band with white lettering" },
+      { "band": "bottom", "size": 30, "residue": true, "note": "a footer band with white lettering, which nobody reads: a row of its own says so" },
       { "at": [330, 1047], "face": "sans-bold", "gray": 255, "text": "FOR OFFICIAL USE ONLY" }
     ] },
     { "items": [

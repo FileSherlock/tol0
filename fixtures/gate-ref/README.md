@@ -22,7 +22,7 @@ fresh clone can read (also at the end):
 | courier_2 | 4,899 | 374,462 | 0 |
 | nimbusrom | 223 | 13,034 | 155 (135 coloured) |
 | nimbus791 block (3 docs) | 1,449 | 103,264 | 0 |
-| fbimemo | 1,100 | 48,754 | 2,918 (421 coloured) |
+| fbimemo | 1,100 | 49,611 | 2,963 (421 coloured) |
 | **total (the 10 certified)** | **30,157** | **2,183,079** | **157 (135 coloured)** |
 | synth_email | 71 | 4,127 | 0 |
 | synth_memo | 58 | 2,886 | 12 (inside its seal and its table's black header row) |
@@ -83,6 +83,11 @@ held a coloured pixel to its recovered byte and not to the range it stands for
 each gaining exactly those characters: `visacentral.com/amex`, `866-529-6553` and
 `www.adobe.com/products/acrobat/readstep.html`. The text layer another program left in
 the PDF has the same.
+
+**2026-12-29, last: rows of signs are read, and every page ends with an account of its ink** ([LAWS §14](../../docs/LAWS.md#14-a-rule-on-the-cap-line-is-the-capitals),
+[§18](../../docs/LAWS.md#18-a-certificate-stands-on-an-account-of-all-ink)). Two entries changed. `fbimemo` 48,754 glyphs → 49,611: 857 dots of the leaders in its table of
+contents, 58 rows, no other letter. 2,918 □ → 2,963: open rows for the seal at the head of nearly every page and for headings on gray panels, which had been
+masked with not a word. `synth_memo` 12 □ → 13: the white lettering on the black band at the foot of page 1, which nobody reads. The spec says so now (`residue`).
 
 **2026-12-29, later: one space for each font** (`spacing` in tools/read-core.mjs). The transcripts of six entries changed, in their spaces
 only: letter for letter they are the same, and no word of a sentence is joined or cut. `courier_1` 39 lines, `report` 6 (`attorneys  for  the` → `attorneys for the`),

@@ -159,7 +159,7 @@
       for (let i = 0, o = 0, p = 0; i < n; i++, o += 4) { rgb[p++] = rgba[o]; rgb[p++] = rgba[o + 1]; rgb[p++] = rgba[o + 2]; }
       const pictures = Engine.missingPictures({ w, h, rgb });
       const c = Engine.colourInk(w, h, rgba, 4, !!rgbQuant, pictures);
-      const own = { pictures, ...(rgbQuant ? { rgb, pens: c.pens, penAt: c.penAt ?? null } : {}) };
+      const own = { pictures, ...(rgbQuant ? { rgb, pens: c.pens, penAt: c.penAt ?? null } : { shown: rgb }) };      // (shown: for the account of all ink only)
       if (!c.removed && !c.convertedN) {
         let same = true;
         for (let i = 0; i < n && same; i++) if (c.gray[i] !== g[i]) same = false;
@@ -441,10 +441,10 @@
   // hint can never carry one pass's machinery (a union pool, a palette
   // read) into a stricter pass and weaken its certificate label.
   //
-  // What a rung leaves unread: its □s, and one more for a row nobody read. A row of colour that was taken off
-  // is not counted: no rung brings it back, so on a page that has one no rung would be good enough to stop at,
+  // What a rung leaves unread: its □s, and one more for a row nobody read. A row of colour that was taken off, or
+  // of what the cleanup masks (`unsaid`), is not counted: no rung brings it back, so on a page that has one no rung would be good enough to stop at,
   // and a tolerant one could win over a full exact read (EFTA00320308 p21: 7 rungs for 1).
-  const unreadIn = lines => lines.reduce((n, L) => n + (L.wiped ? 0 : L.fails.length + (!L.set && !L.fragOnly ? 1 : 0)), 0);
+  const unreadIn = lines => lines.reduce((n, L) => n + (L.wiped || (L.unsaid && !L.set) ? 0 : L.fails.length + (!L.set && !L.fragOnly ? 1 : 0)), 0);
   async function readPageAuto(page, sets, opts) {
     const key = p => `${p.tol}|${p.quant ? 1 : 0}|${p.union ? 1 : 0}`;
     const hint = opts?.passHint;
