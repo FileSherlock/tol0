@@ -891,7 +891,7 @@ stop in `#888888` has 161 as its darkest pixel, where dust begins at 160. So `de
 A grayish crumb that touches a letter taken off, and is no darker, goes through that letter's pen.
 
 **And what no letter covers opens the line** (`uncovered`, lookup). Counted is the page's own ink on the letters' rows, from the highest one down to
-the baseline, between the letters and 12 px beside them, in pixels of the row's palest pen; 0.8 is too much. Only an object covers ink: neither debris
+the baseline, between the letters and 12 px beside them (where a bar begins there, on to 3 px behind it: the comma of `Dear ███,`, EFTA00359627), in pixels of the row's palest pen; 0.8 is too much. Only an object covers ink: neither debris
 nor a pad does, and no earlier reading of the row, which had the very letter this one lacks. Not counted is a coloured line of a table, which runs on above
 and below, and what another line of the row has as a □. A piece that lies against a bar with all its dark pixels is the rim of what the bar hides (§8) and is marked in `boxFrags`:
 the first column of a digit after `Phone:`. A line opened this way goes on proving its pen: its letters are exact.
@@ -1609,7 +1609,8 @@ It found the 137, and not all: rows of underscores were a line to it as well, as
 blue. **Re-measure:** `node test/engine.test.js` ("account", "withAccount").
 
 *What it does not see:* a sign that is all within 2 px of a bar (the `[` of `Gmax [`, EFTA00579422 p1); a letter of which a bar leaves one column in sight (`is` certified as `s`, EFTA00076001 p1); white words
-on a coloured cell; typed rows without seams (§14); a picture with smooth shading; ink paler than 24 levels; a stroke that is itself a line of 16 px, an em
+on a coloured cell; typed rows without seams (§14); `|` under `|` in four tight rows or more, which join and are a drawn line (EFTA00524160 p107, `GujaratiMT-Bold Bold` for `GujaratiMT-Bold|Bold`: one document
+in some 8,100. The seams of §14 turned upright find them, but free the borders of real tables on 195 pages, EFTA00620955 for one); a picture with smooth shading; ink paler than 24 levels; a stroke that is itself a line of 16 px, an em
 dash of a large font for one; and a wrong letter that covers the ink of the right one, which is §3's matter. And two very pale dots: a `:` alone on its row is said nowhere in 4 of 50 drawn cases (five fonts, grays 135 to 204).
 
 ## Word spacing for added text in Recto

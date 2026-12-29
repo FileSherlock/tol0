@@ -47,6 +47,8 @@ at the end.
 - **A certificate stands on an account of all ink now.** 137 of 3,619 documents certified in full left out something in plain sight, most of them rows of dashes.
   The rows are read now, and what is left is said: on the five samples 27 documents are no longer certified, 21 others are new, and 212,320 lines are certified in place of 211,007.
   It costs 24 % more time. [What it found](#the-account-of-all-ink).
+- **Gray text and the account together, on a last sample no rule had seen:** 626 → 665 of 915 common e-mails certified in full, 68 → 73 %, for 1.8 times the CPU time.
+  [The last check](#the-last-check-a-sample-nobody-had-seen).
 - **Short quote bars are cleaned off the page** before it is read. In another sample no rule had seen, 550 →
   573 of 873 common e-mails are certified in full. No line is lost and no letter changed.
 
@@ -541,6 +543,28 @@ The nine right ones, with what opens them:
 - "After" is `08cdd4a` here. On 80 other documents the repair of the underscores adds 2 %, the rule for overlapping rows nothing.
 - With six processes at once the five samples took 18,820 → 22,001 s.
 - Ten heavy documents of 6,636 ended at the memory limit of 1.1 GB a process. Read again with more memory all ten come through, and they are in the tables.
+
+#### The last check: a sample nobody had seen
+
+Seed 12853, read by the other session with the code before gray text and with `23e585b`. No rule was tuned on it.
+
+| | before gray text | `23e585b` |
+|---|---:|---:|
+| e-mails in Times 16 px | 915 | 915 |
+| **certified in full** | 626 | **665** (72.7 %) |
+| *all fonts:* documents | 1,288 | 1,288 |
+| certified in full | 750 | 792 |
+| lines certified, in 1,285 documents | 116,594 | 118,078 |
+| rows without a reading, in the same | 11,724 | 11,151 |
+| CPU time, the same | 2,587 s | 4,732 s (1.83 times) |
+
+- *The three documents left out of the last rows* ended at the memory limit and were read again alone. None of them is certified in full with either version.
+- *Certified lines that are open or gone:* 59. 20 are a hotel's list without its bullets, 4 are two columns now and both certified, 32 lack something in plain sight. Three were right: two beside a `¥` of
+  the next cell (EFTA00978456 p1), one beside the stub of a blue quote bar (EFTA00388073 p2). Ten documents lost the certificate, nine of them rightly.
+- *Newly certified lines:* 3,926. 3,146 are letter for letter what the PDF's own text layer has. How the other 780 differ was gone through by kind, and twelve were looked at. One fault came out: `Dear`
+  was certified for `Dear ███,` without a word about the comma, two columns of which show behind the bar (EFTA00359627). **Repaired after it** (`8f71fa9`): of 16,637 pages of all six samples 17 can change. On
+  them six lines do, none in a letter: five get a named rest, one is open, rightly (`To`, EFTA01177813 p1).
+- *All ink on the 792 documents certified in full:* nothing in plain sight is missing. One readable sign stands within 2 px of its bar, the `:` of a `From:` (EFTA00502058 p1).
 
 ## What it costs
 

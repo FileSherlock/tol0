@@ -27,20 +27,20 @@ the page's own colours, and measures nothing from a letter with fewer than three
 
 ## Where it stands
 
-Documents whose main font is `times16`. "At the start" is before links and bars. The last sample (seed 11411) was first read
-with the code before gray text.
+Documents whose main font is `times16`. "At the start" is before links and bars. The last two samples were first read
+with the code before gray text, and no rule was tuned on the very last one.
 
-| | first sample | second | third | seed 10303 | seed 11411 |
-|---|---:|---:|---:|---:|---:|
-| documents | 866 | 871 | 426 | 852 | 868 |
-| certified in full, at the start | 378 | 378 | 190 | | |
-| … with links and bars | 582 | 584 | 281 | 575 | |
-| … with short quote bars | 610 | 606 | 295 | | |
-| … with signs at a bar read or marked | 605 | 597 | 290 | | |
-| … with the icon masked | 622 | 613 | 299 | 608 | |
-| … with coloured ink beside a line read or marked | 621 | 612 | 299 | 607 | 593 |
-| … with gray, pale and small text | 650 | 654 | 319 | 650 | 632 |
-| … with the account of all ink, now | 650 | 656 | 319 | 652 | 628 |
+| | first sample | second | third | seed 10303 | seed 11411 | seed 12853 |
+|---|---:|---:|---:|---:|---:|---:|
+| documents | 866 | 871 | 426 | 852 | 868 | 915 |
+| certified in full, at the start | 378 | 378 | 190 | | | |
+| … with links and bars | 582 | 584 | 281 | 575 | | |
+| … with short quote bars | 610 | 606 | 295 | | | |
+| … with signs at a bar read or marked | 605 | 597 | 290 | | | |
+| … with the icon masked | 622 | 613 | 299 | 608 | | |
+| … with coloured ink beside a line read or marked | 621 | 612 | 299 | 607 | 593 | 626 |
+| … with gray, pale and small text | 650 | 654 | 319 | 650 | 632 | |
+| … with the account of all ink, now | 650 | 656 | 319 | 652 | 628 | 665 |
 
 In the first four samples 738 are short of certified, 317 of them by one line and 117 by two. The table below was counted before the account, when it was 320 and 119.
 
@@ -85,10 +85,11 @@ The app has neither gray text nor the account. Two patches from the other sessio
 
 - **The gate does not see** a line that is opened by left-over ink alone: it counts □. The summary of `blind-read` could count such lines.
 - **Known to go without a word** ([LAWS §18](../LAWS.md#18-a-certificate-stands-on-an-account-of-all-ink) and §14): rows of em dashes or underscores without a seam; a sign that is all within 2 px of a bar;
-  a letter of which a bar leaves one column of pixels, which is then not named either (`is` read as `s`, EFTA00076001 p1 y319); white words on a coloured cell; a picture with smooth shading.
+  a letter of which a bar leaves one column of pixels, which is then not named either (`is` read as `s`, EFTA00076001 p1 y319); white words on a coloured cell; a picture with smooth shading;
+  `|` under `|` in four tight rows or more, which counts as a drawn line (EFTA00524160, for example p107 y867 to y904; older than this branch, and one document in some 8,100). The seam rule for underscores turned
+  upright finds them, but frees vertical lines on 195 pages of 69 documents, borders of real tables among them (EFTA00620955). It needs something that tells the two apart.
 - **Rows that overlap** (cells 9 to 14 px apart, drawn): a blank that runs into the letters of the row below can still go without a word. Not seen on a real page.
 - The colons that frame a court caption are said, two open rows for each, and not read (EFTA00065716 p1).
-
 - **Text on a light gray panel** (Google Calendar, some 11 documents) needs a paper colour of its own in the masks and the ramps.
 - **Said, but not read** ([the account](REPORT.md#the-account-of-all-ink) opens these lines, and they could be won back):
   - the bullets of a hotel's list, 115 lines in 23 documents of the five samples (EFTA00287890 p2). The mail draws its `•` one level off every `•` of the library;
@@ -125,7 +126,7 @@ other, with specks or gray around them. No font size will read them exactly. The
 - **Must not happen:** a certified line lost, or a letter of one changed. Look at every case.
 - **The rule is exactness.** What is left over must be explained by how the page was drawn,
   not allowed.
-- **Fair sample:** seeds 5077, 6113, 7919, 8111, 9241, 10303 and 11411 have all been looked at now. Tune on them, then
+- **Fair sample:** seeds 5077, 6113, 7919, 8111, 9241, 10303, 11411 and 12853 have all been looked at now. Tune on them, then
   confirm on a new seed that leaves out all earlier runs (`--except`).
 - **The engine is shared** with the bulk reader and the app. Run the gate, look at every
   transcript that changes before touching a reference. Recto gets a change by a sync, when
@@ -140,7 +141,8 @@ The runs behind this page are in `bulk-out/` on this machine: `links-…` (links
 `-new-` and 9241 `-last-` as well), `sign-…` (signs at a bar), `icon-…` (the icon), `final-new-before` and `-after` (seed 10303) and
 `lost-known`, `-fresh`, `-third`, `-new` (the code before gray text on all four, put together from the runs before and the 1,990 documents read again).
 `gray-final3` is the code with gray text on the 2,561 documents of the four samples it could change, `gray-new-before` and `-after3` are seed 11411.
-**The finished code (`23e585b`) on all five samples is `account-five`** (6,626 documents, read by `08cdd4a`) with `account-five-alone` (ten that ended at the memory limit), and over them, in this order,
+**The state `23e585b` on all five samples (the later `8f71fa9` opens one line more, `To` in EFTA01177813) is `account-five`** (6,626 documents, read by `08cdd4a`) with `account-five-alone` (ten that ended at the memory limit), and over them, in this order,
 `typed-five`, `typed-more`, `own-five` and `last-five`, the 1,718 documents the last two repairs can reach. The later record of a name counts. EFTA00067130 (110 pages of seed 11411, missing in `gray-new-before`) is left out; `account-five-last` has it.
+Seed 12853 is `check-new-before` and `check-new-after`, with `check-new-after-alone`, `-alone2` and `-alone3` for three documents that ended at the memory limit.
 
 `baseline.json` beside this file is the reader of 27 December. Spaces and some lines have changed since, on purpose, so `--verify` against it reports differences; the tests compare the letters only.
