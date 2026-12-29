@@ -893,7 +893,9 @@
   const uncovered = (tiers, page, L, all, mask, rims) => {
     const { w, h, rgb } = page, inkAt = rgb ? i => 255 - Math.min(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]) : i => 255 - page.gray[i];
     const full = Math.min(255, ...(L.rowInks ?? L.inks ?? []).map(c => Math.max(24, 255 - Math.min(...c.split(',').map(Number))))), least = Math.max(11, 0.08 * full);
-    const last = L.glyphs[L.glyphs.length - 1], from = Math.max(0, Math.floor(L.glyphs[0].pen) - 12), to = Math.min(w, Math.ceil(last.pen + last.adv) + 12), on = new Set(), bare = new Set(); let sum = 0, top = L.baseline;
+    // (where a bar begins within these 12 px, on to its other side: the comma of `Dear ███,` shows two columns there, EFTA00359627)
+    const past = (x, d) => { const y = Math.max(0, L.baseline - 4) * w, bar = q => q >= 0 && q < w && mask[y + q] === 2; let q = x; if (!bar(q)) for (let k = 1; k <= 12; k++) if (bar(x - k * d)) { q = x - k * d; break; } if (!bar(q)) return x; while (bar(q)) q += d; return d > 0 ? Math.max(x, Math.min(w, q + 3)) : Math.min(x, Math.max(0, q - 2)); };
+    const last = L.glyphs[L.glyphs.length - 1], from = past(Math.max(0, Math.floor(L.glyphs[0].pen) - 12), -1), to = past(Math.min(w, Math.ceil(last.pen + last.adv) + 12), 1), on = new Set(), bare = new Set(); let sum = 0, top = L.baseline;
     for (const M of all) if (M.set && Math.abs(M.baseline - L.baseline) < 40) for (const g of M.glyphs) inkOf(tiers, w, M, g, i => { on.add(i); if (M === L) top = Math.min(top, Math.floor(i / w)); });
     for (const M of all) if (M !== L) for (const c of M.fails) for (const k of M.failPix?.get(c) ?? []) on.add((k & 0xffff) * w + (k >> 16));      // (another line's □: said already)
     const runsOn = x => { if (!page.whitened) return false; for (let y = Math.max(0, L.baseline - 13); y < Math.min(h, L.baseline + 5); y++) if (!page.whitened[y * w + x]) return false; return true; };

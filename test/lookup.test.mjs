@@ -234,6 +234,21 @@ test('ink beside a line that no letter covers: found behind the last letter, bef
   }
 });
 
+test('a sign of which a wide bar leaves two columns on its far side is named, or opens the line', async () => {
+  // `Dear ███,` in a colour: the second look asked for ink 12 px beside a line's letters, the bar is wider, and `Dear` was certified without a word about the comma (EFTA00359627)
+  const x0 = 60 + Math.ceil(wide('Dear')) + 4, read = async (x, step, sign) => {
+    const [from, to, soft] = x > 60 ? [x0, x, 0] : [x + 2, 56, 1];                        // the bar, one soft column on the side the sign is on
+    const c = inInk([{ text: 'Dear', x: 60, y: 60, pen: VIOLET }, ...body3], { step, under: Array.from({ length: 18 }, (_, k) => 46 + k).flatMap(y => [[from, to, y, [0, 0, 0]], [soft ? x + 1 : x, soft ? x + 2 : x + 1, y, [224, 224, 224]],
+      ...(sign && y > 56 && y < 61 ? [[soft ? x + 1 : x, soft ? x + 2 : x + 1, y, VIOLET], [soft ? x : x + 1, soft ? x + 1 : x + 2, y, [172, 162, 252]]] : [])]) });
+    const r = await readFree(c); assert.ok(r.report.inks, 'read on the second look'); const L = r.lines.find(l => l.set && l.baseline === 60); assert.strictEqual(L.glyphs.map(g => g.ch).join(''), 'Dear');
+    return [L.clean, L.frags ?? []];
+  };
+  for (const step of [0, 3]) for (const x of [x0 + 20, x0 + 60, 24]) {
+    const [clean, frags] = await read(x, step, true); assert.ok(!clean || frags.length, `${x}, ${step}: certified without a word`);
+    assert.deepStrictEqual(await read(x, step, false), [true, []], `${x}, ${step}: nothing there, nothing said`);
+  }
+});
+
 test('one space for each font: a fixed-width body under a header, justified text, the columns of a table', async () => {
   const mono = 'dejavusansmonolin1024', head = ['From: a friend of the house in the hills', 'Sent: on a day in the middle of the week', 'Subject: the list of items to be sent to us'].map((text, k) => ({ text, x: 30, y: 20 + 18 * k }));
   // (one gap does not say by itself what a space is, nor do two typed ones in the line before)
