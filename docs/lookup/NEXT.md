@@ -20,14 +20,15 @@ bars ([what it brought](REPORT.md#short-quote-bars)), signs in plain sight at a 
 ([what it brought](REPORT.md#the-missing-picture-icon)). Coloured ink that the cleanup takes off beside a line is read or marked
 ([what was wrong](REPORT.md#coloured-ink-beside-a-line)). The app has all of it since 28 December: it hands the reader
 the page's own colours, and measures nothing from a letter with fewer than three open pixels. Then gray, blue and small text
-([what it brought](REPORT.md#gray-pale-and-small-text)), on this branch only: the app does not have that.
+([what it brought](REPORT.md#gray-pale-and-small-text)), and the account of all ink, on which every certificate now stands
+([what it found](REPORT.md#the-account-of-all-ink)). Both are on this branch only: the app has neither.
 
 **Open: what comes next is the user's choice.** The counts for it are below.
 
 ## Where it stands
 
-Documents whose main font is `times16`. "At the start" is before links and bars. The last sample (seed 11411) was read only
-by the code before gray text and by the finished code.
+Documents whose main font is `times16`. "At the start" is before links and bars. The last sample (seed 11411) was first read
+with the code before gray text.
 
 | | first sample | second | third | seed 10303 | seed 11411 |
 |---|---:|---:|---:|---:|---:|
@@ -38,9 +39,10 @@ by the code before gray text and by the finished code.
 | … with signs at a bar read or marked | 605 | 597 | 290 | | |
 | … with the icon masked | 622 | 613 | 299 | 608 | |
 | … with coloured ink beside a line read or marked | 621 | 612 | 299 | 607 | 593 |
-| … with gray, pale and small text, now | 650 | 654 | 319 | 650 | 632 |
+| … with gray, pale and small text | 650 | 654 | 319 | 650 | 632 |
+| … with the account of all ink, now | 650 | 656 | 319 | 652 | 628 |
 
-In the first four samples 741 are short of certified, 320 of them by one line and 119 by two.
+In the first four samples 738 are short of certified, 317 of them by one line and 117 by two. The table below was counted before the account, when it was 320 and 119.
 
 ## What stops them
 
@@ -69,7 +71,23 @@ The rows with no reading are now other fonts, icons that stand on each other, `C
 3. **Emoji.** Whether a line with one may count as certified is a question of what "certified" should
    mean, and so the user's.
 
+## When Recto is synced
+
+The app has neither gray text nor the account. Two patches from the other session's third review have to go with the engine, both in
+`~/code/tol0-rust/prototype/gray/check/round3/recto/`:
+
+- `shown.diff` hands the reader the colours of a page with more than 256 of them. Without it the account does not run on such a page, and nothing says so.
+- `box-rules.diff` keeps a photograph or a logo, an open row now, from deciding how tall a line of text is, and with it which black bars count as redactions.
+
+`round3/fewer-open-rows.diff` is optional: crumbs up to three rows of pixels apart become one open row. It takes six empty rows from the gate's `fbimemo` and changes no text.
+
 ## Noticed, not fixed
+
+- **The gate does not see** a line that is opened by left-over ink alone: it counts □. The summary of `blind-read` could count such lines.
+- **Known to go without a word** ([LAWS §18](../LAWS.md#18-a-certificate-stands-on-an-account-of-all-ink) and §14): rows of em dashes or underscores without a seam; a sign that is all within 2 px of a bar;
+  a letter of which a bar leaves one column of pixels, which is then not named either (`is` read as `s`, EFTA00076001 p1 y319); white words on a coloured cell; a picture with smooth shading.
+- **Rows that overlap** (cells 9 to 14 px apart, drawn): a blank that runs into the letters of the row below can still go without a word. Not seen on a real page.
+- The colons that frame a court caption are said, two open rows for each, and not read (EFTA00065716 p1).
 
 - **Text on a light gray panel** (Google Calendar, some 11 documents) needs a paper colour of its own in the masks and the ramps.
 - **Said, but not read** ([the account](REPORT.md#the-account-of-all-ink) opens these lines, and they could be won back):
@@ -77,6 +95,8 @@ The rows with no reading are now other fonts, icons that stand on each other, `C
   - an underscore in an underlined link, 29 lines in 4 documents (`terms_maps.html`, EFTA00344992 p5): it lies in the underline's own row but for a pale one under it;
   - signs beside and between bars, some 35 lines: most of the sign is in sight, but in the bar's margin, where nothing counts as evidence for a letter;
   - two dots of a blue `...` (EFTA00436294 p2), two levels off their pen, and a blue comma (EFTA00916409 p1).
+- **Time.** Gray text and the account together make the lookup some 1.8 times as slow as before both, and the account's part, 24 %, is mostly the reading of rows that are
+  open now and were not before ([Cost](REPORT.md#the-account-of-all-ink), a profile of 65 pages). To give such a row up earlier is the place to look.
 - White paper between bars still goes under the mask with what stands on it (`Barbara Strauch`, EFTA00694840 p1): one box over two bars. The account says so; the words are not read.
 - A coloured line whose colours the palette step moved by two levels is not read (`Sepia`, EFTA00628998 p2). The colour step allows one.
 - The repair through the palette step stops at six open places in a line. `Shop Now` (EFTA00563767 p2) has seven.
@@ -119,4 +139,8 @@ node tools/lookup/runs-diff.mjs <D of the code before> <D of the code after>
 The runs behind this page are in `bulk-out/` on this machine: `links-…` (links and bars), `quote-…` (short quote bars, seeds 8111
 `-new-` and 9241 `-last-` as well), `sign-…` (signs at a bar), `icon-…` (the icon), `final-new-before` and `-after` (seed 10303) and
 `lost-known`, `-fresh`, `-third`, `-new` (the code before gray text on all four, put together from the runs before and the 1,990 documents read again).
-`gray-final3` is the finished code on the 2,561 documents of the four samples it could change, `gray-new-before` and `-after3` are seed 11411.
+`gray-final3` is the code with gray text on the 2,561 documents of the four samples it could change, `gray-new-before` and `-after3` are seed 11411.
+**The finished code (`23e585b`) on all five samples is `account-five`** (6,626 documents, read by `08cdd4a`) with `account-five-alone` (ten that ended at the memory limit), and over them, in this order,
+`typed-five`, `typed-more`, `own-five` and `last-five`, the 1,718 documents the last two repairs can reach. The later record of a name counts. EFTA00067130 (110 pages of seed 11411, missing in `gray-new-before`) is left out; `account-five-last` has it.
+
+`baseline.json` beside this file is the reader of 27 December. Spaces and some lines have changed since, on purpose, so `--verify` against it reports differences; the tests compare the letters only.

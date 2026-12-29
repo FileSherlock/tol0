@@ -2,14 +2,15 @@
 
 Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. Eight parts came later: the
+The lookup still runs separately. Nine parts came later: the
 [second tier](#more-sizes-the-second-tier) with more sizes, the
 [bar check](#letters-at-a-redaction-bar), and the reader's own rules for
 [links and bars](#links-and-bars-on-the-common-e-mail-page),
 [short quote bars](#short-quote-bars), [signs at a bar](#signs-at-a-bar),
 [the missing-picture icon](#the-missing-picture-icon),
-[coloured ink beside a line](#coloured-ink-beside-a-line) and
-[gray, pale and small text](#gray-pale-and-small-text). Everything else describes the first tier.
+[coloured ink beside a line](#coloured-ink-beside-a-line),
+[gray, pale and small text](#gray-pale-and-small-text) and
+[the account of all ink](#the-account-of-all-ink). Everything else describes the first tier.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -41,8 +42,11 @@ at the end.
 - **Coloured ink wiped off beside a line now counts.** 73 of 155,124 certified lines lacked a coloured letter, sign or emoji that is
   plain to see. 12 have it now, 61 are no longer certified. [What was wrong](#coloured-ink-beside-a-line).
 - **Gray, blue and small text is read now**, on a second look at the rows still open. On a sample no rule had seen: 593 → 632 of 868
-  common e-mails certified in full, 68 → 73 %, and in all fonts 4,516 more lines (9 %). It costs half as much time again on average, and next to
-  nothing on a page without open rows. [What it brought](#gray-pale-and-small-text).
+  common e-mails certified in full, 68 → 73 %, and in all fonts 4,516 more lines (9 %, two thirds of them from two long documents). It costs half as much
+  time again on average. [What it brought](#gray-pale-and-small-text).
+- **A certificate stands on an account of all ink now.** 137 of 3,619 documents certified in full left out something in plain sight, most of them rows of dashes.
+  The rows are read now, and what is left is said: on the five samples 27 documents are no longer certified, 21 others are new, and 212,320 lines are certified in place of 211,007.
+  It costs 24 % more time. [What it found](#the-account-of-all-ink).
 - **Short quote bars are cleaned off the page** before it is read. In another sample no rule had seen, 550 →
   573 of 873 common e-mails are certified in full. No line is lost and no letter changed.
 
@@ -114,7 +118,7 @@ the first tier leaves open. The numbers here are from its first version, with 20
   library a `y` would fit as well, so the letter is refused.
 - Eight fragments that were unfinished before are gone. Six stood beside a headline
   that is now read whole, two were a stray stroke or quote mark. The number of
-  spaces in a wide gap can change, because it is estimated for the page as a whole.
+  spaces in a wide gap can change, because it was estimated for the page as a whole. (One for each font since 29 December.)
 - **The gained lines are the right text**, as far as a second source can say. The
   PDFs carry an OCR text layer of another maker. Of 1,516 gained lines long enough
   to compare, 1,495 are in it, word for word or nearly. The other 21, looked at one by
@@ -345,16 +349,19 @@ The four samples; in brackets the unseen one. Most documents needed more than on
 EFTA00384480 (a `+`), EFTA00485373 (an emoji alone on its row), EFTA00472614 (a blue full stop behind a bar). The first three are certified again, now with the
 row in question read. In the unseen sample one: EFTA00716947, four laughing faces.
 
-**Nothing lost.** Two certified lines of the four samples changed, both for the better: they have a full stop that had been missing (`75 cf. (525 lbs)`, EFTA00336073 p2, and
-after `Black Family Partners,` with its bar, EFTA00960664 p1). In the unseen sample no letter changed; two lines have another number of spaces in a wide gap.
+**No letter lost.** In two certified lines of the four samples the letters changed, both for the better: they have a full stop that had been missing (`75 cf. (525 lbs)`, EFTA00336073 p2, and
+after `Black Family Partners,` with its bar, EFTA00960664 p1). In the unseen sample no letter changed. The spaces did, in 42 certified lines of the four samples (12 documents) and two of
+the unseen one: 30 of the 42 had two spaces for one. That is [repaired](#one-space-for-each-font).
+
+**The nine per cent more lines** of the unseen sample come mostly from two long documents: 3,140 of 4,516 (EFTA00150597, EFTA00148318).
 
 **What was checked.**
 
 - *The wrong pen:* 705 of 705 gray rows with the right pens, 0 of 8,460 with pens 1 to 40 levels off.
 - *The page's own colours:* 7,947 new lines redrawn, every pixel **of the letters** explained. That says nothing about a letter that is missing, and some were:
-  [see the correction](#corrected-signs-that-had-been-taken-for-dust).
-- *Wiped colour nobody reports,* on all 3,619 documents certified now: 71 thin gray rules in 50 documents, nine photo pages of one document, one logo
-  with lettering (EFTA01171825). No text.
+  [see the correction](#corrected-signs-that-had-been-taken-for-dust) and [the account](#the-account-of-all-ink).
+- *Wiped colour nobody reports,* on all 3,619 documents certified then: 71 thin gray rules in 50 documents, nine photo pages of one document, one logo
+  with lettering (EFTA01171825), and two full stops of `tomorrow..` in blue (EFTA00436294 p2), which this list had first called specks.
 
 **Cost.** On 200 random documents of the unseen sample, those of up to 15 pages (284 pages), both versions side by side on a quiet machine:
 
@@ -379,11 +386,11 @@ documents, always in headings.
 
 - *Text on a light gray panel* (Google Calendar, some 11 documents). The panel is half masked as an object and its paper is not white. That needs a paper colour in the
   masks and in every ramp, which is not simple.
-- *Pages with small gray print* first came out with double spaces in the lines above it, 147 lines of the unseen sample. The page keeps its own space now.
+- *Pages with small gray print* first came out with double spaces in the lines above it, 147 lines of the unseen sample. Since 29 December [each font has its own space](#one-space-for-each-font).
 - *Six lines* that a version in between certified are open in the finished one: `Chair, Trusts & Estates Group` (EFTA01031718 p2), `EXPLORE THIS PROJECT` twice (EFTA01136829 p2),
   `WORRY FREE SHOPPING` and `Tax` (EFTA00563825 p1), a fax number (EFTA01182998 p68). They were right, and are missed.
 - *A word of one or two letters* whose gray no other text on the page proves stays open, as the rule wants.
-- *The app does not have it.* Recto reads without the lookup. With a sync it would get step 0 and the underlined blank only.
+- *The app does not have it.* Recto reads without the lookup. With a sync it would get step 0, the underlined blank and [the account](#the-account-of-all-ink), and its ladder would see the open rows of step 0.
 
 ### Corrected: signs that had been taken for dust
 
@@ -420,10 +427,120 @@ lines it found 24 wrong lines of the second look, the twelve among them, and 8 o
 - **Checked again on this state:** 8,125 lines of the second look redrawn: 7,795 to the pixel, 122 with ties, 203 with pixels the palette step moved. Three have the bar's or underline's
   edge named in LAWS §9. Two (EFTA00090648 p4 and p6) have one pixel each that the reader's own redrawing gives and mine does not. With wrong pens 0 of 8,496 rows certify, with
   the right ones 708 of 708.
-- **Still there, on the first look:** the same check over all certified lines of these pages, 25,356, leaves 24 pieces. 18 of them are signs: the bullets of three lists, the comma after
-  `Jeffrey` (EFTA00777891 p1), two dots of `tomorrow..` (EFTA00436294 p2). The cleanup masks them before the first look, which does not ask for its debris.
+- **Still there after this step, on the first look:** the same check over all certified lines of these pages, 25,356, leaves 24 pieces. 18 of them are signs: the bullets of three lists, the comma after
+  `Jeffrey` (EFTA00777891 p1), two dots of `tomorrow..` (EFTA00436294 p2). The cleanup masks them before the first look, which does not ask for its debris. The next section says them.
 - **Cost:** 399 → 409 s of CPU time on 284 pages (2.5 %), and nothing on pages with nothing open.
-- **Not measured again:** the tables above. They are from before this correction, and will be made anew once the first look's own cases are settled.
+- **The tables above** are from before this correction. [Below](#the-account-of-all-ink) they are made anew.
+
+### One space for each font
+
+The reader takes a gap's number of spaces from the width of one space, and had one width for the whole page. Small print beside large print then wrote two spaces for one, in one certified line of
+twenty. Now each font of the page has its own, as wide as the font file says, and a line whose gaps are all alike has one space in each. On two samples (97,597 lines) lines with wrong
+spaces go from 4,951 to 68, by a count that takes one space for a quarter em. No letter moves by it.
+
+A second review found what that count had not seen, and it is mended: `Date:Tue` for `Date: Tue` after a bold label, justified lines with one odd gap, two typed spaces taken for one,
+and Arial, Calibri, Verdana and Segoe, whose space is no quarter em. The app has its own, simpler rule for spaces and was not touched.
+
+Six smaller faults were mended with it: a black letter could prove a gray pen, open lines that a new reading did not touch were dropped, an underlined blank excused a sign on its
+own rows, a row of colour kept the app's reader climbing (7 rungs for 1), a page counted as blank if it was nearly white (1,443 of 6,624 were not), and a
+finished worker could end a bulk run. On the 999 pages 25,356 → 25,452 lines are certified. One right one is lost, a letter of a neighbouring size (EFTA01137466 p1).
+
+### The account of all ink
+
+The same fault was older than gray text, and in the app too: what the cleanup masks was gone without a word. The other session's count of the 3,619 documents certified in full found 137 that leave out something
+in plain sight, 119 of them rows of dashes, stars or equals signs (`-----Original Message-----`), 12 signs between or beside bars.
+
+**Now the last step of a page is an account** ([LAWS §18](../LAWS.md#18-a-certificate-stands-on-an-account-of-all-ink)). It asks neither the cleanup's mask nor its bars, only the page's own colours and the
+finished lines. Ink a letter does not cover has to lie in a block, on a line, at a bar's edge or in something named. What is left opens its line, or is an open row of its own. It changes no
+letter, and serves both looks and the app's reader.
+
+**A box says it for one line only.** Where two rows stand close, the reader gives a sign of the upper row to the lower one as a □. The upper one was certified without it, on 68 of 140 drawn pages,
+in black text and long before this branch. The account asks on whose rows the ink stands. On 38,218 pages of table cells drawn at random no certified line lacked a sign then.
+
+Those pages had no quotes and no blanks. With them, 838 of 34,804 new ones had a certified line that lacks something: `so` for `"so"` and `its` for `it's` beside a cell a few pixels higher, `Name:` for
+`Name: ______` over the letters of the next row. Such a piece is asked of both rows now, and 110 of 34,064 are left, 96 of them blanks that run into the letters of the row below, so that no seam shows. On the
+1,142 real documents the rule can reach it opens one line, `Women s` for `Women's` (EFTA00465162 p1). A mark straight over a Courier letter, with rows 14 px apart, stays wrong too, on drawn pages.
+
+**Then the lines were won back,** the most frequent first ([§14](../LAWS.md#14-a-rule-on-the-cap-line-is-the-capitals), [§8](../LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph)):
+
+- *Rows of signs* are read. They had been taken for rules. A last review found that rows of **underscores** still were, on 28 documents certified in full: they join to one stroke, and my rule
+  asked only the dark one of its two pixel rows. 22 of the 28 are read whole now, six are open. A stroke is known by its seams now, which stand at one even step ([LAWS §14](../LAWS.md#14-a-rule-on-the-cap-line-is-the-capitals)), and it is read
+  with the line it stands on: `Name: ______`, `______/`.
+- *A strike* takes only the letters it covers by half, and costs the line its certificate. `Subjec` is `Subject:` again (EFTA00675020).
+- *Signs in a bar's margin* no longer count as hidden: a `From:` that had been certified as `From` is open. Most of them cannot be read, as nothing in that margin is evidence for a letter.
+- *Bullets* are marks now and no dust, but not read: the mail draws its `•` one level off every `•` of the library.
+
+| | certified in full before | whole now | open, and something is missing |
+|---|---:|---:|---:|
+| the 137 documents | 137 | 118 | 19 |
+| the other 3,482 | 3,482 | 3,474 | 8 |
+
+The eight others are three commas between two bars (EFTA00420668, EFTA00636918, EFTA00873702), half a `j` at a bar (EFTA00954488), a blue `______` (EFTA00877275) and three rows of underscores
+that a bar covers in part (EFTA00362598, EFTA00418842, EFTA00441255). No document lost its certificate without something missing.
+
+#### The five samples, before and after
+
+"Before" is the code with gray text as first written (`0dbb51a`), "after" the finished code (`23e585b`). All documents were read with the state
+before the last two repairs (`08cdd4a`), and the 1,718 the repairs can reach once more with them.
+
+| | first sample | second | third | seed 10303 | seed 11411 | all |
+|---|---:|---:|---:|---:|---:|---:|
+| e-mails in Times 16 px | 866 | 871 | 426 | 852 | 867 | 3,882 |
+| **certified in full** | 650 → 650 | 654 → 656 | 319 → 319 | 650 → 652 | 632 → 628 | **2,905 → 2,905** |
+| *all fonts:* documents | 1,300 | 1,296 | 613 | 1,283 | 1,283 | 5,775 |
+| certified in full | 825 → 825 | 808 → 810 | 393 → 390 | 801 → 803 | 792 → 785 | 3,619 → 3,613 |
+| lines certified | 45,178 → 45,387 | 46,173 → 46,355 | 22,811 → 23,071 | 44,425 → 44,540 | 52,420 → 52,967 | 211,007 → 212,320 |
+| rows without a reading | 27,861 → 28,496 | 35,526 → 36,205 | 10,022 → 10,217 | 21,763 → 22,419 | 23,141 → 23,646 | 118,313 → 120,983 |
+
+- **Documents:** 27 are no longer certified, and in each something is missing that is plain to see. 21 others are newly certified, most by a row of signs or a line that a gray or blue pen now reads.
+- **Rows without a reading** are more because rows that went without a word are said now.
+- **Same letters, other spaces:** 14,771 lines. Nearly all had two spaces for one. In 354 of them, in 90 documents, words are divided otherwise: `Date:Tue` is `Date: Tue`,
+  `D A T E` is `DATE`. I went through that list and found none that got worse.
+
+**Every certified line that is gone or changed:** 244 of 211,007. (479 more are part of a longer certified line now.)
+
+| | lines |
+|---|---:|
+| the bullet of a hotel's list, 23 documents | 115 |
+| the underscore of `terms_maps.html` in a link, 3 documents | 28 |
+| another sign, letter or word missing or wrong: a `/`, `<`, `,` or `[` at a bar, the full stop of `Article 2.`, a blank of underscores, struck words | 91 |
+| **right, and open all the same** | **9** |
+| certified without its full stop, which stands at a bar and is only named there (EFTA01145603 p1) | 1 |
+
+The nine right ones, with what opens them:
+
+- a word or sign of another cell or column that nobody reads: `Number of Stops   Non-stop` (EFTA00301097 p1), the row with `Access Cod` (EFTA00780620 p2), `AMERICAN AIRLINES` with the next row's
+  commas (EFTA00561361 p1), `America` beside upright white letters (EFTA01076908 p4), `Mexico vs Wales` beside a pale `• May •` (EFTA00420348 p3), `SOUTHERN DISTRICT OF NEW YORK`
+  beside a scanned stamp (EFTA00080552 p1);
+- ink that is no letter and that no rule explains: a dotted underline (EFTA00846014 p2), a stub of an underline between a bar and a `)` (EFTA00397335 p2);
+- a fault of the reader: a letter of a neighbouring size (EFTA01137466 p1).
+
+**What was checked.** The account, the redrawing and the wrong pens are from `89d46a6`; the rule for overlapping rows came after them and changes no letter.
+
+- *The other session's account,* which shares nothing with the reader's own: all 3,612 documents certified in full then, 4,542 pages. 122 documents have tips of letters or specks at a bar, 1.4 px of ink at most
+  clear of it. In 15 a rest at a bar is named, in 9 an underlined blank. The 29 other pieces were looked at one by one: named too, read in a font or size that script does not try, or letters cut by
+  a bar.
+- **Still certified and not whole,** as far as is known: the `[` of `From: Gmax [` (EFTA00579422 p1), all within 2 px of its bar, where the rule cannot tell it from the bar's edge; and `s` for `is`
+  (EFTA00076001 p1), of whose `i` a bar leaves one column of pixels. Rows of em dashes or underscores without a seam are a line to both accounts, so neither would list them.
+- *Every line of the second look redrawn:* 8,379 lines on the page's original colours. 7,856 come out to the pixel, 291 with ties between two palette entries, 221 with pixels the palette step moved. Of the other 11,
+  four touch the end of an underline and one the row above it, and six have one to four pale pixels a few levels off, which the reader's own redrawing accounts for and mine does not.
+- *Wrong pens:* of 1,537 gray rows all certify with their right pens, and none in 18,444 tries with pens 1 to 40 levels off.
+- *What the repair of the underscores changes:* it was found by comparing the account before and after on all 9,375 pages with a certified line. The 1,033 documents that gave were read again, and later 132 more with a thin open row
+  right under a line. No certified letter was lost, and three lines are open for a blank they lack or that two rows of underscores share (EFTA00586446 p1, EFTA00589589 p15).
+
+**Cost.** On 200 random documents of any length (764 pages), both versions side by side:
+
+| CPU time | before | after |
+|---|---:|---:|
+| all pages | 377 s | 467 s |
+| 165 pages with nothing open | 55.6 s | 67.8 s |
+| 599 pages with open rows | 322 s | 399 s |
+
+- That is 24 % more, on top of what gray text cost: together some 1.8 times the time before gray text. In a profile of 65 pages the account itself takes about 2 %; most of the rest is the reading
+  of rows that are said to be open now and are therefore tried in all fonts.
+- "After" is `08cdd4a` here. On 80 other documents the repair of the underscores adds 2 %, the rule for overlapping rows nothing.
+- With six processes at once the five samples took 18,820 → 22,001 s.
+- Ten heavy documents of 6,636 ended at the memory limit of 1.1 GB a process. Read again with more memory all ten come through, and they are in the tables.
 
 ## What it costs
 
