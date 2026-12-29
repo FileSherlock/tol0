@@ -2264,12 +2264,50 @@ test('account: a bar explains its edge, a tinted panel no letter that stands on 
   assert.ok(E.account(page, [], []).filter(q => !q.tip).reduce((n, q) => n + q.ink, 0) > 30, 'nobody read them: they are left');
 });
 
-test('withAccount: a □ of the next row between two letters of this one opens it too', () => {
-  const set = abcSet(), W = 200, H = 60, px = (x0, y0) => [0, 1, 2].flatMap(y => [0, 1].map(x => (x0 + x) << 16 | (y0 + y)));
-  const pair = pens => { const page = makePage(W, H), L = soloLine(set, pens.map(p => at('A', p)), 30), M = { ...soloLine(set, [at('B', 120)], 36), fails: [33], failPix: new Map([[33, px(33, 28)]]), clean: false };
-    drawWord(page, set, 'AAA', pens, 30); drawWord(page, set, 'B', [120], 36); for (const k of px(33, 28)) page.gray[(k & 0xffff) * W + (k >> 16)] = 0; E.withAccount(page, [L, M], []); return [L.unsaid ?? null, L.clean, M.fails]; };
+test('withAccount: a □ of the next row beside a letter of this one opens it too', () => {
+  const set = { ...abcSet(), sizePx: 12 }, W = 200, H = 60, px = (x0, y0, w = 2, h = 3) => Array.from({ length: w * h }, (_, k) => (x0 + k % w) << 16 | (y0 + Math.floor(k / w)));
+  const pair = (pens, ink = px(33, 28)) => { const page = makePage(W, H), x = ink[0] >> 16, L = soloLine(set, pens.map(p => at('A', p)), 30), M = { ...soloLine(set, [at('B', 120)], 36), fails: [x], failPix: new Map([[x, ink]]), clean: false };
+    drawWord(page, set, 'A'.repeat(pens.length), pens, 30); drawWord(page, set, 'B', [120], 36); for (const k of ink) page.gray[(k & 0xffff) * W + (k >> 16)] = 0; E.withAccount(page, [L, M], []); return [L.unsaid ?? null, L.clean, M.fails]; };
   assert.deepStrictEqual(pair([20, 26, 38]), [[33], false, [33]], '`02, 2011`');
-  assert.deepStrictEqual(pair([20, 26, 90]), [null, true, [33]], 'in a wide gap it is the other column\'s');
+  assert.deepStrictEqual(pair([20, 26, 90], px(50, 28)), [null, true, [50]], 'in a wide gap it is the other column\'s');
+  // cells whose rows overlap run into one □, wider than what this line lacks (drawn: `$0` for `$40`, `otal` for `Total`)
+  assert.strictEqual(pair([20, 34], px(27, 24, 30, 14))[1], false, 'in the middle'); assert.strictEqual(pair([26, 32], px(23, 24, 2, 20))[1], false, 'its first letter');
+  assert.strictEqual(pair([20, 26, 32], px(22, 33, 30, 10))[1], true, 'below it');
+});
+
+test('withAccount: a crumb beside a □ is no row of its own, further off it is', () => {
+  const set = { ...abcSet(), sizePx: 12 }, block = Array.from({ length: 16 }, (_, k) => (60 + k % 4) << 16 | (26 + (k >> 2)));
+  const rows = x => { const page = makePage(200, 60), L = { ...soloLine(set, [at('A', 110)], 30), fails: [60], failPix: new Map([[60, block]]), clean: false }, M = soloLine(set, [at('B', 20)], 55); drawWord(page, set, 'A', [110], 30); drawWord(page, set, 'B', [20], 55);
+    for (const k of block) page.gray[(k & 0xffff) * 200 + (k >> 16)] = 0; for (let y = 27; y < 30; y++) page.gray[y * 200 + x] = 120; return E.withAccount(page, [L, M], []).filter(l => !l.set).map(l => l.fails[0]); };
+  assert.deepStrictEqual([rows(56), rows(40)], [[], [40]]);
+});
+
+test('withAccount: a sign between two letters that leave it no room is another row\'s ink', () => {
+  // `P'rice`, its quote from the foot of a letter above that nobody read
+  const tick = makeGlyph("'", ['#', '#'], { dy: -5, adv: 3 }), set = { ...makeSet('synth', [...abcSet().byPhy.get(0), tick]), sizePx: 12 };
+  const read = (at1, at2) => { const page = makePage(200, 60), L = soloLine(set, [at('A', 20), { ch: "'", pen: at1, adv: 3 }, at('B', at2)], 30); drawWord(page, set, "A'B", [20, at1, at2], 30); E.withAccount(page, [L], []); return L.clean; };
+  assert.deepStrictEqual([read(23, 26), read(26, 29), read(25, 28)], [false, true, true], 'no room, its own, kerned');
+});
+
+test('withAccount: of two tight rows the one whose rows a sign stands on lacks it, whichever has the □', () => {
+  // a sign behind the last letter of the upper row was the lower row's □, and the upper one was certified without it
+  const set = { ...abcSet(), sizePx: 12 }, W = 200, H = 60, block = (x0, y0, w = 2, h = 2) => Array.from({ length: h * w }, (_, k) => (x0 + k % w) << 16 | (y0 + Math.floor(k / w)));
+  const pair = (px, objects = []) => { const page = makePage(W, H), up = soloLine(set, [at('A', 20), at('B', 26)], 30), low = { ...soloLine(set, [at('A', 20), at('B', 26), at('C', 32), at('A', 38)], 41), fails: [px[0] >> 16], failPix: new Map([[px[0] >> 16, px]]), clean: false };
+    drawWord(page, set, 'AB', [20, 26], 30); drawWord(page, set, 'ABCA', [20, 26, 32, 38], 41); for (const k of px) page.gray[(k & 0xffff) * W + (k >> 16)] = 0; E.withAccount(page, [up, low], objects); return [up.clean, up.unsaid ?? null]; };
+  assert.deepStrictEqual(pair(block(34, 28)), [false, [34]], 'on the baseline of the upper row');
+  assert.deepStrictEqual(pair(block(34, 28, 2, 4)), [false, [34]], 'a comma, which hangs below it');
+  assert.deepStrictEqual(pair(block(34, 32, 2, 3)), [true, null], 'on the rows of the lower one');
+  assert.deepStrictEqual(pair(block(60, 28)), [true, null], 'far behind its end: another column\'s');
+  assert.deepStrictEqual(pair(block(26, 25, 3, 5)), [true, null], 'ink its own letters cover');
+  assert.deepStrictEqual(pair(block(36, 29, 4, 1), [{ type: 'box', x0: 35, x1: 90, y0: 30, y1: 50 }]), [true, null], 'the soft edge of a bar over the lower row');
+});
+
+test('withAccount: a small letter all of whose ink is a bigger letter\'s of another line is none', () => {
+  // two full stops were read from the stems of `Departure` in the cell beside them (EFTA00562460), and the line was certified
+  const dot = makeGlyph('.', ['##', '##'], { dy: -2, adv: 3 }), stem = makeGlyph('l', ['##', '##', '##', '##', '##'], { dy: -5, adv: 3 }), set = { ...makeSet('synth', [...abcSet().byPhy.get(0), dot, stem]), sizePx: 12 };
+  const read = shift => { const page = makePage(200, 60), L = soloLine(set, [at('B', 20), at('B', 26), { ch: '.', pen: 60 + shift, adv: 3 }], 30), M = soloLine(set, [{ ch: 'l', pen: 60, adv: 3 }, at('B', 66)], 33);
+    drawWord(page, set, 'BB.', [20, 26, 60 + shift], 30); drawWord(page, set, 'lB', [60, 66], 33); E.withAccount(page, [L, M], []); return [L.clean, L.unsaid ?? null, M.clean]; };
+  assert.deepStrictEqual(read(0), [false, [60], true]); assert.deepStrictEqual(read(-4), [true, null, true], 'a full stop with ink of its own');
 });
 
 test('withAccount: what is left opens its line or is an open row; letters and marks stay, an unread row has said it', () => {

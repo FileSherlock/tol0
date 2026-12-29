@@ -17,7 +17,7 @@ import Engine from '../engine/ocr-engine.js';
 import Blind from '../engine/blindocr.js';
 import { PROVENANCE, SETS } from '../tools/glyph-registry.mjs';
 import { BUNDLE_PATH, readBundle } from '../tools/glyph-bundle.mjs';
-import { loadSet, pageFromRecord, pageResult } from '../tools/read-core.mjs';
+import { loadSet, pageFromRecord, pageResult, spacing, withSpaces } from '../tools/read-core.mjs';
 import { expandPage, slimPage } from '../tools/bulk/slim.mjs';
 import { build, bundleFrom, ensureIndex, loadIndex, memoryIndex } from '../tools/lookup-index.mjs';
 import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, draw, eitherLetter, evenGrays, freeSet, mostlyHidden, twoInks, underBar } from '../tools/lookup/cases.mjs';
@@ -235,14 +235,60 @@ test('ink beside a line that no letter covers: found behind the last letter, bef
 });
 
 test('one space for each font: a fixed-width body under a header, justified text, the columns of a table', async () => {
-  const mono = 'dejavusansmonolin1024', head = ['From: a friend of the house', 'Subject: the list of items'].map((text, k) => ({ text, x: 30, y: 30 + 20 * k }));
-  const body = ['the first line of a body in', 'a face of one width, and it', 'has wide and even spaces too'].map((text, k) => ({ text, x: 30, y: 80 + 22 * k, font: mono }));
+  const mono = 'dejavusansmonolin1024', head = ['From: a friend of the house in the hills', 'Sent: on a day in the middle of the week', 'Subject: the list of items to be sent to us'].map((text, k) => ({ text, x: 30, y: 20 + 18 * k }));
+  // (one gap does not say by itself what a space is, nor do two typed ones in the line before)
+  const body = ['the first line of a body in', 'a face of one width.  And it', 'Best regards'].map((text, k) => ({ text, x: 30, y: 84 + 22 * k, font: mono }));
   const texts = async c => { const r = await readFree(c); return pageResult(1, r.lines, r.objects).json.lines.map(l => l.text); };
   assert.deepStrictEqual(await texts(inInk([...head, ...body])), [...head, ...body].map(l => l.text));
   // set word by word: gaps of 7 px are one space each, where all are alike; 60 px are a column
   const words = (ws, y, gap) => { let x = 30; return ws.map(text => { const l = { text, x: Math.round(x), y }; x = l.x + wide(text) + gap; return l; }); };
   assert.deepStrictEqual(await texts(inInk([...head, ...words(['justified', 'to', 'both', 'margins'], 80, 7)])), [...head.map(l => l.text), 'justified to both margins']);
-  const [, , row] = await texts(inInk([...head, ...words(['Item', 'Price', 'Sum'], 80, 60)])); assert.match(row, /^Item {10,}Price {10,}Sum$/);
+  const [, , , row] = await texts(inInk([...head, ...words(['Item', 'Price', 'Sum'], 80, 60)])); assert.match(row, /^Item {10,}Price {10,}Sum$/);
+});
+
+test('cells of a table whose rows overlap: every piece of a □ is read or said, by the line whose it is, from top to bottom', async () => {
+  // pages drawn at random until a reader without one of its rules said something else; the smallest of each
+  const say = lines => lines.filter(L => !L.fragOnly).map(L => (L.set ? `${L.baseline} ${L.glyphs.map(g => g.ch).join('')} ${L.clean ? 'certified' : 'open'}` : 'unread'));
+  const read = async (known, cells) => say((await Engine.readPage(draw(cells.map(([text, x, y, font = known[0]]) => ({ text, x, y, font })), { w: 360, h: 130 }).page, known.map(freeSet), { tol: 0 })).lines);
+  const rom = 'nimbusrom1024', it = 'nimbusromi1024', small = 'nimbusromlin768', sans = 'nimbussanslin853';
+  assert.deepStrictEqual(await read([rom, sans], [['Q3', 28, 32], ['Name', 133, 39]]), ['32 Q3 certified', '39 Name certified'], 'a cell before the lower line of its band');
+  assert.deepStrictEqual(await read([small, sans], [['Paris Q3', 23, 31], ['Name', 22, 47], ['Total (b)', 134, 37]]), ['31 ParisQ3 certified', '37 Total(b) certified', '47 Name certified'], 'one □ over two rows, read row by row');
+  assert.deepStrictEqual(await read([rom, sans], [['Email', 27, 35], ['jog', 25, 49], ['12 Total', 133, 32, sans]]), ['32 12Total certified', '35 Email certified', '49 jog certified'], 'one □ for a whole cell');
+  assert.deepStrictEqual(await read([small, it], [['10:00:00', 27, 32], ['Name', 23, 45], ['paid by', 136, 31, it], ['query fly', 130, 42, it]]), ['31 paidby certified', '32 10:00:00 certified', '42 queryfly open', '45 Name certified'], 'a cell takes over the rows it has judged, no more');
+  assert.deepStrictEqual(await read([it, rom], [['Q3 gypsy', 23, 33], ['Item', 25, 46], ['Total', 26, 55]]), ['33 Q3gypsy certified', '46 Item open', '55 Total certified'], 'what one line has as its □ another does not repeat');
+  const [up] = (await Engine.readPage(draw([['10:00:00', 21, 36], ['10:00:00', 22, 45]].map(([text, x, y]) => ({ text, x, y, font: small })), { w: 360, h: 130 }).page, [freeSet(small)], { tol: 0 })).lines;
+  assert.deepStrictEqual([up.fails.length > 0, up.residual], [true, 0], 'a □ has the pixels of its whole run: none is left over beside it');
+});
+
+test('gray rows in one band: a line beside an open one proves its pen, and what a new reading does not meet stays', async () => {
+  // (found like the cells above) black and blue letters beside gray ones: the certified lines of a row were lost with its open one
+  const it = 'nimbusromi1024', small = 'nimbusromlin768', G = [132, 132, 132], B = [31, 73, 125];
+  const say = async cells => (await readFree(inInk(cells.map(([text, x, y, pen, font = small]) => ({ text, x, y, pen, font }))))).lines.filter(L => L.set).map(L => L.glyphs.map(g => g.ch).join('') + (L.clean ? '' : ' open'));
+  const table = await say([['Total (b)', 20, 31, G, it], ['Q3 paid by', 134, 30, [0, 0, 0]], ['US', 20, 45, G, 'nimbussanslin1023'], ['12 gypsy', 132, 48, B], ['Email Email', 20, 66, B], ['fly Name', 123, 66, [0, 0, 0]]]);
+  for (const text of ['Total(b)', 'Q3paidby', 'EmailEmail', 'flyName']) assert.ok(table.includes(text), `${text} in ${table}`);
+  const kept = await say([['Total', 20, 26, [128, 128, 128]], ['Q3', 133, 27, [0, 0, 0]], ['Total (b)', 243, 32, B], ['gypsy paid by', 20, 48, G], ['12 Paris', 120, 50, [69, 69, 69]]]);
+  assert.ok(kept.some(t => t.startsWith('Q3')), `Q3 in ${kept}`);
+});
+
+test('a gap\'s number of spaces: justified lines, typed spaces, a bold label, a pool in a pool', () => {
+  // widths as in the faces themselves: Times 16, a fixed-width face, Verdana 13.33
+  const face = (name, sizePx, adv) => ({ name, sizePx, byPhy: new Map([[0, Object.entries(adv).map(([ch, a]) => ({ ch, adv: a }))]]) });
+  const times = face('times16', 16, { i: 4.45, m: 12.45, x: 8, '.': 4 }), mono = face('courier16', 16, { i: 9.6, m: 9.6, x: 9.6, '.': 9.6 }), verdana = face('verdana1333', 13.33, { i: 3.66, m: 12.97, x: 7.89, '.': 4.85 }), segoe = face('segoeui16', 16, { i: 3.87, m: 13.8, x: 7.35, '.': 3.47 });
+  const line = (set, gaps, more = {}) => { let pen = 30; const x = set.byPhy.get(0).find(g => g.ch === 'x').adv, glyphs = [{ ch: 'x', pen, adv: x }]; for (const g of gaps) { pen += x + g; glyphs.push({ ch: 'x', pen, adv: x }); } return { set, font: set.name, glyphs, fails: [], boxes: [], baseline: 40, ...more }; };
+  const counts = (L, all = [L]) => withSpaces(L, spacing(all).spaceOf(L)).text.split('x').slice(1, -1).map(s => s.length);
+  const plain = [line(times, [4, 4, 4, 4, 4]), line(times, [4, 4, 4])];
+  assert.deepStrictEqual(counts(line(times, [7.1, 7.3, 7, 7.2, 24]), plain), [1, 1, 1, 1, 3], 'justified, a tab in it');
+  assert.deepStrictEqual(counts(line(times, [14, 14.2, 14, 14.1]), plain), [1, 1, 1, 1], 'justified, very wide');
+  assert.deepStrictEqual(counts(line(times, [60, 60]), plain), [15, 15], 'columns');
+  assert.deepStrictEqual(counts(line(times, [8, 8]), plain), [2, 2], 'two spaces typed in a short line');
+  assert.deepStrictEqual(counts(line(mono, [19.2, 19.2, 19.2, 19.2, 19.2, 19.2]), plain), [2, 2, 2, 2, 2, 2], 'typed in a fixed-width face');
+  assert.deepStrictEqual(counts(line(times, [4, 8, 4, 4, 4]), plain), [1, 2, 1, 1, 1], 'two after a full stop');
+  assert.deepStrictEqual(counts(line(verdana, [4.69, 4.69, 9.38, 4.69]), [line(verdana, [4.69, 4.69, 9.38, 4.69])]), [1, 1, 2, 1], 'a wide face');
+  assert.deepStrictEqual(counts(line(segoe, [4.38, 4.33, 8.78, 4.4]), [line(segoe, [4.38, 4.33, 8.78, 4.4])]), [1, 1, 2, 1], 'a full stop narrower than the space');
+  const label = line(times, [1.92, 4, 4]); label.glyphs[0].src = 'timesbd16'; for (const g of label.glyphs.slice(1)) g.src = 'times16';
+  assert.deepStrictEqual(counts(label, plain), [1, 1, 1], '`From: Caviar`'); assert.deepStrictEqual(counts(line(times, [1.92, 4, 4]), plain), [0, 1, 1], 'not in one font');
+  const pool = { name: 'courier16,times16+timesbd16', sizePx: 16, parts: [mono, times], byPhy: mono.byPhy }, inPool = line(times, [4, 4, 4], { set: pool, font: 'times16+timesbd16' });
+  assert.deepStrictEqual(counts(inPool), [1, 1, 1], 'a pool in a pool');
 });
 
 test('a row of colour taken off does not keep the app\'s ladder from stopping', async () => {

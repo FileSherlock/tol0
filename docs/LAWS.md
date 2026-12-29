@@ -1574,15 +1574,28 @@ finished lines. Ink is explained if
    of a hidden `g`, the end of a hidden link's underline. This is *named*, as a rest at a bar (`boxFrags`);
 5. it belongs to something the page's objects name: a missing picture (§16), a blank (§17), a quote bar one line high (§15).
 
-What is left counts if it is half a black pixel of ink and 1.25 pixels of its own darkest colour. **It is said**: on the line on whose rows it stands, among its letters or up to 30 px beside them, which is
+What is left counts if it is a quarter of a black pixel of ink and 1.25 pixels of its own darkest colour. **It is said**: on the line on whose rows it stands, among its letters or up to 30 px beside them, which is
 then open (`unsaid`, its columns), or as an open row of its own. A photograph or a logo is such a row. The account changes no letter and no □. It ends every read of a page with a certified line,
 of the lookup, the command line and the app; in the app's ladder a row it adds does not count, since no rung brings it back.
+
+**A □ is one line's, and need not be the right one's.** Where two rows stand close, the reader gives a sign on the baseline of the upper row to the lower one as a □, and the
+upper one came out certified without it (68 of 140 drawn pages, in black text long before this branch; `Email` for `E-mail` in one real cell). So each piece of a □ is asked on whose rows it stands. A clean line is opened by the □ of another
+
+- if the piece stands right between two of its letters, or right beside one in the lower half of its rows;
+- if the other line stands 0.6 em away or more, and its letters do not reach there: the piece begins above 0.75 em over the lower row's baseline, or 0.25 em under the upper one's. It has to lie within 12 px of the line's ends;
+- and never if its own letters cover the ink, or if it is a bar's soft edge.
+
+**A letter made of another line's ink is none.** Two full stops were read from the stems of `Departure` in the next cell (EFTA00562460 p1). A clean line is opened by a small letter all of
+whose dark pixels a bigger letter of another line has, and by a narrow sign its two neighbours leave no room for (`P'rice`, drawn).
+
+Of 24,309 pages of table cells drawn at random, rows 9 to 18 px apart, none has a certified line without a sign that was drawn. On 8 a word is certified in two pieces, `padby` and `i`; not once in
+154,252 lines of real pages. On 3,619 real documents these rules open no line.
 
 It found every one of them. With the rows of signs read (§14) 3,596 of the 3,619 are whole again. 18 of the 23 open ones are of the 137, and at each of the other five
 something is in sight that the text lacks: a comma between two bars (three), half a `j` at a bar, `______` in blue. **Re-measure:** `node test/engine.test.js` ("account", "withAccount").
 
 *What it does not see:* a sign that is all within 2 px of a bar; ink paler than 24 levels; a stroke that is itself a line of 16 px, an em
-dash of a large font for one; and a wrong letter that covers the ink of the right one, which is §3's matter.
+dash of a large font for one; and a wrong letter that covers the ink of the right one, which is §3's matter. And two very pale dots: a `:` alone on its row is said nowhere in 4 of 50 drawn cases (five fonts, grays 135 to 204).
 
 ## Word spacing for added text in Recto
 

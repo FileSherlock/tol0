@@ -22,7 +22,7 @@ fresh clone can read (also at the end):
 | courier_2 | 4,899 | 374,462 | 0 |
 | nimbusrom | 223 | 13,034 | 155 (135 coloured) |
 | nimbus791 block (3 docs) | 1,449 | 103,264 | 0 |
-| fbimemo | 1,100 | 49,611 | 2,963 (421 coloured) |
+| fbimemo | 1,100 | 49,611 | 2,951 (421 coloured) |
 | **total (the 10 certified)** | **30,157** | **2,183,079** | **157 (135 coloured)** |
 | synth_email | 71 | 4,127 | 0 |
 | synth_memo | 58 | 2,886 | 12 (inside its seal and its table's black header row) |
@@ -83,6 +83,9 @@ held a coloured pixel to its recovered byte and not to the range it stands for
 each gaining exactly those characters: `visacentral.com/amex`, `866-529-6553` and
 `www.adobe.com/products/acrobat/readstep.html`. The text layer another program left in
 the PDF has the same.
+
+**2026-12-29, after a second review: spaces by the font's own width, cells from top to bottom.** Three entries changed, no letter in any. `email` (12 lines) and
+`report` (9 lines, justified) in their spaces only, `fbimemo` in the order of table cells, 8 lines' spaces, and 12 open rows fewer: crumbs of the seal beside a □ that says it (2,963 □ → 2,951).
 
 **2026-12-29, last: rows of signs are read, and every page ends with an account of its ink** ([LAWS §14](../../docs/LAWS.md#14-a-rule-on-the-cap-line-is-the-capitals),
 [§18](../../docs/LAWS.md#18-a-certificate-stands-on-an-account-of-all-ink)). Two entries changed. `fbimemo` 48,754 glyphs → 49,611: 857 dots of the leaders in its table of

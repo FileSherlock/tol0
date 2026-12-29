@@ -641,7 +641,7 @@
       const isProven = (x, C) => (proof.get(key(C))?.n ?? 0) >= lim.penProof && proof.get(key(C)).kinds.size >= 3;
       const stands = r => r.inks.every(x => x.g.own.has(key(x.pen)) || isProven(x, x.pen) || noPen(r, x));
       const sure = r => certified(r.won?.lines ?? []) && stands(r);
-      const count = () => { proof.clear(); for (const r of rows) if (exact(r.won?.lines ?? [])) for (const x of r.inks) { const p = proof.get(key(x.pen)) ?? { n: 0, kinds: new Set(), pen: x.pen }; for (const g of letters(r, x)) { p.n++; p.kinds.add(g.ch); } proof.set(key(x.pen), p); } };
+      const count = () => { proof.clear(); for (const r of rows) if (r.won) for (const x of r.inks) { const p = proof.get(key(x.pen)) ?? { n: 0, kinds: new Set(), pen: x.pen }; for (const g of letters(r, x)) { p.n++; p.kinds.add(g.ch); } proof.set(key(x.pen), p); } };
       const fontsSeen = new Map(); let reads = 0;
       // (such a line is open, but its letters are exact in their pen all the same: they go on proving it)
       const passedOver = (L, all) => { const rims = [], n = uncovered(library(), page, L, all, look.mask, rims); if (rims.length) L.frags = [...new Set([...L.frags ?? [], ...rims])].sort((a, b) => a - b); if (n >= 0.8) { L.passedOver = Math.ceil(n); L.residual += L.passedOver; L.clean = false; } };
@@ -880,6 +880,7 @@
     for (const M of all) if (M.set && Math.abs(M.baseline - L.baseline) < 40) for (const g of M.glyphs) inkOf(tiers, w, M, g, i => { on.add(i); if (M === L) top = Math.min(top, Math.floor(i / w)); });
     for (const M of all) if (M !== L) for (const c of M.fails) for (const k of M.failPix?.get(c) ?? []) on.add((k & 0xffff) * w + (k >> 16));      // (another line's □: said already)
     const runsOn = x => { if (!page.whitened) return false; for (let y = Math.max(0, L.baseline - 13); y < Math.min(h, L.baseline + 5); y++) if (!page.whitened[y * w + x]) return false; return true; };
+    top = Math.max(0, Math.min(top, L.baseline - 9));      // (a line of low signs reaches up as far as a small letter: the dot of a `;` alone)
     for (let y = top; y < L.baseline; y++) for (let x = from, i = y * w + x; x < to; x++, i++)              // (above its highest letter begins the line before)
       if ((!mask[i] || mask[i] === 4) && inkAt(i) > least && !on.has(i) && !L.frags?.some(f => x >= f - 1 && x <= f + 3) && !runsOn(x)) bare.add(i);
     // piece by piece: one that lies against a bar with all its dark pixels is the rim of what the bar hides

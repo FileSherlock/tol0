@@ -250,7 +250,7 @@ sink.logRun({ job: cmd, started: new Date().toISOString(), host: hostname(), nod
   limits: { nice: o.nice, maxRssMB: o.maxRssMB, minFreeGB: o.minFreeGB, bigMB: o.bigMB, capGB: process.env.TOL0_BULK_SCOPED ? o.capGB : 0 },
   source: o.in ?? o.list, selection: { sample: o.sample || undefined, seed: o.sample ? o.seed : undefined, limit: o.limit || undefined, except: o.except, shard: o.shard?.join('/') },
   documents: paths.length, alreadyDone: skipped, ...(cmd === 'compare' ? { unmatched } : {}), config,
-  versions: { job: sha(JOBS[cmd]), engine: sha(join(REPO, 'engine', 'ocr-engine.js')), readCore: sha(join(HERE, 'read-core.mjs')),
+  versions: { job: sha(JOBS[cmd]), engine: sha(join(REPO, 'engine', 'ocr-engine.js')), readCore: sha(join(HERE, 'read-core.mjs')), classify: sha(join(HERE, 'bulk', 'classify.mjs')),
     ...(cmd === 'compare' ? { lookup: sha(join(REPO, 'engine', 'lookup.js')), index: sha(join(REPO, 'assets', 'glyphs', 'lookup', 'manifest.json')), compare: sha(join(HERE, 'lookup', 'compare.mjs')), against: was?.versions,
       ...(config.sizes ? { sizes: sha(join(config.sizes, 'manifest.json')) } : {}) } : {}),
     ...(reads && existsSync(bundle) ? { bundle: sha(bundle) } : {}) } });

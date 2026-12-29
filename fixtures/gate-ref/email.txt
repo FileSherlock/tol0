@@ -7,22 +7,22 @@ email.
 >
 >
 > Flight Information:
->    Reserved: AIR FRANCE 7
->    Class: Economy
->    Seats: 20C
->    Departs: New York JFK, NY - JFK
->    Date: Oct 04,2013                         Time:   7:10 PM
+>   Reserved: AIR FRANCE 7
+>   Class: Economy
+>   Seats: 20C
+>   Departs: New York JFK, NY - JFK
+>   Date: Oct 04,2013                    Time:  7:10 PM
 >   Arrives: Paris De Gaulle, FRANCE - CDG
->    Date: Oct 05,2013                         Time:   8:35 AM
+>   Date: Oct 05,2013                    Time:  8:35 AM
 >
 > Flight Information:
->    Reserved: AIR FRANCE 6
->    Class: Economy
->    Seats: 16C
->    Departs: Paris De Gaulle, FRANCE - CDG
->    Date: Oct 13,2013                         Time:   2:10 PM
+>   Reserved: AIR FRANCE 6
+>   Class: Economy
+>   Seats: 16C
+>   Departs: Paris De Gaulle, FRANCE - CDG
+>   Date: Oct 13,2013                    Time:  2:10 PM
 >   Arrives: New York JFK, NY - JFK
->    Date: Oct 13,2013                         Time:   4:25 PM
+>   Date: Oct 13,2013                    Time:  4:25 PM
 >
 > Airline Confirmation Numbers:
 >   AIR FRANCE

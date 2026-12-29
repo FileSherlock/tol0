@@ -2803,7 +2803,7 @@
         lastFragRight = Math.max(lastFragRight, maxX); lastHalos = of;
         if (!frags.length || r.col > frags[frags.length - 1] + 4) frags.push(r.col);
       } else if (runFail !== null) {
-        failPix.get(runFail).push(...dead);
+        const to = failPix.get(runFail); for (const k of dead) to.push(k);      // (a spread of a whole drawing's pixels overflows the stack)
       } else if (!fails.length || r.col > fails[fails.length - 1] + 4) {
         fails.push(r.col);
         failPix.set(r.col, dead); runFail = r.col;
@@ -2815,7 +2815,7 @@
           if (col * 2 >= dead.length) colourFails.push(r.col);
         }
       } else {
-        failPix.get(runFail = fails[fails.length - 1])?.push(...dead);  // same □ blob, merged
+        const to = failPix.get(runFail = fails[fails.length - 1]); if (to) for (const k of dead) to.push(k);      // same □ blob, merged
       }
     }
     // shadow anchors are visited after every open anchor, so a glyph read from
@@ -3948,7 +3948,7 @@
           L2.clean = L2.fails.length === 0 && L2.residual === 0;
           L2.side = true;
           if (HAS_ENV && process.env.BR_PICK) console.error(`  side line y${side.yb} ${side.set.name} x${r.x0}-${r.x1} in band ${top}-${bot} (line y${pick.yb}): ${L2.glyphs.map(g => g.ch).join('')}`);
-          lines.push(L2);
+          if (L2.baseline < L.baseline - 2) lines.splice(lines.indexOf(L), 0, L2); else lines.push(L2);      // (from top to bottom)
           return true;
         };
         for (const r of runs) rowsOf(r, cell(r) ? 1 : 2).forEach(cell);
@@ -4040,7 +4040,7 @@
       if (lines.some(L => (L.set && L.glyphs.length ? p.y1 >= L.baseline - 10 && p.y0 < L.baseline && p.x1 >= L.glyphs[0].pen - 30 && p.x0 <= L.glyphs[L.glyphs.length - 1].pen + L.glyphs[L.glyphs.length - 1].adv + 30
         : !L.fragOnly && p.y1 >= L.top && p.y0 < L.bot))) continue;
       if (p.spill) continue;
-      const on = rows.find(r => p.y0 < r.bot && p.y1 >= r.top);
+      const on = rows.find(r => p.y0 <= r.bot && p.y1 >= r.top - 1);      // (the crumbs of a picture are not a row for each row of pixels)
       if (on) { on.top = Math.min(on.top, p.y0); on.bot = Math.max(on.bot, p.y1 + 1); on.x0 = Math.min(on.x0, p.x0); }
       else rows.push({ top: p.y0, bot: p.y1 + 1, x0: p.x0 });
     }
@@ -4203,21 +4203,59 @@
     if (!lines.some(L => L.set && L.clean) && lines.some(L => !L.fragOnly && !L.clean)) return lines;
     const pieces = account(page, lines, objects), rows = [];
     const open = (L, x, ink) => { const n = Math.ceil(ink); (L.unsaid ??= []).push(x); L.unsaidInk = (L.unsaidInk ?? 0) + n; L.residual += n; L.clean = false; };
-    // A □ is one line's, where two stand on overlapping rows. If it stands right between two letters of the other, that one lacks it
-    // as well: `Apr 02  2011` was certified, and its comma a □ of the row 6 px lower (EFTA00561361)
+    // One line has a □, where two stand on overlapping rows, and it need not be the one whose rows the ink stands on. That one lacks
+    // it as well: `Apr 02  2011` was certified, its comma a □ of the row 6 px lower (EFTA00561361). Of two rows a line's height apart
+    // the ink is the row's that M's letters do not reach: a sign behind the last letter of the upper one was the lower one's □
+    const onRows = (L, ys) => ys.filter(y => y >= L.baseline - 0.8 * L.set.sizePx && y < L.baseline + 0.25 * L.set.sizePx).length > 0.6 * ys.length;
+    const inside = (L, x0, x1) => L.glyphs.some((g, n) => { const p = L.glyphs[n - 1], end = p && p.pen + p.adv; return p && end <= x0 + 2 && x0 - end <= 6 && g.pen >= x1 - 1 && g.pen - x1 <= 8; });
+    // (what its own letters cover it has: the tops of `22` are a □ of the row above, EFTA00628998)
+    const reads = (L, px, x0, x1) => {
+      const on = new Set(); for (const g of L.glyphs) if (g.pen <= x1 + 2 && g.pen + g.adv >= x0 - 2) { const r = rasterOf(L.set, L.phy, g); if (r) for (let k = 0; k < r.inkC.length; k++) on.add((Math.floor(g.pen) + r.dx + r.inkC[k]) << 16 | (L.baseline + r.dy + r.inkR[k])); }
+      return px.filter(k => on.has(k)).length > 0.5 * px.length;
+    };
     for (const M of lines) if (M.set && M.failPix) for (const c of M.fails) {
       const left = new Set(M.failPix.get(c) ?? []);
       for (const first of left) {                      // (piece by piece: one □ can stand for several)
-        left.delete(first); const px = [first]; let x0 = first >> 16, x1 = x0;
-        for (let k = 0; k < px.length; k++) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const q = px[k] + (u << 16) + v; if (left.delete(q)) { px.push(q); x0 = Math.min(x0, q >> 16); x1 = Math.max(x1, q >> 16); } }
-        for (const L of lines) if (L !== M && L.set && L.clean && px.length > 2 && Math.abs(L.baseline - M.baseline) < L.set.sizePx && px.filter(k => (k & 0xffff) >= L.baseline - 0.8 * L.set.sizePx && (k & 0xffff) < L.baseline + 0.25 * L.set.sizePx).length > 0.6 * px.length &&
-          L.glyphs.some((g, n) => { const p = L.glyphs[n - 1], end = p && p.pen + p.adv; return p && end <= x0 + 2 && x0 - end <= 6 && g.pen >= x1 - 1 && g.pen - x1 <= 8; })) open(L, x0, px.length / 2);
+        left.delete(first); const px = [first]; let x0 = first >> 16, x1 = x0, y0 = first & 0xffff;
+        for (let k = 0; k < px.length; k++) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const q = px[k] + (u << 16) + v; if (left.delete(q)) { px.push(q); x0 = Math.min(x0, q >> 16); x1 = Math.max(x1, q >> 16); y0 = Math.min(y0, q & 0xffff); } }
+        if (px.length < 3) continue;
+        const ys = px.map(k => k & 0xffff), em = M.set.sizePx;
+        const edge = ys.every(y => y === y0) && objects.some(o => o.type === 'box' && x1 >= o.x0 - 2 && x0 < o.x1 + 2 && y0 >= o.y0 - 2 && y0 < o.y1 + 2);      // (a bar's soft edge)
+        const its = L => { const e = L.glyphs[L.glyphs.length - 1], d = M.baseline - L.baseline; return !edge && Math.abs(d) >= 0.6 * L.set.sizePx && x1 >= L.glyphs[0].pen - 12 && x0 <= e.pen + e.adv + 12 && (d > 0 ? y0 < L.baseline && y0 < M.baseline - 0.75 * em : y0 >= M.baseline + 0.25 * em); };
+        for (const L of lines) if (L !== M && L.set && L.clean && L.glyphs.length && Math.abs(L.baseline - M.baseline) < 2 * Math.max(em, L.set.sizePx) && onRows(L, ys) && (inside(L, x0, x1) || its(L)) && !reads(L, px, x0, x1)) open(L, x0, px.length / 2);
       }
     }
+    // Overlapping rows can run into one □ that is wider than the letter this line lacks: `$0` for `$40`, `otal` for `Total` (drawn cells,
+    // 10 px apart). So its lower half counts by itself: what stands there in a □, right beside a letter, is this line's
+    const boxed = []; for (const M of lines) if (M.set && M.failPix) for (const c of M.fails) for (const k of M.failPix.get(c) ?? []) if (page.gray[(k & 0xffff) * page.w + (k >> 16)] < 160) boxed.push([k, M]);
+    if (boxed.length) for (const L of lines) if (L.set && L.clean && L.glyphs.length) {
+      const y0 = L.baseline - 0.45 * L.set.sizePx, near = boxed.filter(([k, M]) => M !== L && (k & 0xffff) >= y0 && (k & 0xffff) < L.baseline).map(([k]) => k); if (near.length < 3) continue;
+      for (let n = 0; n <= L.glyphs.length; n++) {
+        const p = L.glyphs[n - 1], g = L.glyphs[n], from = p ? Math.ceil(p.pen + p.adv) : Math.floor(g.pen) - 4, to = g ? Math.floor(g.pen) : from + 4;
+        const px = near.filter(k => { const x = k >> 16; return x >= from && x < to && (!p || !g || x < from + 8 || x >= to - 8); }); if (px.length < 3) continue;
+        const x0 = Math.min(...px.map(k => k >> 16)), x1 = Math.max(...px.map(k => k >> 16)); if (!reads(L, px, x0, x1)) { open(L, x0, px.length); break; }
+      }
+    }
+    // A sign between two letters that leave it no room is another row's ink: `P'rice`
+    for (const L of lines) if (L.set && L.clean) for (let n = 1; n + 1 < L.glyphs.length; n++) {
+      const p = L.glyphs[n - 1], g = L.glyphs[n], q = L.glyphs[n + 1];
+      if (g.adv > 0 && g.adv < 0.4 * L.set.sizePx && p.pen + p.adv + g.adv - q.pen > 0.75 * g.adv) { open(L, Math.floor(g.pen), 1); break; }
+    }
+    // A small letter all of whose ink is a bigger letter's of another line is none: two full stops from the stems of `Departure` in the
+    // cell beside it (EFTA00562460). Only lines on overlapping rows can share ink
+    const darks = new Map(), dark = (L, g) => { const r = rasterOf(L.set, L.phy, g); if (!r) return []; let d = darks.get(r); if (!d) { d = []; for (let k = 0; k < r.inkC.length; k++) if (r.inkB[k] < 200) d.push([r.dy + r.inkR[k], r.dx + r.inkC[k]]); darks.set(r, d); } return d.map(([y, x]) => (L.baseline + y) * page.w + Math.floor(g.pen) + x); };
+    for (const L of lines) if (L.set && L.clean) for (const M of lines) if (M !== L && M.set && L.clean && Math.abs(M.baseline - L.baseline) < 0.8 * M.set.sizePx) for (const g of L.glyphs) {
+      const near = M.glyphs.filter(q => q.pen < g.pen + g.adv + 2 && q.pen + q.adv > g.pen - 2); if (!near.length) continue;
+      const own = dark(L, g); if (!own.length || own.length > 12) continue;
+      if (near.some(q => { const d = dark(M, q), has = new Set(d); return d.length > own.length && own.every(i => has.has(i)); })) { open(L, Math.floor(g.pen), own.length / 2); break; }
+    }
     for (const q of pieces ?? []) {
-      // a full stop in a pale gray is little ink beside black: at least a pixel of the piece's own darkest colour, and half a black one
-      if (q.ink * 255 < 1.25 * q.dark || q.ink < 0.5) continue;
-      if (lines.some(L => !L.set && !L.fragOnly && q.y1 >= L.top && q.y0 < L.bot)) continue;
+      // a full stop in a pale gray is little ink beside black: at least a pixel of the piece's own darkest colour, and a quarter of a black one
+      if (q.ink * 255 < 1.25 * q.dark || q.ink < 0.25) continue;
+      if (lines.some(L => !L.set && !L.fragOnly && q.y1 >= L.top && q.y0 < L.bot)) {      // (an unread row says it, but not for a line whose letters stand round it)
+        const L = lines.find(L => L.set && L.clean && onRows(L, [q.y0, q.y1]) && inside(L, q.x0, q.x1)); if (L && !q.tip && !L.frags?.some(f => f >= q.x0 - 4 && f <= q.x1 + 4)) open(L, q.x0, q.ink);
+        continue;
+      }
       const tall = q.y1 - q.y0 + 1, up = L => Math.ceil(0.8 * L.set.sizePx), down = L => Math.ceil(0.25 * L.set.sizePx);
       const over = L => Math.min(q.y1 + 1, L.baseline + down(L)) - Math.max(q.y0, L.baseline - up(L));
       // an underline shorter than a line, under letters: `1-` before a bar. (An underscore has none above it)
@@ -4228,7 +4266,9 @@
       if (on && (under(on) || on.frags?.some(f => f >= q.x0 - (q.at ? 8 : 4) && f <= q.x1 + 4))) continue;
       if (q.tip) { if (near[0]) near[0].frags = [...near[0].frags ?? [], q.x0].sort((a, b) => a - b); continue; }
       if (on) { open(on, q.x0, q.ink); continue; }
-      const r = rows.find(r => q.y0 < r.bot && q.y1 >= r.top);
+      // (a crumb of what a □ stands for already is no row of its own: the pale rim of a seal)
+      if (lines.some(L => L.set && L.failPix && L.fails.some(c => (L.failPix.get(c) ?? []).some(k => { const x = k >> 16, y = k & 0xffff; return x >= q.x0 - 8 && x <= q.x1 + 8 && y >= q.y0 - 8 && y <= q.y1 + 8; })))) continue;
+      const r = rows.find(r => q.y0 <= r.bot && q.y1 >= r.top - 1);
       if (r) { r.top = Math.min(r.top, q.y0); r.bot = Math.max(r.bot, q.y1 + 1); r.x0 = Math.min(r.x0, q.x0); } else rows.push({ top: q.y0, bot: q.y1 + 1, x0: q.x0 });
     }
     return withWiped(lines, rows.sort((a, b) => a.top - b.top).map(({ top, bot, x0 }) => ({ top, bot, baseline: null, glyphs: [], fails: [x0], fragOnly: false, colour: false, unsaid: true, residual: 0, boxes: [], objects: [], set: null })));
@@ -4656,7 +4696,8 @@
       let x0 = w, x1 = -1;
       for (let i = a * w; i < b * w; i++) if (ink[i]) { const x = i % w; if (x < x0) x0 = x; if (x > x1) x1 = x; }
       if (x1 >= x0) for (const d of cleaned._debris ?? []) {
-        if (d.y1 < a || d.y0 >= b || d.y1 - d.y0 >= 24 || d.x1 < x0 - 30 || d.x0 > x1 + 30) continue;
+        // (up to 8 rows above a sign that stands alone, over its ink: the dot of a `;`)
+        if (d.y1 < a - (x1 - x0 < 12 && d.x1 >= x0 && d.x0 <= x1 ? 8 : 0) || d.y0 >= b || d.y1 - d.y0 >= 24 || d.x1 < x0 - 30 || d.x0 > x1 + 30) continue;
         const px = []; let darkest = 255, beside = 256;
         for (let k = 0; k < d.runs.length; k += 3) for (let i = d.runs[k] * w + d.runs[k + 1]; i <= d.runs[k] * w + d.runs[k + 2]; i++) px.push(i);
         // (a grayish crumb of a letter whose other pixels were taken off is of that letter's pen, not a gray word:

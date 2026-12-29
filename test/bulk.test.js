@@ -108,7 +108,7 @@ test('pool: a worker over its memory ceiling is replaced, its answer kept; a cha
 test('pool: huge documents are read one at a time, each alone in a worker that is then replaced — beside the rest, not after it', async () => {
   const { runPool } = await import('../tools/bulk/pool.mjs');
   const dir = tmp(), jobPath = join(dir, 'lane.mjs');
-  writeFileSync(jobPath, `export async function run(item) { const t0 = Date.now(); await new Promise(r => setTimeout(r, item.big ? 120 : 15)); return { name: item.name, pid: process.pid, t0, t1: Date.now() }; }`);
+  writeFileSync(jobPath, `export async function run(item) { const t0 = Date.now(); await new Promise(r => setTimeout(r, item.big ? 300 : 45)); return { name: item.name, pid: process.pid, t0, t1: Date.now() }; }`);
   const items = Array.from({ length: 60 }, (_, i) => ({ name: 'n' + i, big: i % 20 === 5 }));      // three big ones among sixty
   const res = [];
   const tot = await runPool({ jobPath, items, workers: 3, prefetch: 4, onResult: r => res.push({ ...r.result, big: r.item.big, at: res.length }) });
@@ -133,6 +133,14 @@ test('pool: a worker is replaced after recycleAfter documents', async () => {
   assert.strictEqual(tot.ok, 10);
   assert.strictEqual(pids.size, 4, '3 + 3 + 3 + 1');
   assert.strictEqual(tot.respawns, 0, 'a recycled worker is not a crash');
+  rmSync(dir, { recursive: true });
+});
+
+test('pool: workers that all die while they load stop the run, loudly', async () => {
+  const { runPool } = await import('../tools/bulk/pool.mjs');
+  const dir = tmp(), jobPath = join(dir, 'gone.mjs');
+  writeFileSync(jobPath, 'process.exit(3);');
+  await assert.rejects(runPool({ jobPath, items: Array.from({ length: 4 }, (_, i) => ({ name: 'n' + i })), workers: 2 }), /5 workers in a row ended before they were ready/);
   rmSync(dir, { recursive: true });
 });
 

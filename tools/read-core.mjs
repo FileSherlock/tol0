@@ -224,26 +224,37 @@ export function loadSets(specs, { matchcols = 0, union = false } = {}) {
 }
 
 // ---------------- spaces from measured gaps ----------------
-// A line whose gaps are all alike has one space in each, however wide: justified text (the app's rule too, blindocr.js
-// lineEntries). Up to three spaces wide; beyond that they are the columns of a table.
+// A gap counts as a space from half of one on. Between two fonts it can be narrower still: a bold label before its value,
+// `From: Caviar Support`, has 1.92 px of 4.
+//
+// Justified text has a space of its own on each line. A line whose gaps are all alike has one in each, however wide, up to three
+// spaces for two or three gaps: wider ones are the columns of a table. If a gap or two are different, a list number's tab or
+// the end of a sentence, the others say what one space is. But gaps of two whole spaces each were typed: in a
+// fixed-width face always, else in a line of a few words.
+const leastGap = (L, i) => (L.glyphs[i - 1].src ?? L.font) === (L.glyphs[i].src ?? L.font) ? 0.5 : 0.45;
+const advOf = (set, ch) => (set?.byPhy?.get(0) ?? []).find(g => g.ch === ch)?.adv, fixedWidth = set => advOf(set, 'i') !== undefined && advOf(set, 'i') === advOf(set, 'm');
+const typed = (L, gaps, space) => gaps[0] > 1.5 * space && gaps.every(g => Math.abs(g / space - Math.round(g / space)) <= 0.1) && (gaps.length < 5 || fixedWidth(L.set));
 export function withSpaces(L, spaceAdv) {
   let out = '', flags = 0;
   const boxes = L.boxes ?? [], gaps = [];
   for (let i = 1; i < L.glyphs.length; i++) {
     const gap = L.glyphs[i].pen - L.glyphs[i - 1].pen - L.glyphs[i - 1].adv;
-    if (gap > 0.55 * spaceAdv && !Engine.boxBetween(boxes, L.glyphs[i - 1], L.glyphs[i])) gaps.push(gap);
+    if (gap > leastGap(L, i) * spaceAdv && !Engine.boxBetween(boxes, L.glyphs[i - 1], L.glyphs[i])) gaps.push(gap);
   }
-  const widest = Math.max(...gaps), even = gaps.length > 1 && widest - Math.min(...gaps) <= 0.7 && widest <= 3 * spaceAdv;
+  gaps.sort((a, b) => a - b);
+  const n = gaps.length, median = gaps[(n - 1) >> 1], alike = gaps.filter(g => Math.abs(g - median) <= 0.7);
+  const even = n > 1 && gaps[n - 1] - gaps[0] <= 0.7 && (n > 3 || gaps[n - 1] <= 3 * spaceAdv) && !typed(L, gaps, spaceAdv);
+  const unit = n > 3 && alike.length > 2 && 2 * alike.length >= n && gaps[0] > 1.15 * spaceAdv && median > 1.25 * spaceAdv && median <= 3 * spaceAdv && !typed(L, alike, spaceAdv) ? median : spaceAdv;
   for (let i = 0; i < L.glyphs.length; i++) {
     if (i) {
       const a = L.glyphs[i - 1].pen + L.glyphs[i - 1].adv, b = L.glyphs[i].pen;
       const gap = b - a;
       if (Engine.boxBetween(boxes, L.glyphs[i - 1], L.glyphs[i])) {
         out += ' ';                                         // gap spans a redaction box:
-      } else if (spaceAdv && gap > 0.55 * spaceAdv) {       // measured spaces meaningless
-        const n = even ? 1 : Math.max(1, Math.round(gap / spaceAdv));
+      } else if (spaceAdv && gap > leastGap(L, i) * spaceAdv) {       // measured spaces meaningless
+        const n = even ? 1 : Math.max(1, Math.round(gap / unit));
         out += ' '.repeat(n);
-        if (!even && Math.abs(gap - n * spaceAdv) > 0.75) flags++;   // narrow/odd space
+        if (!even && Math.abs(gap - n * unit) > 0.75) flags++;   // narrow/odd space
       }
     }
     const ch = L.glyphs[i].ch;
@@ -256,16 +267,19 @@ export function withSpaces(L, spaceAdv) {
 // whole page is that of its narrowest print: a 13-px Courier body under a Times header has 7.8 px and not 4, and every
 // space of it was written twice, on one certified line in twenty (2026-12-29).
 //
-// A set holds no space glyph. What it says is a quarter em, or the common advance of a fixed-width face, and what is
-// measured counts only near that: Calibri has 0.90 of it, Verdana 1.41. Justified text or small print beside it does not.
+// A set holds no space glyph, so the width is written here, in ems, as the font files have it (hmtx, read 2026-12-29). Where
+// the full stop is as wide, as in Times and every fixed-width face, the set says it itself. What is measured counts only near
+// that: justified text, two typed spaces or small print beside it are not.
+const SPACE_EM = Object.entries({ arial: 0.2778, nimbussans: 0.2778, cens: 0.2778, calibri: 0.2261, cambria: 0.2202, verdana: 0.3516, tahoma: 0.3125, segoeui: 0.2739, georgia: 0.2412 });
 const plainSpace = L => {
-  const set = L.set?.parts?.find(s => s.name === L.font) ?? L.set, of = ch => (set?.byPhy?.get(0) ?? []).find(g => g.ch === ch), i = of('i'), m = of('m');
-  return i && m && i.adv === m.adv ? i.adv : (set?.sizePx ?? 0) / 4;
+  const set = L.set?.parts?.find(s => s.name === L.font || L.font.split('+').includes(s.name)) ?? L.set;      // (a pool can stand in a pool)
+  const em = SPACE_EM.find(([face]) => (set?.name ?? L.font).startsWith(face))?.[1];
+  return em ? em * set.sizePx : (fixedWidth(set) ? advOf(set, 'i') : advOf(set, '.')) ?? (set?.sizePx ?? 0) / 4;
 };
 export function spacing(lines) {
   const spaceAdv = Engine.spaceCalib(lines), own = new Map();
   const spaceOf = L => {
-    if (!own.has(L.font)) { const q = plainSpace(L), c = Engine.spaceCalib(lines.filter(M => M.font === L.font)); own.set(L.font, !(q > 0) ? c ?? spaceAdv : c > 0.8 * q && c < 1.6 * q ? c : q); }
+    if (!own.has(L.font)) { const q = plainSpace(L), c = Engine.spaceCalib(lines.filter(M => M.font === L.font)); own.set(L.font, !(q > 0) ? c ?? spaceAdv : c > 0.94 * q && c < 1.06 * q ? c : q); }
     return own.get(L.font);
   };
   return { spaceAdv, spaceOf };

@@ -131,7 +131,7 @@ if (invDir) {
     const writer = `${r.hdr ?? '?'} ${r.mark ? '+marker' : 'no marker'} · ${r.fonts.slice().sort().join(',') || '—'}`;
     for (const e of st) {
       const ip = r.p.find(x => x.n === e.n); if (!ip) continue;
-      const c = classOf(ip);
+      const c = e.why ?? classOf(ip);      // (what the run itself said when it passed a page over: the rule can have changed since)
       add(`class   ${c}`, e);
       if (c !== 'rendered') continue;
       add(`writer  ${writer}`, e);

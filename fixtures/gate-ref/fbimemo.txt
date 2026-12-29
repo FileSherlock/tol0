@@ -46,6 +46,7 @@ SENSITIVE BUT UNCLASSIFIED
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
+
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -392,6 +393,7 @@ SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
 
+
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -400,9 +402,9 @@ Cases and Contacts: The targets are subjects in the following case:
 
 
 
-C1-11-0049          12/17/2010
 DEA/
 Pending
+C1-11-0049          12/17/2010
 New York, NY                                                                    Judicial
 SENSITIVE BUT UNCLASSIFIED
 Page 3 of 63
@@ -410,7 +412,6 @@ SE   SIT              T       CLASS  FIE
 
 
 F   -TP-15-12  92
-
 ODOFC-15-12    2
 Dat   of R  port: Ma   18, 2015
 
@@ -454,11 +455,10 @@ Pinpointing geog aphical locations whe e t  rget pre  iou  l   tra  eled.
 Disco  ering target associations based on   ehicle   tops.
 SEN    TIVE BUT UNCLASSIFIE
 Page 6 of 63
-SENSI   l'Vl  BU    UNCL   SSIFIED
+SENSI   l' Vl  BU    UNCL   SSIFIED
 
 
 OFC-TP-15-  2392
-
 S           C-15-  2392
 ate of    eport: M     1  , 20
 
@@ -486,7 +486,7 @@ ate of    eport: M     1  , 20
 
 
 
-SENSI   l'Vl  BU    UNCL   SSIFIED
+SENSI   l' Vl  BU    UNCL   SSIFIED
 age    of 63
 
 SENSITIVE BUT UNCLASSIFIED
@@ -501,7 +501,6 @@ Page 8 of 63
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
-
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -531,7 +530,6 @@ Page 9 of 63
 SENSITIVE BU’ T U’ NCLASSIFIED
 
 OFC-TP-15-12392
-
 SODOFC-15-12392
 Date of Report: May 18,   015
 
@@ -645,9 +643,8 @@ Date of Report: May 18, 2015
 l(|
 
 
-
-ICE ROI, PA07QK13PA0002-003
 Jeffrey Edward
+ICE ROI, PA07QK13PA0002-003
 EPSTEIN
 Alias:                                                  Jeffrey E. EPSTEIN               FinCEN BSA ID 31000062289100
 DOB:                                                         01/20/1953                      FinCEN BSA ID 31000062289100
@@ -656,39 +653,39 @@ FinCEN BSA ID 31000062289100
 /
 FinCEN BSA ID 31000062289100
 U.S.    irgin Islands
-ICE Subject Record P8529715900CWP
 State:
+ICE Subject Record P8529715900CWP
 Investment Advisor               FinCEN BSA ID 31000062289100
-Accountant                      FinCEN BSA ID 20112031315534
 Occupation:
+Accountant                      FinCEN BSA ID 20112031315534
 SLK DESIGNS LLC              FinCEN BSA ID 310000531  9085
-HYPERION AIR, INC.            FinCEN BSA ID 31000031627861
 Business/Employer:
+HYPERION AIR, INC.            FinCEN BSA ID 31000031627861
 ICE P6B38569000CPA        ICE Subject Record P6B38569000CPA
-ICE P8529715900CWP        ICE Subject Record P8529715900CWP
 Agency Identifier(s):
+ICE P8529715900CWP        ICE Subject Record P8529715900CWP
 
 DESIGNS LLC and , INC.
 
 
 
 FinCEN BSA ID
-31000062289100
 03/06/2015
+31000062289100
 FinCEN BSA ID
-31000062289100
 03/06/2015
+31000062289100
 FinCEN BSA ID
-31000062289100
 03/06/2015
+31000062289100
 
 FinCEN BSA ID
-31000062289100
 03/06/2015
+31000062289100
 
 FinCEN BSA ID
-31000062289100
 03/06/2015
+31000062289100
 SENSITIVE BUT UNCLASSIFIED
 Page 14 of 63
 
@@ -713,8 +710,8 @@ R Jeffrey E. EPSTEIN       03/06/2015
 numbers were not listed.
 
 
-Jeffrey E. EPSTEIN
 FinCEN BSA ID
+Jeffrey E. EPSTEIN
 31000062289100
 
 
@@ -728,12 +725,11 @@ FinCEN BSA ID
 
 
 
-
 LLC
 FinCEN BSA ID
 Qtrs. Ste B3 Active             Signor ,         31000031627861;
-St Thomas, Virgin                                                                                     Accountant               Accurint
 Number:
+St Thomas, Virgin                                                                                     Accountant               Accurint
 Islands, U.S.
 00802
 SENSITIVE BUT UNCLASSIFIED
@@ -741,7 +737,6 @@ Page 15 of 63
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
-
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -752,19 +747,19 @@ business consists o  one 2001 Bell 430 aircra t (S/N: 49078) which was registere
 SLK DESIGNS
 LLC
 .                                                                                                                    FinCEN BSA ID
-New York, NY                                                                                                                   31000053179085
 Not Listed
 Active
 Association
 Not Listed
+New York, NY                                                                                                                   31000053179085
 10065
 Details: EPSTEIN and SLK DESIGNS LLC are listed as subjects together in a 2014 USAR. FinCEN
 indicates EPSTEIN sent SLK DESIGNS LLC $20,000 from an external bank account in 2014.
 
 
-C1-11-0049       12/17/2010
 DEA/
 Pending
+C1-11-0049       12/17/2010
 New York, NY                                                                 Judicial
 
 Details:
@@ -777,15 +772,15 @@ Details: FBI reporting indicates Jeffrey EPSTEIN and Ghislaine MAXWELL are compa
 OPERATION
 ANGEL
 ICE/                PA07QK13P                                    Closed/           WATCH/RCSO
-Paris, France              A0002                                      10/03/2013          PRESENSE/
 06/0  /2013
+Paris, France              A0002                                      10/03/2013          PRESENSE/
 TRANSITING
 INFO SHARING
 Details: ICE reporting indicates Jeffrey EPSTEIN was convicted in 2008 of procuring a person under age
 18 for p: rostitution in Florida (ICE ROI, PA07QK13PA0002-003).
 ICE/                LV15HT09L                                   Pending/
-Las Vegas, NV            V0009                                      01/27/2010
 02/02/2009
+Las Vegas, NV            V0009                                      01/27/2010
 Details: ICE reporting indicates Jeffrey EPSTEIN pled guilty on 06/30/2008 on charges relating to
 solicitation of prostitution and procurement of minors to engage in prostitution  (ICE ROI,
 LV15HT09LV0009-003)
@@ -794,7 +789,6 @@ Page 16 of 63
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
-
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -803,10 +797,10 @@ Date of Report: May 18, 2015
 
 
 
-West Palm Beach,                                07/28/2006
 WP0  QI06
 Closed/
 Jeffrey EPSTEIN
+West Palm Beach,                                07/28/2006
 
 Details: ICE reporting indicates Jeffery EPSTEIN pled guilty on 06/30/2008 to state offences relating to
 solicitation of prostitution and procurement of minors to engage in prostitution (ICE Subject Record
@@ -831,27 +825,27 @@ Pinpointing geographical locations where target previously traveled.
 Discovering target associations based on vehicle stops.
 
 CBP CYRIL E KING AP INTL
-ARRIVALS
 30
 05/22/2013
 05/02/2015
+ARRIVALS
 
 US CUST SERV ENFORCEMENT
-SYSTEMS NEWINGTON
 145
 05/11/2013
 05/02/2015
+SYSTEMS NEWINGTON
 
 FL DEPT OF LAW ENFORCEMENT
-COMMAND CENTER
 05/29/2013
 05/01/2015
+COMMAND CENTER
 
 NY STATE DIV CRIMINAL JUSTICE
-SVCS ALBANY
 12
 06/12/2013
 04/28/2015
+SVCS ALBANY
 
 DRUG ENFOR ADMIN NEW YORK              5           04/24/2015       04/24/2015
 
@@ -865,100 +859,101 @@ OFC-TP-15-12392
 SODOFC-15-12392
 Date of Report: May 18, 2015
 DHS ICE INVEST RAC ST THOMAS
+04/13/2015
+04/13/2015
 USVI
-04/13/2015
-04/13/2015
 CUSTOMS AND BORDER
-PROTECTION
 13
 05/12/2013
 04/03/2015
+PROTECTION
 US CUSTOMS SERVICE ENF
-SECURITY NEWINGTON
 14
 06/02/2013
 03/01/2015
+SECURITY NEWINGTON
 DHS ICE INVEST SAC MIAMI                  2           02/26/2015       02/26/2015
 FBI NOPU                                    1           12/01/2014       12/01/2014
 CUSTOMS AND BORDER
+10/13/2014
+11/30/2014
 PROTECTION BEDFORD L G
-10/13/2014
-11/30/2014
 CBP LOGAN INTERNATIONAL
-AIRPORT
 10/13/2014
 11/30/2014
+AIRPORT
 US CUSTOMS SERV AIRPORT
-BAGGAGE I&C NEWARK
 20
 03/12/2014
 10/23/2014
+BAGGAGE I&C NEWARK
 CUSTOMS AND BORDER
-PROTECTION
 05/16/2014
 10/23/2014
-CUSTOMS AND BORDER
 PROTECTION
+CUSTOMS AND BORDER
 15
 03/11/2014
 10/07/2014
-US SECRET SERV UNIFORM DIV
-WASHINGTON
-08/12/2014
-08/12/2014
-U S SECRET SERVICE WHITE HOUSE
-DIVISION
-08/12/2014
-08/12/2014
-CUSTOMS AND BORDER
 PROTECTION
+US SECRET SERV UNIFORM DIV
+08/12/2014
+08/12/2014
+WASHINGTON
+U S SECRET SERVICE WHITE HOUSE
+08/12/2014
+08/12/2014
+DIVISION
+CUSTOMS AND BORDER
 10/15/2013
 05/06/2014
+PROTECTION
 US CUSTOMS SERV INSPECTION
-CONTROL CLAYTON
 04/19/2014
 04/20/2014
+CONTROL CLAYTON
 USC MARCH AFB OFFICE OF
-ENFORCEMENT RIVERSIDE
 06/06/2013
 03/27/2014
+ENFORCEMENT RIVERSIDE
 CBP SEATTLE INTL AIRPORT                  5           03/19/2014       03/20/2014
 USC SEA-TAC AIRPORT PASS PROC
+03/19/2014
+03/19/2014
 I&C SEATTLE
-03/19/2014
-03/19/2014
 CBSA ASFC HQ IBQ                           1           03/17/2014       03/17/2014
 DOJ U S ATTORNEY GENERAL'S
+01/08/2014
+01/08/2014
 OFFICE ST THOMAS
-01/08/2014
-01/08/2014
 CUSTOMS AND BORDER
+11/27/2013
+11/27/2013
 PROTECTION
-11/27/2013
-11/27/2013
 USC OFF INVESTIGATIONS
-LEVITTOWN
 09/10/2013
 11/15/2013
+LEVITTOWN
 HARVARD UNIVERSITY CAMPUS
+11/06/2013
+11/06/2013
 POLICE
-11/06/2013
-11/06/2013
 CBP JFK INTERNATIONAL AIRPORT            3           06/03/2013       10/01/2013
 CUSTOMS AND BORDER
+09/14/2013
+09/14/2013
 PROTECTION
-09/14/2013
-09/14/2013
 VIRGIN ISLANDS POLICE
+06/28/2013
+06/28/2013
 DEPARTMENT
-06/28/2013
-06/28/2013
 SENSITIVE BUT UNCLASSIFIED
 Page 18 of 63
 
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
+
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -994,23 +989,23 @@ FBI CJIS DIVISION                             3            05/14/2013       05/2
 
 
 Deutsche Bank Trust
-Company Americas/
 310000405940  4
 01/31/2014
 $0
 $60,  75
+Company Americas/
 
-Jeffrey EPSTEIN
 31000038320027
 12/19/2013
 $0
 $21,150
+Jeffrey EPSTEIN
 New York, NY 10154
-POC:
 31000036626342
 11/15/2013
 $0
 $20,  23
+POC:
 Details: FinCEN indicates conducted transactions on behalf of EPSTEIN which affected
 account 35266976.
 
@@ -1021,6 +1016,7 @@ SENSITIVE BUT UNCLASSIFIED
 
 
 OFC-TP-15-12392
+
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -1033,21 +1029,21 @@ Qtr. B3 31000049066241
 
 St. Thomas, Virgin
 Islands, U.S. 00802         Paris, 75009 France
-Jeffrey EPSTEIN/
 Deutsche Bank
-Qtr. B3 FinCEN BSA ID
+Jeffrey EPSTEIN/
 Trust Company
-St. Thomas, Virgin 31000040594074
+Qtr. B3 FinCEN BSA ID
 Americas/
-Islands, U.S. 00802
+St. Thomas, Virgin 31000040594074
 . New
+Islands, U.S. 00802
 ork, N    10154
 Jeffrey EPSTEIN/
-Qtr. B3 FinCEN BSA ID
 s Ba    ue/
+Qtr. B3 FinCEN BSA ID
 St. Thomas, Virgin 31000001301346
-Islands, U.S. 00802
 Paris, 75008 France
+Islands, U.S. 00802
 Highbridge Capital
 Jeffrey EPSTEIN/               Corporation/
 Qtr. B3 FinCEN BSA ID
@@ -1055,40 +1051,40 @@ St. Thomas, Virgin            Grand Cayman, 20101910292960
 Islands, U.S. 00802            Cayman Islands
 BWI
 
-Jeffrey EPSTEIN/
 HSBC Private
 FinCEN BSA ID
-Qtr. B3
+Jeffrey EPSTEIN/
 Bank SA/
 31000001301346
+Qtr. B3
 St. Thomas, Virgin
 FinCEN BSA ID
 Geneva 3 CH1211
 
 Jeffrey EPSTEIN/
-Qtr. B3 FinCEN BSA ID
 HSBC Paris/
+Qtr. B3 FinCEN BSA ID
 St. Thomas, Virgin 20101910292960
-Islands, U.S. 00802
 Paris, 750  5 France
+Islands, U.S. 00802
 JP Morgan Chase
 Jeffrey E. EPSTEIN/              Bank, N.A./
-. Suite 10B . U
 FinCEN BSA ID
-New York, NY 10065          New York, NY
+. Suite 10B . U
 20111191187434
+New York, NY 10065          New York, NY
 10065
-Jeffrey EPSTEIN/ .
 JP Morgan Chase
 FinCEN BSA ID
-Qtr. B3
+Jeffrey EPSTEIN/ .
 Bank, N.A./
 20103162812934
+Qtr. B3
 
 St. Thomas, Virgin
-Islands, U.S. 00802
 New    ork, N
 FinCEN BSA ID
+Islands, U.S. 00802
 31000031627861
 10065
 
@@ -1118,8 +1114,8 @@ Details: FinCEN indicates is an additional signor for this account.
 
 
 FinCEN BSA ID
-31000048471995
 Associate
+31000048471995
 )
 Details: and Jeffrey EPSTEIN are subjects together in a 2014 USAR. FinCEN indicates
 
@@ -1176,7 +1172,6 @@ Page 24 of 63
 
 
 F - P-15-12392
-
 SODO  C-15-12392
 e of R  port: M  y 18, 2  1
 
@@ -1210,6 +1205,7 @@ Page 25 of 63
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
+
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -1241,7 +1237,6 @@ Page 28 of 63
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
-
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -1350,7 +1345,6 @@ Page 33 of 63
 S   NSITIVl     U‘  T U‘       LASSI  IE
 
 F    TP-1  -1    9
-
 SODOFC-1   1    9
 D             ep  rt:     ay   8,     1
 
@@ -1382,6 +1376,7 @@ S   NSITIVl     U‘  T U‘       LASSI  IE
 Pa  e   4     6
 SENSITIVE BUT UNCLASSIFIED
 OFC-TP-15-12392
+
 SODOFC-15-12392
 Date of Report: May 18, 2015
 SENSITIVE BUT UNCLASSIFIED
@@ -1396,7 +1391,6 @@ age 36     63
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
-
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -1458,7 +1452,6 @@ Page   8 of 63
 SE   SIT    E    UT U   C      SS  FIE
 
 F   -TP-1  -1    9
-
 OD        -1  -1
 D  te of R      rt:     a   1  , 2  1
 
@@ -1576,7 +1569,6 @@ Page 44 of 63
 SENSITIVE BUT UNCLASSIFIED
 
 OFC-TP-15-12392
-
 SODOFC-15-12392
 Date of Report: May 18, 201
 
@@ -1624,7 +1616,6 @@ P  g   46 o  63
 SE   SITI   E B   T    NCLASSIFIED
 
 FC-TP-15-12392
-
 SODOF   -15-123  2
 Date of Report:       y 18,     15
 
@@ -1636,7 +1627,6 @@ SENSITIVE BUT UNCLASSIFIED
 
 
 OFC-TP-15-12392
-
 SODOFC-15-12392
 Date of Report: May 18, 2015
 
@@ -1661,10 +1651,9 @@ Discovering target associations based on vehicle stops.
 SENSITIVE BUT UNCLASSIFIED
 Page 48 of 63
 
-S      S     l'VE BU    UN   L   SSIFIED
+S      S     l' VE BU    UN   L   SSIFIED
 
 OFC-TP 1  -123  2
-
 DOF   -1  -12392
 ate of Rep  rt: M     18, 2015
 
@@ -1693,16 +1682,16 @@ ate of Rep  rt: M     18, 2015
 
 
 
-S      S     l'VE BU    UN   L   SSIFIED
+S      S     l' VE BU    UN   L   SSIFIED
 
 
-SENSIT     BUT UNC    SS F ED
+SENSIT        BUT UNC      SS  F  ED
 
 FC-   P-15-1    9
 D     C-15-1
 D      of         r       a   1  , 2015
 
-SENSIT     BUT UNC    SS F ED
+SENSIT        BUT UNC      SS  F  ED
 Pa     50 of 6
 SENSIT  VE       T    NCLASS    I   D
 
@@ -1787,7 +1776,6 @@ Pa  e 54 of 63
 
 
 OF   -T  -15-  2    2
-
 S      O     -15-  2  92
 te of Rep   t: Ma   18,   0
 
@@ -1904,7 +1892,7 @@ Date of Report: May 18, 2015
 SENSITIVE BUT UNCLASSIFIED
 Page 60 of 63
 
-S            l'VE BU    UNCL   SSIFIED
+S            l' VE BU    UNCL   SSIFIED
 
 
 
@@ -1912,7 +1900,7 @@ OFC-TP-1 -123 2
 S   DOF   -1  -12392
 at   of Rep  rt: M     1  , 2  15
 
-S            l'VE BU    UNCL   SSIFIED
+S            l' VE BU    UNCL   SSIFIED
 
 SENSITIVE BU‘  T U‘  NCLASSIFIED
 

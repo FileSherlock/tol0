@@ -79,7 +79,7 @@ export function runPool({ jobPath, config = {}, items, workers = availableParall
   const left = () => queue.length + bigQueue.length;
   const tot = { items: items.length, done: 0, ok: 0, error: 0, timeout: 0, crash: 0, respawns: 0, poisoned: 0, fat: 0, big: 0, paused: false, startedAt: Date.now() };
   const live = new Set();
-  let finish, failed = null;
+  let finish, failed = null, stillborn = 0;            // workers in a row that ended before they were ready
   const whenDone = new Promise((res, rej) => { finish = () => { clearInterval(nudge); failed ? rej(failed) : res(tot); }; });
 
   // MemAvailable, not MemFree: what the kernel says it can still give out
@@ -113,7 +113,7 @@ export function runPool({ jobPath, config = {}, items, workers = availableParall
       if (!live.size) finish(); else for (const o of live) retire(o);
     });
     child.on('message', m => {
-      if (m.type === 'ready') { w.ready = true; feed(w); return; }
+      if (m.type === 'ready') { w.ready = true; stillborn = 0; feed(w); return; }
       if (m.type === 'fatal') { failed ??= new Error(`job failed to start: ${m.error}`); retire(w); return; }
       if (m.type !== 'done' || w.retiring || !w.inflight.length) return;   // a worker on its way out has nothing left to say
       const item = w.inflight.shift();
@@ -150,6 +150,8 @@ export function runPool({ jobPath, config = {}, items, workers = availableParall
         if (head) settle(head, w.timedOut ? 'timeout' : 'crash', Date.now() - w.startedItemAt);
         for (const it of rest.reverse()) putBack(it);
         tot.respawns++;
+        // one after the other dies while it loads (memory, a job that exits): new ones would be started for ever
+        if (!w.ready && ++stillborn > 2 * workers) failed ??= new Error(`${stillborn} workers in a row ended before they were ready`);
       }
       w.inflight = [];
       if (failed) { for (const o of live) retire(o); if (!live.size) finish(); return; }
