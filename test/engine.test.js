@@ -927,6 +927,10 @@ test("colourInk: the pale lower bar of a blue `=` stays, a compressed page's hal
   const c = E.colourInk(W, H, rgb, 3);
   for (let x = 14; x < 23; x++) assert.deepStrictEqual([c.gray[12 * W + x], c.gray[13 * W + x]], [164, 184]);
   assert.strictEqual(c.gray[12 * W + 35], 255);
+  // given back, it is no colour taken off any more: with that mark still on it, the cleanup took the comma of `Jeffrey,` for the rest
+  // of a picture and masked it (EFTA00777891 p1, 13 pixels)
+  const { mask } = E.detectObjects({ w: W, h: H, gray: c.gray, rgb, converted: c.converted, whitened: c.whitened, lost: c.lost });
+  for (let x = 14; x < 23; x++) for (const y of [12, 13]) assert.deepStrictEqual([c.whitened[y * W + x], mask[y * W + x]], [0, 0], `${x},${y}`);
 });
 
 // ---- a bar over a link (LAWS §8: colour under a bar's edge) ----

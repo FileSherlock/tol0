@@ -4254,6 +4254,7 @@
         const o = i * stride;
         gray[i] = (255 * (256 - fitE(C, rgb[o], rgb[o + 1], rgb[o + 2])[0])) >> 8;
         converted[i] = 1; convertedN++; removed--;
+        whitened[i] = 0;                               // it is text again: as wiped colour round itself the comma of `Jeffrey,` was a picture's rest to the cleanup, and masked (EFTA00777891)
         penOf.set(i, pi);
       }
     }
