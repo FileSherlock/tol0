@@ -1229,14 +1229,14 @@
         return true;
       };
       // classify roots in first-run (raster) order; cls 1 = mask its pixels
-      const cls = new Uint8Array(nRuns);
+      const cls = new Uint8Array(nRuns), named = new Set();                       // (named: an object's, or a known icon's)
       for (let i = 0; i < nRuns; i++) {
         const r = find(i);
         if (!cN[r] || cls[r]) continue;                   // visited via earlier run
         cls[r] = 2;                                       // classified, keep
         if (cMin[r] >= 244 || (cN[r] <= 12 && inGraphic(cX0[r], cX1[r], cY0[r], cY1[r]))) cls[r] = 1;
-        else if (blank(r)) { cls[r] = 1; objects.push({ y0: cY0[r], y1: cY0[r] + 1, x0: cX0[r], x1: cX1[r] + 1, type: 'rule', name: 'underlined blank' }); }
-        else if (cN[r] > 12) { if (iconFrame(r) || (sat && whitenedShare(cX0[r], cX1[r], cY0[r], cY1[r]) >= 0.15)) cls[r] = 1; else bigs.push([cX0[r], cX1[r], cY0[r], cY1[r]]); }
+        else if (blank(r)) { cls[r] = 1; named.add(r); objects.push({ y0: cY0[r], y1: cY0[r] + 1, x0: cX0[r], x1: cX1[r] + 1, type: 'rule', name: 'underlined blank' }); }
+        else if (cN[r] > 12) { if (iconFrame(r)) { cls[r] = 1; named.add(r); } else if ((sat && whitenedShare(cX0[r], cX1[r], cY0[r], cY1[r]) >= 0.15)) cls[r] = 1; else bigs.push([cX0[r], cX1[r], cY0[r], cY1[r]]); }
         else if (cX1[r] - cX0[r] < 4 && cY1[r] - cY0[r] < 4)
           smalls.push({ x0: cX0[r], x1: cX1[r], y0: cY0[r], y1: cY1[r], minv: cMin[r], r });
       }
@@ -1313,12 +1313,19 @@
       }
       for (const s of smalls)
         if (!s.keep) cls[s.r] = 1;
-      // one masking sweep: ghosts + unkept smalls, run-wise
+      // one masking sweep: ghosts + unkept smalls, run-wise. What is no object and not almost white
+      // is kept by the piece: it was judged by its neighbourhood, and by black ink's measure (otherInks)
+      const debris = new Map();
       for (let i = 0; i < nRuns; i++) {
-        if (cls[find(i)] !== 1) continue;
+        const r = find(i);
+        if (cls[r] !== 1) continue;
         const b = rY[i] * w; mRows[rY[i]] = 1;
         for (let xx = rX0[i]; xx <= rX1[i]; xx++) mask[b + xx] = 1;
+        if (cMin[r] >= 244 || named.has(r)) continue;
+        let d = debris.get(r); if (!d) debris.set(r, d = { x0: cX0[r], x1: cX1[r], y0: cY0[r], y1: cY1[r], runs: [] });
+        d.runs.push(rY[i], rX0[i], rX1[i]);
       }
+      mask._debris = [...debris.values()];
     }
     mask._rows = mRows;
     mask._edge = edge;
@@ -1779,7 +1786,7 @@
   const growStack = (st) => { const n = new Int32Array(st.length * 2); n.set(st); return n; };
   // probe window scratch (scanLine): canvas / skip / edge planes, the flood's
   // visited map with its running generation stamp, and small per-scan arrays
-  let scratch = { n: 0 }, scratchUnexpl = new Int32Array(0), flVisBuf = new Int32Array(0), flVisGen = 0;
+  let scratch = { n: 0 }, scratchUnexpl = new Int32Array(0), flVisBuf = new Int32Array(0), flVisGen = 0, recSeenBuf = new Int32Array(0), recSeenGen = 0;
   const scratchCol = { ink: new Int16Array(256), open: new Int16Array(256) }, scratchMk = new Int32Array(16);
   let stemBuf = new Int32Array(0), stemGen = 0;   // per-column deep masks (scanLine stemMask), stamped with a module-wide generation
 
@@ -2055,7 +2062,7 @@
       // must explain the anchor column itself (hoisted: cheap reject)
       if (col < gx || col >= gx + g.w) return null;
       let exact = 0, pending = 0, skipped = 0, foreign = false, padExact = 0, padAnchor = 0, boxN = 0;
-      let skippedEdges = 0, offPen = 0, offEdge = 0, edgeFit = null;  // edgeFit: edge byte -> which of its k still fit every cell
+      let skippedEdges = 0, offPen = 0, offEdge = 0, penEdge = 0, edgeFit = null;  // penEdge: of `pending`, coloured cells on a bar's edge; edgeFit: edge byte -> which of its k still fit every cell
       const linG = g.lin ?? lin;
       const { inkC, inkR, inkB, inkA } = g, nInk = inkC.length;
       const rowBase = gy * W + gx, canBase = (gy - y0) * bw + (gx - xFrom);
@@ -2117,7 +2124,7 @@
             if (left !== undefined && !(left & fit)) { if (!page.converted && pooled) return null; offPen++; offEdge++; continue; }
             edgeFit.set(cv, left === undefined ? fit : left & fit);
             exact++; if (cc === anchorRel) anchorHit++;
-          } else if (darkerAt(pOff, lo, 0)) pending++;
+          } else if (darkerAt(pOff, lo, 0)) { pending++; if (page.converted && page.converted[pOff]) penEdge++; }
           else if (page.converted || (off <= 2 && !pooled)) { offPen++; if (off <= 2) offEdge++; }               // judged below, by the glyph's own colour
           else return null;
           continue;
@@ -2172,16 +2179,17 @@
       // Coloured ink under a bar's edge: the edge scales the ink's colour, and
       // the black byte times k is not what it leaves. For a glyph read through a
       // pen on the open page those cells are no evidence, like dark edges; for a
-      // black one they refute it, as ever.
-      if (offPen) {
+      // black one they refute it, as ever. That goes for the cells that look too dark as well: no later
+      // letter has to explain them (the `$` of `$3000`, half under a bar, waited for one, EFTA00842046).
+      if (offPen || penEdge) {
         let pen = 0, open = 0;
         for (let k = 0; k < nInk; k++) {
           const ci = canBase + inkR[k] * bw + inkC[k];
           if (skip[ci] || isEdge[ci]) continue;
           open++; if (page.converted && page.converted[rowBase + inkR[k] * W + inkC[k]]) pen++;
         }
-        if (2 * pen > open) { skipped += offPen; edgeN -= offPen; boxN += offPen; offEdge = 0; }
-        else if (offEdge < offPen || pooled) return null;
+        if (2 * pen > open) { offPen += penEdge; pending -= penEdge; skipped += offPen; edgeN -= offPen; boxN += offPen; offEdge = 0; }
+        else if (offPen && (offEdge < offPen || pooled)) return null;
       }
       // A bar's edge a byte or two lighter than the letter under it leaves. On 13 of
       // 1,000 such cells the page has that, beside a hidden link: its colour under the
@@ -2288,7 +2296,8 @@
     // must not keep the □ alive at classification time. Lazily allocated:
     // pages with no fails never pay.
     let revive = null;
-    let failGuard = -1;                     // right edge of the last failed blob
+    let recSeen = null, recGen = 0;         // pixels some record has
+    let failGuard = -1, nexts = 0;          // right edge of the last failed blob; records that go on with the □ before
     let flVis = null, flGen = 0;            // flood visited map (module scratch, generation-stamped)
     const accepted = new Set();                          // "ch@pen" — never re-accept
     let edgeLeft = 0;                                    // cells of bars' edges the glyphs over them do not explain
@@ -2599,7 +2608,16 @@
         // page-end retro-check (readPage) also needs the pixels, to retract
         // a "fail" whose dead ink a LATER line explains (its neighbour's
         // ascender tip row-glued to this band's bottom).
-        if (col > failGuard) records.push({ col, comp });
+        // A piece that begins under the last one's right end is of the same □ — and belongs to it with its
+        // pixels. Kept out, they counted as explained and no line had them: `Non-stop` was a □ for the `N` and a side
+        // line `-stop` (EFTA00293855 p3), `WP07QI06` a cell without its `7` and without a □ (EFTA00173953 p23). What
+        // flows together there are the tops of the row below.
+        let fresh = col > failGuard;
+        if (comp.length) {
+          if (recSeen === null) { if (recSeenBuf.length < bw * bh) { recSeenBuf = new Int32Array(bw * bh * 2); recSeenGen = 0; } recSeen = recSeenBuf; recGen = ++recSeenGen; }
+          for (const k of comp) { const i = ((k & 0xffff) - y0) * bw + (k >> 16) - xFrom; if (recSeen[i] !== recGen) { recSeen[i] = recGen; fresh = true; } }
+        }
+        if (fresh) { records.push({ col, comp, next: col <= failGuard }); if (col <= failGuard) nexts++; }
         failGuard = Math.max(failGuard, compRight);
         // LAST RESORT against the livelock above and its kin (this is the third
         // of its kind): a fail that absorbed nothing leaves the column exactly
@@ -2607,7 +2625,7 @@
         // is retired by force — its ink stays unread, the scan goes on.
         if (!comp.length && unexpl[col - xFrom] > 0) unexpl[col - xFrom] = 0;
         cursor = col;
-        if (fails.length + records.length >= maxFails) break;
+        if (fails.length + records.length - nexts >= maxFails) break;
         continue;
       }
       // blend the accepted glyph into the canvas: exact pixels take the page
@@ -2707,10 +2725,11 @@
       return hiddenOne;
     };
     let lastFragRight = -1, lastHalos = [];
-    const failPix = new Map();                     // fail col -> dead pixels (x<<16|y, page coords)
+    const failPix = new Map(); let runFail = null;  // fail col -> dead pixels (x<<16|y, page coords); the □ of the run a record goes on with
     for (const r of records) {
       let minX = Infinity, maxX = -1, minY = Infinity, maxY = -1;
       const dead = [];
+      if (!r.next) runFail = null;
       for (const k of r.comp) {
         const px = k >> 16, py = k & 0xffff;
         const di = (py - y0) * bw + (px - xFrom);
@@ -2754,9 +2773,11 @@
       if (maxX - minX < 13 && of.length && (through || restOfHidden(dead))) {
         lastFragRight = Math.max(lastFragRight, maxX); lastHalos = of;
         if (!frags.length || r.col > frags[frags.length - 1] + 4) frags.push(r.col);
+      } else if (runFail !== null) {
+        failPix.get(runFail).push(...dead);
       } else if (!fails.length || r.col > fails[fails.length - 1] + 4) {
         fails.push(r.col);
-        failPix.set(r.col, dead);
+        failPix.set(r.col, dead); runFail = r.col;
         // coloured ink read as coverage (LAWS §9) that no glyph explained —
         // counted apart, so a page's neutral-text □ stays comparable
         if (page.converted) {
@@ -2765,7 +2786,7 @@
           if (col * 2 >= dead.length) colourFails.push(r.col);
         }
       } else {
-        failPix.get(fails[fails.length - 1])?.push(...dead);  // same □ blob, merged
+        failPix.get(runFail = fails[fails.length - 1])?.push(...dead);  // same □ blob, merged
       }
     }
     // shadow anchors are visited after every open anchor, so a glyph read from
@@ -2830,7 +2851,7 @@
       }
       for (const [n, least] of [[inside, 4], [beside, 3], [small, 3]]) if (n >= least) residual += n;
     }
-    return { glyphs, fails, frags, failPix, colourFails, residual, canvas, y0, y1, xFrom, xTo };
+    return { glyphs, fails, frags, failPix, colourFails, residual, canvas, y0, y1, xFrom, xTo, judged: [cTop, cBot] };
   }
 
   // try to read the first few glyphs of a band at a candidate (baseline, set, phy);
@@ -2935,7 +2956,16 @@
       }
       return best / 3;
     };
-    return (page._palette = { index, colours, f, nearest, plain: known });
+    // all entries equally near: for f4f4f5 both f4f4f4 and f4f5f5 are one step off, and the page can have either
+    const tied = (r, g, b) => {
+      let bd = Infinity, out = [];
+      for (let k = 0; k < f.length; k += 3) {
+        const x = f[k] - r, y = f[k + 1] - g, z = f[k + 2] - b, d = x * x + y * y + z * z;
+        if (d < bd) { bd = d; out = [k / 3]; } else if (d === bd) out.push(k / 3);
+      }
+      return out;
+    };
+    return (page._palette = { index, colours, f, nearest, tied, plain: known });
   }
 
   // ideal: Int32Array of 0xrrggbb, W wide, whose first row is the page's row
@@ -3788,19 +3818,25 @@
       // "From: Cashkim Bussue <" coming back as "From:" + 3 □. The ladder's
       // rung choice, not the reader, is what that needs (NEXT-bulk.md).
       if (L.fails.length && L.failPix) {
-        const runs = [];
+        // the □s side by side, as runs. A run can hold two rows, `12` over the tops of `10:00:00` (EFTA00780620 p2): read
+        // whole it is no line then, so its rows are tried one by one, cut where a row of pixels is blank
+        const deadOf = c => L.failPix.get(c) ?? [], boxOf = px => { let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1; for (const k of px) { const x = k >> 16, y = k & 0xffff; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { x0, x1, y0, y1 }; };
+        const runs = [], within = (k, r) => (k >> 16) >= r.x0 && (k >> 16) <= r.x1 && (k & 0xffff) >= r.y0 && (k & 0xffff) <= r.y1;
         for (const c of L.fails) {
-          const dead = L.failPix.get(c);
-          if (!dead || !dead.length) continue;
-          let xa = Infinity, xb = -1, ya = Infinity, yb = -1;
-          for (const k of dead) { const x = k >> 16, y = k & 0xffff; if (x < xa) xa = x; if (x > xb) xb = x; if (y < ya) ya = y; if (y > yb) yb = y; }
-          const r = runs[runs.length - 1];
-          if (r && xa <= r.x1 + 12) { r.x1 = Math.max(r.x1, xb); r.y0 = Math.min(r.y0, ya); r.y1 = Math.max(r.y1, yb); r.n++; }
-          else runs.push({ x0: xa, x1: xb, y0: ya, y1: yb, n: 1 });
+          if (!deadOf(c).length) continue;
+          const b = boxOf(deadOf(c)), r = runs[runs.length - 1];
+          if (r && b.x0 <= r.x1 + 12) { r.x1 = Math.max(r.x1, b.x1); r.y0 = Math.min(r.y0, b.y0); r.y1 = Math.max(r.y1, b.y1); r.cols.push(c); }
+          else runs.push({ ...b, cols: [c] });
         }
-        for (const r of runs) {
-          if (r.n < 2 && r.x1 - r.x0 + 1 < 14) continue;
-          if (r.n < 2 && halos.some(hl => r.x1 >= hl[0] && r.x0 < hl[1] && r.y1 >= hl[2] && r.y0 < hl[3])) continue;
+        const rowsOf = (r, least) => {
+          const px = r.cols.filter(c => L.fails.includes(c)).flatMap(deadOf), ys = new Set(px.map(k => k & 0xffff)), out = [];
+          for (let y = r.y0, from = r.y0; y <= r.y1 + 1; y++) if (!ys.has(y)) { if (from < y) out.push({ ...boxOf(px.filter(k => (k & 0xffff) >= from && (k & 0xffff) < y)), cols: r.cols }); from = y + 1; }
+          return out.length >= least ? out : [];
+        };
+        const cell = r => {
+          r.n = r.cols.filter(c => L.fails.includes(c) && deadOf(c).some(k => within(k, r))).length;
+          if (r.n < 2 && r.x1 - r.x0 + 1 < 14) return false;
+          if (r.n < 2 && halos.some(hl => r.x1 >= hl[0] && r.x0 < hl[1] && r.y1 >= hl[2] && r.y0 < hl[3])) return false;
           // a cell stands beside the line's own glyphs, never among them: a
           // run inside the read text (a missing dot, an underline sliver, the
           // regular words of a line a BOLD-only rung read the label of) is
@@ -3812,7 +3848,7 @@
           // came back as three lines missing "effrey" (EFTA00961975,
           // 300-document A/B, twice: at the same baseline, then at yb − 1).
           // A cell on its own baseline is rows away (p24: 8, p26: 9).
-          if (L.glyphs.some(g => g.pen + g.adv > r.x0 - 4 && g.pen < r.x1 + 4)) continue;
+          if (L.glyphs.some(g => g.pen + g.adv > r.x0 - 4 && g.pen < r.x1 + 4)) return false;
           let side = null;
           const pxFrom = Math.max(0, r.x0 - 2), pxTo = Math.min(page.w, r.x1 + 20);
           for (const set of sets)
@@ -3835,7 +3871,7 @@
               if (score > 0 && (!side || score > side.score)) side = { set, phy, yb, score, field: true };
             }
           }
-          if (!side) continue;
+          if (!side) return false;
           const L2 = scanLine(page, mask, side.set, side.phy, side.yb,
             pxFrom, Math.min(page.w, r.x1 + 4), Infinity, Infinity, tol, quant, halos, top, explained, clampBot, scanOpts);
           // the run's □s are now the side line's to report: its glyphs are
@@ -3843,19 +3879,24 @@
           // ("10/23/014" with one □ where the row read nothing) — accepted
           // when it leaves fewer □ than the run had, and the run's fails
           // leave the line so nothing is counted twice
-          if (!L2.glyphs.length || L2.fails.length >= r.n) continue;
+          // (one □ can stand for a whole cell: four letters to a □ are a reading too, `SA    estern`)
+          if (!L2.glyphs.length || (L2.fails.length >= r.n && L2.fails.length * 4 > L2.glyphs.length)) return false;
           if (side.field) {
             // A complete value in its own font, never a partial read of
             // a stray fragment from the label or a phase of the same face.
             const src = L2.glyphs[0].src;
             if (!src || src === L.font || L2.glyphs.length < 3 || L2.fails.length || L2.residual ||
-                !L2.glyphs.every(g => g.src === src)) continue;
+                !L2.glyphs.every(g => g.src === src)) return false;
           }
-          L.fails = L.fails.filter(c => { const d = L.failPix.get(c); if (!d || !d.length) return true;
-            let xa = Infinity, xb = -1; for (const k of d) { const x = k >> 16; if (x < xa) xa = x; if (x > xb) xb = x; }
-            return !(xa >= r.x0 && xb <= r.x1); });
-          L.clean = L.fails.length === 0 && L.residual === 0;
           recordExplained(L2);
+          // Only the rows the cell's line has judged are handed over, there it accounts for every pixel. `US` took the row
+          // above it along, `Brooklyn, New York 11238`, which it had never looked at (EFTA00772670)
+          for (const c of r.cols) if (L.fails.includes(c)) {
+            const left = deadOf(c).filter(k => { const y = k & 0xffff;
+              return y >= top && y < bot && (y < L2.judged[0] || y >= L2.judged[1] || !within(k, r)) && !explained[y * page.w + (k >> 16)]; });      // (beyond the band it is the next one's)
+            if (left.length) L.failPix.set(c, left); else L.fails = L.fails.filter(q => q !== c);
+          }
+          L.clean = L.fails.length === 0 && L.residual === 0;
           L2.top = top; L2.bot = bot; L2.baseline = side.yb; L2.phy = side.phy; L2.set = side.set;
           {
             const votes = new Map();
@@ -3868,7 +3909,9 @@
           L2.side = true;
           if (HAS_ENV && process.env.BR_PICK) console.error(`  side line y${side.yb} ${side.set.name} x${r.x0}-${r.x1} in band ${top}-${bot} (line y${pick.yb}): ${L2.glyphs.map(g => g.ch).join('')}`);
           lines.push(L2);
-        }
+          return true;
+        };
+        for (const r of runs) rowsOf(r, cell(r) ? 1 : 2).forEach(cell);
       }
     }
     if (carry) carry.last = last;
@@ -3877,12 +3920,16 @@
     // by ANOTHER line (a neighbour line's ascender tip or descender tail
     // row-glued into this band) is not unread text — retract it. Own absorbed
     // pixels never enter `explained`, so the check cannot self-satisfy.
-    for (const L of lines) {
-      if (!L.set || !L.fails.length || !L.failPix) continue;
+    // …nor is it said twice: what another line has as its □ stays there. The lines with
+    // the fewest □ are asked first, and what one gives up the other keeps.
+    const said = new Map(), unread = lines.filter(L => L.set && L.fails.length && L.failPix).sort((a, b) => a.fails.length - b.fails.length);
+    for (const L of unread) for (const c of L.fails) for (const k of new Set(L.failPix.get(c))) said.set(k, (said.get(k) ?? 0) + 1);
+    for (const L of unread) {
       const keep = L.fails.filter(c => {
         const dead = L.failPix.get(c);
-        return !dead || !dead.length ||
-          dead.some(k => !explained[(k & 0xffff) * page.w + (k >> 16)] && !mask[(k & 0xffff) * page.w + (k >> 16)]);
+        if (!dead || !dead.length || dead.some(k => !explained[(k & 0xffff) * page.w + (k >> 16)] && !mask[(k & 0xffff) * page.w + (k >> 16)] && said.get(k) < 2)) return true;
+        for (const k of new Set(dead)) said.set(k, said.get(k) - 1);
+        return false;
       });
       if (keep.length !== L.fails.length) {
         L.fails = keep;
@@ -4358,29 +4405,52 @@
    *   groups  [{ band, px, x0, x1, kind: 'gray' | 'pale' | 'colour', pens: [[r, g, b], …] }], pens
    *           the ones it can be, likeliest first; for 'colour' the page's own pen is one of them (`own`).
    *           shown: its darkest colour comes back in a word, as a pen's does.  can(pen): could it be this one, a pen another row has proven?  on(x): has it ink in column x?
+   *   mask      → the page's mask without the debris on these rows: only what an object covers
    *   page(pick) → the page with group k read through pick[k] (a pen), until the next call, carrying its own
    *           _det (these bands only). Ink of black words stands as it is.
    * quant: the page's palette map or null: without one the page was never reduced, and a
    * pen's colour has to be there to the byte.
    */
   function otherInks(page, det, quant, open, lines = open.map(([top, bot]) => ({ top, bot, set: null, glyphs: [] }))) {
-    const { w, h } = page, N = w * h, rgb = page.rgb ?? null, { mask } = det;
+    const { w, h } = page, N = w * h, rgb = page.rgb ?? null;
     if (!rgb && (page.converted || page.whitened)) return null;              // coloured ink, and its colours not at hand
     const colourOf = i => (rgb ? rgb[3 * i] << 16 | rgb[3 * i + 1] << 8 | rgb[3 * i + 2] : page.gray[i] * 0x010101);
     // the ink to look at: what is open, and colour taken off that could be text
     const ink = new Uint8Array(N);                                           // 1 as it is, 2 taken off
-    for (const [a, b] of open) for (let i = a * w; i < b * w; i++) if (page.gray[i] !== 255 && !mask[i]) ink[i] = 1;
     const rowsOpen = new Uint8Array(h); for (const [a, b] of open) rowsOpen.fill(1, a, b);
     const wiped = page.lost ? wipedPieces(page, det) : [], rowsWiped = wiped.length ? wipedRows(page, det, lines).map(r => [r.top, r.bot]) : [];
+    const cleaned = det.mask, mask = cleaned._debris?.length ? Object.assign(cleaned.slice(), { _rows: cleaned._rows, _edge: cleaned._edge, _edgeV: cleaned._edgeV }) : cleaned;
+    for (const [a, b] of open) for (let i = a * w; i < b * w; i++) if (page.gray[i] !== 255 && !mask[i]) ink[i] = 1;
     if (!open.length && !rowsWiped.length) return null;
     const wanted = p => { for (let y = p.y0; y <= p.y1; y++) if (rowsOpen[y]) return true; return rowsWiped.some(([a, b]) => p.y0 >= a && p.y1 < b); };
     const pieces = wiped.filter(p => !p.spill && wanted(p));
+    for (const p of pieces) for (const i of p.px) if (!mask[i]) ink[i] = 2;
+    // WHAT THE CLEANUP TOOK FOR DEBRIS IS INK AGAIN ON THESE ROWS (2026-12-29). It was judged without the letters
+    // that had been wiped round it, and by black ink's measure: the `1` of `373-3313` was the rest of a wiped
+    // shape, the comma after `ETC` a speck in a coloured picture, a full stop in #888888 too pale for a dot. It comes
+    // back up to 30 px from the row's own ink; further off it can be a map's (EFTA01076908 p22). Taller than a
+    // line it is a picture's, as in wipedPieces.
+    const off = i => page.whitened?.[i] && page.gray[i] === 255;
+    for (const [a, b] of [...open, ...rowsWiped]) {
+      let x0 = w, x1 = -1;
+      for (let i = a * w; i < b * w; i++) if (ink[i]) { const x = i % w; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+      if (x1 >= x0) for (const d of cleaned._debris ?? []) {
+        if (d.y1 < a || d.y0 >= b || d.y1 - d.y0 >= 24 || d.x1 < x0 - 30 || d.x0 > x1 + 30) continue;
+        const px = []; let darkest = 255, beside = 256;
+        for (let k = 0; k < d.runs.length; k += 3) for (let i = d.runs[k] * w + d.runs[k + 1]; i <= d.runs[k] * w + d.runs[k + 2]; i++) px.push(i);
+        // (a grayish crumb of a letter whose other pixels were taken off is of that letter's pen, not a gray word:
+        // it touches them, and is no darker than they are)
+        const mean = i => (rgb[3 * i] + rgb[3 * i + 1] + rgb[3 * i + 2]) / 3;
+        if (page.whitened && !px.some(i => page.converted?.[i])) for (const i of px) { darkest = Math.min(darkest, mean(i)); for (let dy = -w; dy <= w; dy += w) for (let dx = -1; dx <= 1; dx++) if (off(i + dy + dx)) beside = Math.min(beside, mean(i + dy + dx)); }
+        const crumb = darkest >= beside;
+        for (const i of px) { mask[i] = 0; ink[i] = crumb ? 2 : 1; }
+      }
+    }
     // …with its dots, commas and thin strokes, which have no dark pixel to be known by, and
     // those of the open rows: a pale `|` between two words is part of the row (EFTA00777891)
     if (page.whitened && page.rgb) {
       const reach = new Uint8Array(N);
       for (const p of pieces) {
-        for (const i of p.px) if (!mask[i]) ink[i] = 2;
         for (let y = Math.max(0, p.y0 - 6); y <= Math.min(h - 1, p.y1 + 6); y++) reach.fill(1, y * w + Math.max(0, p.x0 - 16), y * w + Math.min(w, p.x1 + 17));
       }
       for (const [a, b] of open) {
@@ -4453,9 +4523,18 @@
       const id = C.join(); let m = ramps.get(id);
       if (!m) {
         ramps.set(id, m = new Map());
+        const ties = [];
         for (let e = 0; e <= 256; e++) {
-          const k = keyOfPen(penOver(C[0], e), penOver(C[1], e), penOver(C[2], e)), v = (255 * (256 - e)) >> 8, r = m.get(k);
+          const c = [penOver(C[0], e), penOver(C[1], e), penOver(C[2], e)], v = (255 * (256 - e)) >> 8;
+          const [k, ...also] = palette ? palette.tied(liqLut[c[0]], liqLut[c[1]], liqLut[c[2]]) : [keyOfPen(...c)], r = m.get(k);
           if (!r) m.set(k, [v, v]); else { if (v < r[0]) r[0] = v; if (v > r[1]) r[1] = v; }
+          for (const q of also) ties.push([q, v]);
+        }
+        // Two entries equally near: the page can have either. But a range has no holes: a tie at 249 and one at 251
+        // say nothing for 250, so a tie only makes a range longer by the next byte
+        for (let more = true; more;) {
+          more = false;
+          for (const [k, v] of ties) { const r = m.get(k); if (!r) { m.set(k, [v, v]); more = true; } else if (v === r[0] - 1) { r[0] = v; more = true; } else if (v === r[1] + 1) { r[1] = v; more = true; } }
         }
       }
       return m;
@@ -4627,7 +4706,7 @@
       out._det = { gray, mask, objects: det.objects, bands: findBands(out, mask), part: true, quant: null };
       return out;
     };
-    return { bands, groups, page: build, taken: pieces.length };
+    return { bands, groups, mask, page: build, taken: pieces.length };
   }
 
   // Does a redaction box separate two consecutive glyphs? `boxes` are a

@@ -308,7 +308,8 @@ touches a bar was a *fragment* of the hidden word and did not count against a li
 it is one only if it can be the rest of a hidden letter, by the rule below; `boxFrags`
 lists them.
 Coloured ink under an edge is not judged by this at all (the edge scales its colour, not
-its coverage): such cells are no evidence for a glyph read through a pen.
+its coverage): such cells are no evidence for a glyph read through a pen. That goes for the ones that look too dark as well (2026-12-29):
+they waited for a later letter to explain them, and a letter cut by a bar may wait for nothing, so the `$` of `███$3000` was never read (EFTA00842046).
 
 Ink that is not the edge's is what it was: a □, leftover, or a fragment. **Re-measure:**
 `node test/engine.test.js` (the tests on a bar over a link and on its palette edge).
@@ -871,13 +872,28 @@ palette step. 7,750 are the page to the pixel, 193 have pixels that the redrawn 
 three pixels that need another reason, and have one: the soft top edge of a bar over the tail of a `g` (EFTA00834067 p1), the end of an underline where it is
 broken for a `g` or a `)` (EFTA00148318 p16, EFTA00551189 p2), and a colour with two palette entries equally near (EFTA00536354 p2).
 
-**Nothing is passed over.** The first check of the finished rule against the page's colours found eight lines
-certified without a letter, seven of them links without a dot: `…@gmailcom`. The dot stands with most of its pixels in the pad of the underline
-(mask 4), which went on carrying the old pen's bytes, so it was refused for want of evidence, and the rest
-was taken for the rule's crumbs. Two things now hold. What lies in a pad goes through the pen of the word above it.
-And a line of the second look is not certified if the page's own colours leave 0.8 pixels of full ink or more that no
-letter covers, between its first and last letter, from its highest row down to the baseline; a coloured line of a
-table, which runs on above and below, is not counted. On the first look the same count finds 1 line of 13,355, on a page that is open anyway.
+**What the cleanup had taken for debris comes back** (2026-12-29). "Nothing is passed over" stood here before, and was wrong: another check found
+twelve lines certified without a sign in plain sight, `373-33  3` for `373-3313`, `Conn e` for `Connie`, `Per ETC  the`. The cleanup had
+masked them before the second look began, for one of three reasons: a letter stood among letters that had been taken off as colour (15 % of its
+surroundings, the rule for the rest of a picture); a comma had been given back its colour, but the mark "taken off" still counted; and a full
+stop in `#888888` has 161 as its darkest pixel, where dust begins at 160. So `detectObjects` keeps a list of what it masked that is no object
+(`mask._debris`), and the second look takes it back as ink, up to 30 px from the row's own ink and up to a line's height.
+A grayish crumb that touches a letter taken off, and is no darker, goes through that letter's pen.
+
+**And what no letter covers opens the line** (`uncovered`, lookup). Counted is the page's own ink on the letters' rows, from the highest one down to
+the baseline, between the letters and 12 px beside them, in pixels of the row's palest pen; 0.8 is too much. Only an object covers ink: neither debris
+nor a pad does, and no earlier reading of the row, which had the very letter this one lacks. Not counted is a coloured line of a table, which runs on above
+and below, and what another line of the row has as a □. A piece that lies against a bar with all its dark pixels is the rim of what the bar hides (§8) and is marked in `boxFrags`:
+the first column of a digit after `Phone:`. A line opened this way goes on proving its pen: its letters are exact.
+
+**A tie can go either way.** For the ideal `f4f4f5` the entries `f4f4f4` and `f4f5f5` are equally near, to the last bit, and the producer's
+search takes either. The ramp gives such an ideal to both, but never
+beyond a gap: a tie at 249 and one at 251 say nothing for 250. The choice is no
+accident: of 13 such colours on ten pages 12 always go to the same entry, up to 584 times on a page, and one 111 times of 116. One pixel of this kind kept `Stephen Hanson` open (EFTA00399448) and nothing else kept 13 lines of
+EFTA01136829; 122 certified lines on 995 pages need one.
+
+**The check that found this asks the reader for nothing.** It knows bars, frames, underlines and pictures by their shape alone, and lists every other
+piece of ink on a certified line's rows that no letter of the final text covers. The numbers are in the [report](lookup/REPORT.md#gray-pale-and-small-text).
 
 Not read here: rows on a panel (their paper is no white), stretches of one flat colour, rows taller than 60 px. Text a rule runs through is
 left out by the reader (§8), and a line of the second look says so by a residual. A line read here carries `inks`, the pens of its row, and `moved`, every
@@ -1359,6 +1375,20 @@ nothing reads keeps its □ and costs a few probes; a run touching a
 redaction halo is the box's own and is left alone. A cell that straddles a
 stacked split fails in both segments and is read from the lower one, where
 its bottom ink row is. p24: 335 □ → 49.
+
+**One □ stands for a run, and has the pixels of the whole run** (2026-12-29). A band is scanned column by column, and an unreadable piece that begins under the
+last one's right end belongs to the same □. Its pixels were not kept with it. They then counted as *explained*, so the line did not
+report them, and no other did: `Non-stop` was a □ for the `N` and a line `-stop`, certified, with `on` in neither (EFTA00293855 p3); `Apr 02, 2011` lost
+its commas (EFTA00561361). The tops of the next row make such runs, under any table with narrow rows. Now every piece whose pixels no □ has yet goes to
+the □ of its run; the number of □ stays. What follows from it for the cells:
+
+- *A run can hold two rows*, `12` over the tops of `10:00:00`. It is tried whole, then row by row, cut where a row of pixels is blank.
+- *A cell takes over only the rows it has judged.* `US` had taken the row above along, `Brooklyn, New York 11238`, and it was reported nowhere (EFTA00772670).
+  What is left stays the line's □, within its band; beyond it the next band reports.
+- *A cell counts* if it leaves fewer □ than the run had, or has four letters to each □: one □ can stand for a whole cell.
+- *Nothing is said twice.* What one line has as its □ another does not repeat.
+
+The memo: 3,027 □ → 2,918, with `Jeffrey Edward`, `Deutsche Bank` and whole account numbers.
 
 **Crossing rules.** The other half of the same page: the table's horizontal
 borders (650 px, dark) cross a redacted column (116 px, 800 rows). Each border

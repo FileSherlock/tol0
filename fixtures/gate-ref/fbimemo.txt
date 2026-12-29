@@ -395,8 +395,9 @@ Cases and Contacts: The targets are subjects in the following case:
 
 
 C1-11-0049           12/17/2010
+DEA/
 Pending
-New    ork, N                                                                           Judicial
+New York, NY                                                                        Judicial
 SENSITIVE BUT UNCLASSIFIED
 Page 3 of 63
 SE   SIT               T       CLASS  FIE
@@ -632,16 +633,16 @@ Date of Report: May 18, 2015
 l(|
 
 
-
 ICE ROI, PA07QK13PA0002-003
-E  STEIN
+Jeffrey Edward
+EPSTEIN
 Alias:                                                   Jeffrey E. EPSTEIN               FinCEN BSA ID 31000062289100
 DOB:                                                          01/20/1953                      FinCEN BSA ID 31000062289100
 FinCEN BSA ID 31000062289100
 
 /
 FinCEN BSA ID 31000062289100
-U.S.    ir   n Islands
+U.S.    irgin Islands
 ICE Subject Record P8529715900CWP
 State:
 Investment Advisor               FinCEN BSA ID 31000062289100
@@ -698,8 +699,8 @@ numbers were not listed.
 
 
 Jeffrey E. EPSTEIN
-ID
-31
+FinCEN BSA ID
+31000062289100
 
 
 
@@ -713,7 +714,7 @@ LLC
 FinCEN BSA ID
 Qtrs. Ste B3 Active             Signor ,         31000031627861;
 St Thomas, Virgin                                                                                         Accountant                Accurint
-Num     :
+Number:
 Islands, U.S.
 00802
 SENSITIVE BUT UNCLASSIFIED
@@ -741,10 +742,10 @@ Details: EPSTEIN and SLK DESIGNS LLC are listed as subjects together in a 2014 U
 indicates EPSTEIN sent SLK DESIGNS LLC $20,000 from an external bank account in 2014.
 
 
-
 C1-11-0049       12/17/2010
+DEA/
 Pending
-New    ork, N                                                                     Judicial
+New York, NY                                                                  Judicial
 Details:
 EPSTEIN,
 FBI/                   31E MM                                                                      JEFFREY
@@ -781,8 +782,9 @@ Date of Report: May 18, 2015
 
 
 West Palm Beach,                                 07/28/2006
-Jeffre
-STEI
+WP0  QI06
+Closed/
+Jeffrey EPSTEIN
 
 Details: ICE reporting indicates Jeffery EPSTEIN pled guilty on 06/30/2008 to state offences relating to
 solicitation of prostitution and procurement of minors to engage in prostitution (ICE Subject Record
@@ -966,7 +968,7 @@ FBI CJIS DIVISION                              3            05/14/2013       05/
 
 Deutsche Bank Trust
 Company Americas/
-310000405940
+310000405940  4
 01/31/2014
 $0
 $60,  75
@@ -1004,14 +1006,15 @@ Qtr. B3 31000049066241
 
 St. Thomas, Virgin
 Islands, U.S. 00802         Paris, 75009 France
-
 Jeffrey EPSTEIN/
-ank
+Deutsche Bank
 Qtr. B3 FinCEN BSA ID
-Trus
+Trust Company
 St. Thomas, Virgin 31000040594074
+Americas/
 Islands, U.S. 00802
-ork, N    101
+. New
+ork, N    10154
 Jeffrey EPSTEIN/
 Qtr. B3 FinCEN BSA ID
 s Ba    ue/
@@ -1027,6 +1030,7 @@ BWI
 
 Jeffrey EPSTEIN/
 HSBC Private
+FinCEN BSA ID
 Qtr. B3
 Bank SA/
 31000001301346
@@ -1043,21 +1047,23 @@ Paris, 750  5 France
 JP Morgan Chase
 Jeffrey E. EPSTEIN/              Bank, N.A./
 . Suite 10B . U
+FinCEN BSA ID
 New York, NY 10065          New York, NY
-20        91
+20111191187434
 10065
-
 Jeffrey EPSTEIN/ .
-Chase
+JP Morgan Chase
+FinCEN BSA ID
 Qtr. B3
-Bank,    .A.
+Bank, N.A./
 20103162812934
 
 St. Thomas, Virgin
 Islands, U.S. 00802
-N
-31        31
-1006
+New    ork, N
+FinCEN BSA ID
+31000031627861
+10065
 
 SENSITIVE BUT UNCLASSIFIED
 Page 20 of 63

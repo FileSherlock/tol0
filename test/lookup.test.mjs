@@ -23,7 +23,7 @@ import { build, bundleFrom, ensureIndex, loadIndex, memoryIndex } from '../tools
 import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, draw, eitherLetter, evenGrays, freeSet, mostlyHidden, twoInks, underBar } from '../tools/lookup/cases.mjs';
 import { PAGES, missing, openPage } from '../tools/lookup/pages.mjs';
 import { readCertified } from '../tools/lookup/readers.mjs';
-import { readLookup } from '../tools/lookup/read.mjs';
+import { readLookup, theIndex } from '../tools/lookup/read.mjs';
 import { diff, digest, records, rowOf, score } from '../tools/lookup/compare.mjs';
 import { openSink } from '../tools/bulk/sink.mjs';
 import { count, run as compareOne } from '../tools/bulk/job-compare.mjs';
@@ -178,6 +178,53 @@ test('a colour paler than a pen of the page may be is read on the second look, o
   // one stray pixel of that colour in the row, and nothing explains it
   const { px } = inInk([line, ...body3], { step: 3 }), stray = await readFree(inInk([line, ...body3], { step: 3, spoil: [290, 55, px.find(c => c !== 0xffffff)] }));
   assert.deepStrictEqual(certified(stray), [body3[0].text]);
+});
+
+// Twelve lines were certified without a sign in plain sight: the cleanup had taken it for dust or for the rest of a wiped
+// shape, before the letters round it came back (2026-12-29)
+const wide = (text, font = ROMAN) => { const L = [...loadSet(font).byPhy.values()].flat(), at = c => L.find(g => g.ch === c)?.adv ?? L.find(g => g.ch === 'n').adv / 2; return [...text].reduce((n, c) => n + at(c), 0); };
+test('a gray full stop that stands alone is ink of its row, not dust', async () => {
+  // `. not yet in the numbers` (EFTA00837400): the darkest pixel of a dot in #888888 is 161, and dust begins at 160
+  for (const step of [0, 3]) {
+    const c = inInk([{ text: '.', x: 30, y: 60, pen: GRAY }, { text: 'not yet in the numbers', x: 48, y: 60, pen: GRAY }, ...body3], { step }), dot = c.page.gray[59 * 640 + 32];
+    assert.ok(Engine.detectObjects(c.page).mask[59 * 640 + 32] === 1 || dot === 255, 'the cleanup takes it off');
+    const got = certified(await readFree(c)).map(t => t.replace(/ +/g, ' '));
+    assert.deepStrictEqual(got, ['. not yet in the numbers', body3[0].text], `step ${step}`);
+  }
+});
+
+test('a letter among wiped ones comes back with them: `Connie` is never `Conn e`', async () => {
+  // black between letters of a violet too pale for the colour step: with a wiped seventh round it, it was the rest of a picture.
+  // On the pages it was a letter of the same pen that the colour step had kept (EFTA01197575, EFTA00967177)
+  const x = 30, a = 'please ask Conn', b = 'i', d = 'e R. Collingsworth', at = x + wide(a);
+  for (const step of [0, 3]) {
+    const c = inInk([{ text: a, x, y: 60, pen: VIOLET }, { text: b, x: at, y: 60 }, { text: d, x: at + wide(b), y: 60, pen: VIOLET }, ...body3], { step });
+    const { mask } = Engine.detectObjects(c.page), dark = [...c.page.gray].findIndex((v, i) => v < 60 && i > 50 * 640 && i < 60 * 640);
+    assert.ok(dark > 0 && mask[dark] === 1 && mask._debris.some(q => q.x0 <= dark % 640 && q.x1 >= dark % 640), 'the cleanup takes it off, and says so');
+    assert.deepStrictEqual(certified(await readFree(c)), [a + b + d, body3[0].text], `step ${step}`);
+  }
+});
+
+test('ink beside a line that no letter covers: found behind the last letter, before the first, and under what the cleanup calls debris', async () => {
+  const line = { text: 'see Article 4', x: 60, y: 60, pen: INK }, end = Math.ceil(60 + wide(line.text));
+  for (const [where, x] of [['behind', end + 4], ['before', 52]]) for (const step of [0, 3]) {
+    const c = inInk([line, ...body3], { step, under: [[60, end + 7, 61, INK]], spoil: [x, 59, pack(INK)] });
+    assert.deepStrictEqual(certified(await readFree(c)), [body3[0].text], `${where} ${step}`);
+  }
+  // the count itself: a reading without the comma, the page's mask with and without the debris
+  const c = inInk([{ text: 'Anyway, please', x: 30, y: 60 }]), r = await readFree(c), L = r.lines[0], less = { ...L, glyphs: L.glyphs.filter(g => g.ch !== ',') }, none = new Uint8Array(c.page.w * c.page.h), dust = none.slice();
+  const comma = L.glyphs.find(g => g.ch === ',').pen | 0; for (let y = 52; y < 66; y++) dust.fill(1, y * c.page.w + comma, y * c.page.w + comma + 4);
+  const n = (all, mask) => Lookup.uncovered([theIndex()], c.page, less, all, mask);
+  assert.strictEqual(Lookup.uncovered([theIndex()], c.page, L, [L], none), 0);
+  assert.strictEqual(n([less, { set: null, glyphs: [], top: 45, bot: 70, fails: [comma], failPix: new Map([[comma, [...dust.keys()].filter(i => dust[i]).map(i => i % c.page.w << 16 | i / c.page.w | 0)]]) }], none), 0, 'said already: another line has it as a □');
+  assert.ok(n([less], none) >= 0.8, 'the comma counts'); assert.strictEqual(n([less, L], none), 0, 'an earlier reading in the list would hide it'); assert.strictEqual(n([less], dust), 0, 'and so would the debris in the mask');
+  // against a bar: a strip one pixel thick is the rim of what it hides, and is noted; two pixels are a sign
+  const edge = Math.ceil(L.glyphs.at(-1).pen + L.glyphs.at(-1).adv) + 6, bar = none.slice(); for (let y = 45; y < 65; y++) bar.fill(2, y * c.page.w + edge, y * c.page.w + edge + 40);
+  for (const [thick, noted] of [[1, true], [2, false]]) {
+    const gray = c.page.gray.slice(), rims = []; for (let y = 52; y < 58; y++) gray.fill(0, y * c.page.w + edge - thick, y * c.page.w + edge);
+    const sum = Lookup.uncovered([theIndex()], { ...c.page, gray, rgb: null }, L, [L], bar, rims);
+    assert.deepStrictEqual([sum >= 0.8, rims], noted ? [false, [edge - 1]] : [true, []], `${thick} px`);
+  }
 });
 
 test('small gray print does not change the spaces of the lines above it', async () => {

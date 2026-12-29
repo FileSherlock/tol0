@@ -351,11 +351,10 @@ after `Black Family Partners,` with its bar, EFTA00960664 p1). In the unseen sam
 **What was checked.**
 
 - *The wrong pen:* 705 of 705 gray rows with the right pens, 0 of 8,460 with pens 1 to 40 levels off.
-- *The page's own colours:* 7,947 new lines redrawn, every pixel explained ([LAWS §9](../LAWS.md#the-second-look-gray-pale-and-mistaken-pens)). This check found eight lines
-  certified without a letter, seven of them links without a dot, `…@gmailcom`. That is repaired: they are read whole or open.
+- *The page's own colours:* 7,947 new lines redrawn, every pixel **of the letters** explained. That says nothing about a letter that is missing, and some were:
+  [see the correction](#corrected-signs-that-had-been-taken-for-dust).
 - *Wiped colour nobody reports,* on all 3,619 documents certified now: 71 thin gray rules in 50 documents, nine photo pages of one document, one logo
   with lettering (EFTA01171825). No text.
-- *Not covered:* one digit of which a bar leaves a column one pixel wide (blue, EFTA00954345 p1, after `Phone:`). The line does not say that something stands there.
 
 **Cost.** On 200 random documents of the unseen sample, those of up to 15 pages (284 pages), both versions side by side on a quiet machine:
 
@@ -385,6 +384,46 @@ documents, always in headings.
   `WORRY FREE SHOPPING` and `Tax` (EFTA00563825 p1), a fax number (EFTA01182998 p68). They were right, and are missed.
 - *A word of one or two letters* whose gray no other text on the page proves stays open, as the rule wants.
 - *The app does not have it.* Recto reads without the lookup. With a sync it would get step 0 and the underlined blank only.
+
+### Corrected: signs that had been taken for dust
+
+This section said that every pixel was explained and nothing passed over. Another session checked that and found twelve newly certified lines without a sign
+that is plain to see: `373-33  3` for `373-3313`, `Conn e` for `Connie`, `Per ETC  the`, `3000` for `$3000`, `Article2` for `Article 2.` Its scripts and a trial repair are in
+`tol0-rust/prototype/gray/check/` on this machine.
+
+**Why it had not shown.** My check used the reader's own masks, and there the signs were masked as dust. The new one asks the reader for nothing: bars, frames
+and pictures are known by their shape alone, and every other piece of ink on a certified line's rows that no letter covers is listed. On the 999 pages with new
+lines it found 24 wrong lines of the second look, the twelve among them, and 8 of the first look: also `-stop` for `Non-stop` (12 times), `Exte` for `Extended`,
+`ali` for `alivebo`.
+
+**The causes, all repaired** (laws in brackets):
+
+1. The cleanup's debris came back for no one, and the leftover count could not see it: it skipped what was masked, looked only between the first and the
+   last letter, and let an earlier reading of the row excuse a letter this one lacks ([§9](../LAWS.md#9-coloured-ink-is-coverage)).
+2. Coloured cells under a bar's edge that look too dark kept a cut letter from being read: the `$` ([§8](../LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph)).
+3. One □ can stand for several pieces, and only the first was booked. The others counted as explained. This one is older, and reaches the first look and the app's reader too
+   ([§13](../LAWS.md#13-a-band-is-rows-a-baseline-is-a-cells)).
+4. Not a fault but a gain found on the way: where two palette entries are equally near, the page can have either ([§9](../LAWS.md#9-coloured-ink-is-coverage)).
+
+| | before | after |
+|---|---:|---:|
+| the twelve lines | wrong | 8 read with their sign, 4 open |
+| the 999 pages with new lines: certified lines | 25,155 | 25,356 |
+| … of the second look that lack something | 24 | 0 |
+| 600 random documents of seed 11411 (532 rendered): certified in full | 321 | 324 |
+| … certified lines | 21,321 | 21,493 |
+| FBI memo of the gate: □ | 3,027 | 2,918 |
+
+- **Lost, each looked at:** on the 999 pages 35 certified lines are gone or changed. 32 were wrong and are right or open now, two stand half a row lower with the same text, and one,
+  `Number of Stops   Non-stop` (EFTA00301097 p1), is open for one pixel of the line above it. On the 600 documents three: one was wrong, and one table block
+  (EFTA00780620 p2) is read as single cells, of which `SA Western` stays open and the line beside it with it.
+- **Checked again on this state:** 8,125 lines of the second look redrawn: 7,795 to the pixel, 122 with ties, 203 with pixels the palette step moved. Three have the bar's or underline's
+  edge named in LAWS §9. Two (EFTA00090648 p4 and p6) have one pixel each that the reader's own redrawing gives and mine does not. With wrong pens 0 of 8,496 rows certify, with
+  the right ones 708 of 708.
+- **Still there, on the first look:** the same check over all certified lines of these pages, 25,356, leaves 24 pieces. 18 of them are signs: the bullets of three lists, the comma after
+  `Jeffrey` (EFTA00777891 p1), two dots of `tomorrow..` (EFTA00436294 p2). The cleanup masks them before the first look, which does not ask for its debris.
+- **Cost:** 399 → 409 s of CPU time on 284 pages (2.5 %), and nothing on pages with nothing open.
+- **Not measured again:** the tables above. They are from before this correction, and will be made anew once the first look's own cases are settled.
 
 ## What it costs
 

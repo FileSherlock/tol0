@@ -75,7 +75,8 @@ The rows with no reading are now other fonts, icons that stand on each other, `C
   EFTA00675020, a document certified in full. A wrong certificate, older than this branch's last step. Seven such lines in the four samples (also EFTA00351836 p2, EFTA00163638 p3,
   EFTA01116190, EFTA00420348, EFTA00080552, EFTA00696738), beside one real strike (EFTA00873585).
 - **Text on a light gray panel** (Google Calendar, some 11 documents) needs a paper colour of its own in the masks and the ramps.
-- A blue digit of which a bar leaves one pixel column is not noted on its line (EFTA00954345 p1, `Phone:`).
+- **Signs are still taken for dust on the first look**, as on the second until 29 December ([what was wrong](REPORT.md#corrected-signs-that-had-been-taken-for-dust)): the comma after `Jeffrey`
+  (EFTA00777891 p1), two dots of `tomorrow..` (EFTA00436294 p2). The cleanup names its debris now (`mask._debris`), the first look does not ask for it.
 - **Bullets are taken for dust.** The cleanup masks a 3 × 3 `•` some 14 px left of the text, and the line is certified
   without it: 15 lines in 3 documents of the third sample (EFTA00301097 p2, baselines 644 to 698). None of the three documents is
   certified in full.

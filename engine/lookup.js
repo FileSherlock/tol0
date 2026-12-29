@@ -494,7 +494,7 @@
   // strewn over a letter's strokes are no gain (at 4 grays a pool explained 11 %
   // more ink with twice the glyphs), and a □ that becomes a full stop still is.
   const PIECE = 6;
-  const worthOf = lines => lines.reduce((n, L) => n + L.glyphs.reduce((m, g) => m + g.exact - PIECE, 0) - PIECE * L.fails.length - (L.residual || 0), 0);
+  const worthOf = lines => lines.reduce((n, L) => n + L.glyphs.reduce((m, g) => m + g.exact - PIECE, 0) - PIECE * L.fails.length - (L.residual || 0) + (L.passedOver || 0), 0);
   // ink still unexplained on a line. A scrap beside a redaction bar counts here
   // though the reader forgives it as the bar's own (`frags`): in another font it
   // may be a glyph — courier_2 p1, the regular `>` after a barred name on a bold line
@@ -619,13 +619,17 @@
       if (!look) return null;
       const t = now(), key = C => C.join(), rows = look.bands.map(([top, bot], k) => ({ top, bot, k, inks: look.groups.map((g, j) => ({ g, j })).filter(x => x.g.band === k), won: null }))
         .filter(r => r.inks.length).sort((a, b) => a.top - b.top);
+      // (the bands a row takes the place of: their old lines go when it is taken)
+      for (const r of rows) r.bands = bands.map((_, i) => i).filter(i => bands[i][0] < r.bot && bands[i][1] > r.top && old[i].some(open));
       for (const r of rows) for (const x of r.inks) x.tried = new Set();
-      const proof = new Map(), certified = R => R.some(L => L.set) && !R.some(open);
-      const letters = (r, x) => r.won.lines.flatMap(L => (L.set && L.clean ? L.glyphs.filter(g => g.exact >= PARAMS.smallInk && x.g.on(Math.floor(g.pen + g.adv / 2))) : []));
+      const proof = new Map(), certified = R => R.some(L => L.set) && !R.some(open), exact = R => R.some(L => L.set) && !R.some(L => open(L) && !L.passedOver);
+      const letters = (r, x) => r.won.lines.flatMap(L => (L.set && (L.clean || L.passedOver) ? L.glyphs.filter(g => g.exact >= PARAMS.smallInk && x.g.on(Math.floor(g.pen + g.adv / 2))) : []));
       const isProven = (x, C) => (proof.get(key(C))?.n ?? 0) >= lim.penProof && proof.get(key(C)).kinds.size >= 3;
       const sure = r => certified(r.won?.lines ?? []) && r.inks.every(x => x.g.own.has(key(x.pen)) || isProven(x, x.pen));
-      const count = () => { proof.clear(); for (const r of rows) if (certified(r.won?.lines ?? [])) for (const x of r.inks) { const p = proof.get(key(x.pen)) ?? { n: 0, kinds: new Set(), pen: x.pen }; for (const g of letters(r, x)) { p.n++; p.kinds.add(g.ch); } proof.set(key(x.pen), p); } };
+      const count = () => { proof.clear(); for (const r of rows) if (exact(r.won?.lines ?? [])) for (const x of r.inks) { const p = proof.get(key(x.pen)) ?? { n: 0, kinds: new Set(), pen: x.pen }; for (const g of letters(r, x)) { p.n++; p.kinds.add(g.ch); } proof.set(key(x.pen), p); } };
       const fontsSeen = new Map(); let reads = 0;
+      // (such a line is open, but its letters are exact in their pen all the same: they go on proving it)
+      const passedOver = (L, all) => { const rims = [], n = uncovered(library(), page, L, all, look.mask, rims); if (rims.length) L.frags = [...new Set([...L.frags ?? [], ...rims])].sort((a, b) => a - b); if (n >= 0.8) { L.passedOver = Math.ceil(n); L.residual += L.passedOver; L.clean = false; } };
       const round = async (todo, propose) => {
         const pick = look.groups.map(() => null);
         for (const r of todo) for (const x of r.inks) pick[x.j] = x.next;
@@ -634,34 +638,19 @@
         const got = await readPage(ix, p, { ...opts, inks: false, propose, alsoFonts: propose ? nom.fonts.filter(f => !f.mark).slice(0, 2).map(f => f.set) : [] });
         reads++;
         for (const f of got.report.fonts) fontsSeen.set(f.set, (fontsSeen.get(f.set) ?? 0) + f.evidence);
-        const known = [...old.flat(), ...rows.flatMap(r => r.won?.lines ?? []), ...got.lines];
         for (const r of todo) {
           const lines = got.lines.filter(L => (L.set ? L.baseline - 4 : L.top) < r.bot && (L.set ? L.baseline : L.bot) > r.top && L.top < r.bot && L.bot > r.top);
           // (text under a line drawn through it is not transcribed, and here nothing else would say so)
           for (const L of lines) if (L.struck) { L.residual += L.struck.length; L.clean = false; }
-          for (const L of lines) if (L.set && L.clean) { const n = bare(L, known); if (n) { L.residual += n; L.clean = false; } }
-          for (const L of lines) { L.inks = [...new Set(r.inks.map(x => key(x.next)))]; L.moved = leaned(p, L); }
+          const others = [...old.flatMap((R, i) => (r.bands.includes(i) ? [] : R)), ...rows.flatMap(q => (q === r ? [] : q.won?.lines ?? [])), ...got.lines];
+          for (const L of lines) { L.inks = [...new Set(r.inks.map(x => key(x.next)))]; if (L.set && L.clean) passedOver(L, others); }
+          for (const L of lines) L.moved = leaned(p, L);
           const w = worthOf(lines);
           if (!r.won || certified(lines) || w > r.won.worth) { r.won = { lines, worth: certified(lines) ? Infinity : w, loose: propose }; for (const x of r.inks) x.pen = x.next; }
           // an ink all of whose columns are letters without a □ has its pen; the others try another
           for (const x of r.inks) x.right = lines.some(L => L.set) && lines.every(L => !L.set || !L.fails.some(c => x.g.on(c) || x.g.on(c + 1))) && lines.some(L => L.set && L.glyphs.some(g => x.g.on(Math.floor(g.pen + g.adv / 2)))) && !lines.some(L => !L.set && !L.fragOnly);
         }
         count();
-      };
-      // NOTHING PASSED OVER. A line certified here has no ink of the page's own colours on its letters'
-      // rows, from its first letter to its last, that no letter of the row lies on: the reader forgives what it
-      // takes for a rule's crumbs, and `…@gmailcom` was clean with the dot in the underline's pad (2026-12-28).
-      // Counted in pixels of full ink; what is almost white is the palette step's, what the line names
-      // as the rest of a bar or a table's line (frags) is said already.
-      const inkAt = page.rgb ? i => 255 - Math.min(page.rgb[3 * i], page.rgb[3 * i + 1], page.rgb[3 * i + 2]) : i => 255 - page.gray[i];
-      const bare = (L, all) => {
-        const last = L.glyphs[L.glyphs.length - 1], from = Math.max(L.xFrom, Math.floor(L.glyphs[0].pen)), to = Math.min(L.xTo, Math.ceil(last.pen + last.adv)), on = new Set(); let sum = 0, top = L.baseline;
-        for (const M of all) if (M.set && Math.abs(M.baseline - L.baseline) < 40) for (const g of M.glyphs) inkOf(library(), page.w, M, g, i => { on.add(i); if (M === L) top = Math.min(top, Math.floor(i / page.w)); });
-        // (a coloured line of a table or frame was taken off the page too, and runs on above and below the letters)
-        const runsOn = x => { if (!page.whitened) return false; for (let y = Math.max(0, L.baseline - 13); y < Math.min(page.h, L.baseline + 5); y++) if (!page.whitened[y * page.w + x]) return false; return true; };
-        for (let y = top; y < L.baseline; y++) for (let x = from, i = y * page.w + x; x < to; x++, i++)      // (above its highest letter begins the line before)
-          if ((!det.mask[i] || det.mask[i] === 4) && inkAt(i) > 20 && !on.has(i) && !L.frags?.some(f => x >= f - 1 && x <= f + 3) && !runsOn(x)) sum += inkAt(i) / 255;
-        return sum >= 0.8 ? Math.ceil(sum) : 0;
       };
       // the pixels of a line that stand for other bytes than the page's own (as settleLine's `moved`)
       const leaned = (p, L) => {
@@ -711,7 +700,7 @@
       const taken = [];
       for (const r of rows) {
         if (!r.won) continue;
-        const mine = bands.map((b, i) => i).filter(i => bands[i][0] < r.bot && bands[i][1] > r.top && old[i].some(open)), was = mine.flatMap(i => old[i]);
+        const mine = r.bands, was = mine.flatMap(i => old[i]);
         const whole = certified(r.won.lines);
         // (nor does a clean line of a row with others open stand on a pen nobody has proven)
         if (!whole && !r.inks.every(x => x.g.own.has(key(x.pen)) || isProven(x, x.pen)) && r.won.lines.some(L => L.set && L.clean)) continue;
@@ -721,6 +710,8 @@
       }
       const lines = old.flat();
       for (const r of taken) for (const L of r.won.lines) { const at = lines.findIndex(M => M.top > L.top); lines.splice(at < 0 ? lines.length : at, 0, L); }
+      // the last word on every line: against the text as it leaves here
+      for (const L of lines) if (L.set && L.inks && L.clean) passedOver(L, lines);
       return { lines, spaceAdv, rows: rows.length, taken: taken.length, whole: taken.filter(r => certified(r.won.lines)).length, reads, ms: now() - t,
         by: taken.map(r => ({ top: r.top, bot: r.bot, whole: certified(r.won.lines), loose: r.won.loose, inks: r.inks.map(x => [x.g.kind, key(x.pen)]) })), fonts: [...fontsSeen].sort((a, b) => b[1] - a[1]).map(f => f[0]),
         pens: [...proof.values()].map(p => [key(p.pen), p.n, p.kinds.size]) };
@@ -846,6 +837,37 @@
     if (p) pixels(ix, p[0], pen + ix.oDx[p[1]], L.baseline + ix.oDy[p[1]], w, f);
     return !!p;
   };
+  /**
+   * uncovered(tiers, page, L, all, mask, rims) → NOTHING PASSED OVER: how much ink of the page's own colours lies on the rows of line
+   * `L`, between its letters or up to 12 px beside them, on which no letter of the lines `all` lies, in pixels of the line's palest pen.
+   *
+   * The reader forgives what it takes for a rule's crumbs or for dust, and `…@gmailcom` was clean with the dot in the underline's
+   * pad (2026-12-28). So: only what an object covers is no ink. `mask` has to say that and nothing else — no debris in it (Engine.otherInks) — and `all`
+   * is the text as it will stand, not an earlier reading of the same row: that one had the very letter this one lacks (2026-12-29).
+   * Not counted: what is almost white, which the palette step does; what another line of the row has as a □ (`Non` beside `-stop`); what the line names as the rest of a bar or a table's line (frags); a coloured
+   * line of a table or frame, taken off the page too, that runs on above and below the letters. `rims` gets the columns of what only lies against a bar.
+   */
+  const uncovered = (tiers, page, L, all, mask, rims) => {
+    const { w, h, rgb } = page, inkAt = rgb ? i => 255 - Math.min(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]) : i => 255 - page.gray[i];
+    const full = Math.min(255, ...(L.inks ?? []).map(c => Math.max(24, 255 - Math.min(...c.split(',').map(Number))))), least = Math.max(11, 0.08 * full);
+    const last = L.glyphs[L.glyphs.length - 1], from = Math.max(0, Math.floor(L.glyphs[0].pen) - 12), to = Math.min(w, Math.ceil(last.pen + last.adv) + 12), on = new Set(), bare = new Set(); let sum = 0, top = L.baseline;
+    for (const M of all) if (M.set && Math.abs(M.baseline - L.baseline) < 40) for (const g of M.glyphs) inkOf(tiers, w, M, g, i => { on.add(i); if (M === L) top = Math.min(top, Math.floor(i / w)); });
+    for (const M of all) if (M !== L) for (const c of M.fails) for (const k of M.failPix?.get(c) ?? []) on.add((k & 0xffff) * w + (k >> 16));      // (another line's □: said already)
+    const runsOn = x => { if (!page.whitened) return false; for (let y = Math.max(0, L.baseline - 13); y < Math.min(h, L.baseline + 5); y++) if (!page.whitened[y * w + x]) return false; return true; };
+    for (let y = top; y < L.baseline; y++) for (let x = from, i = y * w + x; x < to; x++, i++)              // (above its highest letter begins the line before)
+      if ((!mask[i] || mask[i] === 4) && inkAt(i) > least && !on.has(i) && !L.frags?.some(f => x >= f - 1 && x <= f + 3) && !runsOn(x)) bare.add(i);
+    // piece by piece: one that lies against a bar with all its dark pixels is the rim of what the bar hides
+    // (LAWS §8), and marked as such: the first column of a digit after `Phone:` (EFTA00954345)
+    for (const s of bare) {
+      const px = [s]; bare.delete(s);
+      for (let k = 0; k < px.length; k++) for (let dy = -w; dy <= w; dy += w) for (let dx = -1; dx <= 1; dx++) if (bare.delete(px[k] + dy + dx)) px.push(px[k] + dy + dx);
+      const atBar = i => { for (let dy = -w; dy <= w; dy += w) for (let dx = -1; dx <= 1; dx++) if (mask[i + dy + dx] === 2) return true; return false; };
+      const dark = Math.max(...px.map(inkAt));
+      if (px.every(i => inkAt(i) < 0.25 * dark || atBar(i))) rims?.push(Math.min(...px.map(i => i % w)));
+      else for (const i of px) sum += inkAt(i) / full;
+    }
+    return sum;
+  };
   const underBar = (tiers, mask, w, L, g) => { let under = false; inkOf(tiers, w, L, g, i => { if (mask[i] === 2) under = true; }); return under; };
   /**
    * rivalsAtBar(…) → the other characters that glyph `g` of line `L` could be,
@@ -923,7 +945,7 @@
 
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-  const api = { PARAMS, LIMITS, chooseTiles, buildChunk, pack, unpack, joinChunks, project, grayLevels, scan, nominate, poolsOf, worthOf, readPage, rivalsAtBar, rowOf };
+  const api = { PARAMS, LIMITS, chooseTiles, buildChunk, pack, unpack, joinChunks, project, grayLevels, scan, nominate, poolsOf, worthOf, readPage, rivalsAtBar, uncovered, rowOf };
   if (node) module.exports = api;
   else root.OCRLookup = api;
 })(typeof self !== 'undefined' ? self : this);

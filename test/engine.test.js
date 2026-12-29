@@ -1602,6 +1602,40 @@ test('edge model: a glyph clipped by a box reads from its open column plus its e
   assert.strictEqual(L.residual, 0);
 });
 
+test('pagePalette: of two entries equally near a colour the page can have either (EFTA00399448, EFTA01136829)', () => {
+  const colours = [0xffffff, 0xf4f4f4, 0xf4f5f5, 0x5c616d], rgb = Uint8Array.from(colours.flatMap(c => [c >> 16, c >> 8 & 255, c & 255]));
+  const P = E.pagePalette({ w: 4, h: 1, gray: new Uint8Array(4), rgb }), lut = v => Math.fround(Math.pow(v / 255, 0.5499 / 0.45455));
+  assert.deepStrictEqual(P.tied(lut(0xf4), lut(0xf4), lut(0xf5)), [1, 2], 'f4f4f5 lies one step from both');
+  assert.deepStrictEqual(P.tied(lut(0xf4), lut(0xf4), lut(0xf4)), [1]);
+  assert.deepStrictEqual(P.tied(lut(0xf5), lut(0xf5), lut(0xf5)), [2]);
+});
+
+test('scanLine: a run of unreadable pieces is one □, and the □ has the pixels of them all', () => {
+  // three strange shapes, each reaching under the next one's first column by a stroke on another row
+  const set = abcSet(), page = makePage(120, 40), W = 120, drawn = [], put = (x, y) => { page.gray[y * W + x] = 0; drawn.push(x << 16 | y); };
+  for (const x of [40, 47, 54]) for (let y = 15; y < 18; y++) for (let k = 0; k < 5; k++) if ((k + y) % 3) put(x + k, y);
+  for (const x of [44, 51]) for (let k = 0; k < 4; k++) put(x + k, 19);
+  const { mask } = E.detectObjects(page), L = E.scanLine(page, mask, set, 0, 20, 0, W, Infinity, Infinity, 0);
+  const said = new Set(L.fails.flatMap(c => L.failPix.get(c)));
+  assert.deepStrictEqual(drawn.filter(k => !said.has(k)).map(k => (k >> 16) + ',' + (k & 0xffff)), [], `fails ${L.fails}`);
+});
+
+test('edge model: coloured cells under the edge are no evidence, too dark ones neither: a letter in a pen is read from its open column', () => {
+  // the `$` of `███$3000` (EFTA00842046): blue ink shows through the bar's edge darker than black ink times the edge would be. Those
+  // cells waited for a later letter to explain them, and a letter cut by a bar may wait for nothing.
+  const X = makeGlyph('X', ['#+####', '++####', '#+####', '#+####', '++####'], { dy: -5, adv: 8 }), W = 120;
+  const read = colour => {
+    const { set, page, det, halos } = boxPage(38, [X], 'X');
+    for (let y = 15; y < 20; y++) page.gray[y * W + 39] = 37;                 // darker than any k of the edge gives
+    if (colour) { page.converted = new Uint8Array(page.gray.length); page.bandLo = page.gray.slice(); page.bandHi = page.gray.slice(); for (let y = 15; y < 20; y++) page.converted[y * W + 38] = page.converted[y * W + 39] = 1; }
+    return E.scanLine(page, det.mask, set, 0, 20, 0, W, Infinity, Infinity, 0, null, halos);
+  };
+  const L = read(true);
+  assert.deepStrictEqual(L.glyphs.map(g => [g.ch, g.pen, g.visible]), [['X', 38, 5]]);
+  assert.strictEqual(L.fails.length + L.frags.length + L.residual, 0);
+  assert.strictEqual(read(false).glyphs.length, 0, 'black ink stays held to the edge');
+});
+
 test('edge model: keep thin reads but count only open ink towards the three-pixel floor', () => {
   for (const n of [1, 2, 3]) {
     // Five more pixels match through the soft edge. They cannot clear the floor.
