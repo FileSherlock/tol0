@@ -863,9 +863,13 @@ them again. So nothing that is read can change. On these rows:
 the lines certified with it hold three letters of three kinds, anywhere on the page. `G` alone on its row is certified if a
 sentence elsewhere has proven its gray, and stays open if not.
 
-**A wrong pen reads nothing.** 710 gray rows read again with their pens 1, 2, 3, 8, 20 and 40 levels off, up and down:
-0 of 8,520 certified. Every newly certified line was drawn again from its letters, in its pens, through the palette step, and held to the
-page's original colours: no pixel differs.
+**A wrong pen reads nothing.** 705 gray rows read again: with the right pens 705 certified, with their pens 1, 2, 3, 8, 20 and 40 levels
+off, up and down, 0 of 8,460.
+
+**Held to the page's own colours.** 7,947 newly certified lines were drawn again from their letters, in their pens, through the
+palette step. 7,750 are the page to the pixel, 193 have pixels that the redrawn palette step moves to just where the page has them. Four have one to
+three pixels that need another reason, and have one: the soft top edge of a bar over the tail of a `g` (EFTA00834067 p1), the end of an underline where it is
+broken for a `g` or a `)` (EFTA00148318 p16, EFTA00551189 p2), and a colour with two palette entries equally near (EFTA00536354 p2).
 
 **Nothing is passed over.** The first check of the finished rule against the page's colours found eight lines
 certified without a letter, seven of them links without a dot: `…@gmailcom`. The dot stands with most of its pixels in the pad of the underline

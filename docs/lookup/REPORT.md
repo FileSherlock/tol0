@@ -2,13 +2,14 @@
 
 Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. Seven parts came later: the
+The lookup still runs separately. Eight parts came later: the
 [second tier](#more-sizes-the-second-tier) with more sizes, the
 [bar check](#letters-at-a-redaction-bar), and the reader's own rules for
 [links and bars](#links-and-bars-on-the-common-e-mail-page),
 [short quote bars](#short-quote-bars), [signs at a bar](#signs-at-a-bar),
-[the missing-picture icon](#the-missing-picture-icon) and
-[coloured ink beside a line](#coloured-ink-beside-a-line). Everything else describes the first tier.
+[the missing-picture icon](#the-missing-picture-icon),
+[coloured ink beside a line](#coloured-ink-beside-a-line) and
+[gray, pale and small text](#gray-pale-and-small-text). Everything else describes the first tier.
 
 **Corrected the same day after a review.** The first version counted a line as
 clean when it had no □, even if ink was left over that no letter explains. Below,
@@ -39,6 +40,9 @@ at the end.
   575 → 607 of 852 common e-mails certified in full, 67 → 71 %.
 - **Coloured ink wiped off beside a line now counts.** 73 of 155,124 certified lines lacked a coloured letter, sign or emoji that is
   plain to see. 12 have it now, 61 are no longer certified. [What was wrong](#coloured-ink-beside-a-line).
+- **Gray, blue and small text is read now**, on a second look at the rows still open. On a sample no rule had seen: 593 → 632 of 868
+  common e-mails certified in full, 68 → 73 %, and in all fonts 4,516 more lines (9 %). It costs half as much time again on average, and next to
+  nothing on a page without open rows. [What it brought](#gray-pale-and-small-text).
 - **Short quote bars are cleaned off the page** before it is read. In another sample no rule had seen, 550 →
   573 of 873 common e-mails are certified in full. No line is lost and no letter changed.
 
@@ -86,8 +90,9 @@ unfinished by both.
 ## More sizes: the second tier
 
 The lookup has a second index: Arial, Times New Roman, Verdana, Calibri and
-Georgia, four styles each, at 20 sizes, 364 sets more. It is asked only about rows
-the first tier leaves open.
+Georgia, four styles each, at 23 sizes, 424 sets more. It is asked only about rows
+the first tier leaves open. The numbers here are from its first version, with 20 sizes and 364 sets;
+[three came later](#gray-pale-and-small-text).
 
 | | 299 documents, before | after | fresh sample, before | after |
 |---|---:|---:|---:|---:|
@@ -117,8 +122,8 @@ the first tier leaves open.
 
 ### Does a neighbouring size win over the right one?
 
-No. `node tools/lookup/prove-sizes.mjs` draws a page with every one of the 364 sets
-and reads it with the whole library: all are read letter for letter, 357 under
+No. `node tools/lookup/prove-sizes.mjs` draws a page with every one of the 424 sets
+and reads it with the whole library: all are read letter for letter, 417 under
 their own name and 7 under that of a first-tier set that draws these letters alike.
 With the right set taken out of the library, no neighbour certifies a wrong letter
 on any page, nor did one among all 683 candidate sets at 36 sizes.
@@ -132,7 +137,7 @@ in, counting the 299. The 16 left out came to at most one document each. Chosen 
 half of the 1,500, 20 sizes cover 95 % of the documents of the other half.
 
 Which style of which family a size turns up in is chance: in the fresh sample 74 of
-the 364 sets read something, 35 of them in a single document. So every family has
+the then 364 sets read something, 35 of them in a single document. So every family has
 the whole row.
 
 ### Short quote bars
@@ -289,14 +294,106 @@ coloured dot or hyphen up to 12 px from text whose colour fits it exactly is rea
 - **Not caught:** ink too pale to have a dark pixel, and anything more than 30 px from the text.
 - **Cost:** 1 % more CPU time.
 
+## Gray, pale and small text
+
+Most rows without a reading on nearly finished e-mails were plain to read, but gray, blue or small. The causes and a first measurement came from a
+prototype in another session (`tol0-rust/prototype/gray/README.md` on this machine). The code here is new, and follows
+[LAWS §9](../LAWS.md#9-coloured-ink-is-coverage) and [§4](../LAWS.md#the-palette-step-is-libimagequant).
+
+**First a wrong certificate.** Where the colour step took a whole row off the page, nothing said so, and the document could be certified.
+Such a row is an open row now. A thin rule, a picture and a masked object stay what they were.
+
+**Then a second look, at open rows only:** gray and pale words through a pen of their own, coloured words through the corrected pen, and on palette pages a
+loose read that may propose letters. The redrawn palette step has to give the page's pixels, and the strict scan alone certifies.
+
+| | first sample | second | third | seed 10303 | all four |
+|---|---:|---:|---:|---:|---:|
+| e-mails in Times 16 px | 866 | 871 | 426 | 853 | 3,016 |
+| certified in full, before | 621 | 612 | 299 | 607 | 2,139 |
+| … now | 650 | 654 | 319 | 650 | **2,273** |
+| all fonts, certified in full | 792 → 825 | 762 → 808 | 372 → 393 | 748 → 801 | 2,674 → 2,827 |
+| more certified lines | 973 | 1,173 | 479 | 892 | 3,517 |
+
+**On a sample no rule had seen** (seed 11411, read by the code before and by the finished code):
+
+| | before | after |
+|---|---:|---:|
+| e-mails in Times 16 px | 868 | 868 |
+| **certified in full** | 593 | **632** |
+| lines certified | 34,554 | 35,336 |
+| rows without a reading | 1,758 | 1,097 |
+| *all fonts:* documents | 1,283 | 1,283 |
+| certified in full | 741 | 792 |
+| lines certified | 47,904 | 52,420 |
+
+### By step
+
+The four samples; in brackets the unseen one. Most documents needed more than one step, so the documents do not add up to the 157 (52) newly certified.
+
+| step | rows read whole | newly certified documents it took part in | note |
+|---|---:|---:|---|
+| 0. a wiped row is an open row | | 7 (1) lose their certificate | the second look gives it back to 3 |
+| 1. a pen for gray | 1,829 (3,387) | 79 (21) | alone enough for 37 (9) |
+| pale colours as pens | 86 (76) | 2 (0) | asked for with step 0 |
+| 2. the right pen, distance in gamma space | 1,117 (902) | 101 (40) | in 105 (41) of the rows the page's pen was wrong |
+| 3. a loose read proposes | 221 (93) | 16 (3) | |
+| 4. 9, 12.8 and 13.6 px | 124 (42) | 4 (1) | lines |
+| 5a. an underlined blank is a line | | 7 (2) | |
+| 5b. gray text on a light gray panel | | | not built, see below |
+
+**Wrong certificates removed.** Seven of 2,674: EFTA00465885 and EFTA00554361 (`On Friday …` in violet), EFTA00402172 (a name), EFTA00654812 (a `9` at a bar),
+EFTA00384480 (a `+`), EFTA00485373 (an emoji alone on its row), EFTA00472614 (a blue full stop behind a bar). The first three are certified again, now with the
+row in question read. In the unseen sample one: EFTA00716947, four laughing faces.
+
+**Nothing lost.** Two certified lines of the four samples changed, both for the better: they have a full stop that had been missing (`75 cf. (525 lbs)`, EFTA00336073 p2, and
+after `Black Family Partners,` with its bar, EFTA00960664 p1). In the unseen sample no letter changed; two lines have another number of spaces in a wide gap.
+
+**What was checked.**
+
+- *The wrong pen:* 705 of 705 gray rows with the right pens, 0 of 8,460 with pens 1 to 40 levels off.
+- *The page's own colours:* 7,947 new lines redrawn, every pixel explained ([LAWS §9](../LAWS.md#the-second-look-gray-pale-and-mistaken-pens)). This check found eight lines
+  certified without a letter, seven of them links without a dot, `…@gmailcom`. That is repaired: they are read whole or open.
+- *Wiped colour nobody reports,* on all 3,619 documents certified now: 71 thin gray rules in 50 documents, nine photo pages of one document, one logo
+  with lettering (EFTA01171825). No text.
+- *Not covered:* one digit of which a bar leaves a column one pixel wide (blue, EFTA00954345 p1, after `Phone:`). The line does not say that something stands there.
+
+**Cost.** On 200 random documents of the unseen sample, those of up to 15 pages (284 pages), both versions side by side on a quiet machine:
+
+| CPU time | before | after |
+|---|---:|---:|
+| all pages | 259 s | 385 s |
+| 141 pages with nothing open | 64.5 s | 66.4 s |
+| 143 pages with open rows | 194 s | 318 s |
+
+- With ten processes at once the whole sample took 2,516 → 4,695 s, more than the table says.
+- More than half of the second look's time (55 %) goes to pages where it brings no line, nine of ten. Letting a few rows go ahead of the rest was
+  tried three ways. Two of them lost 31 and 54 lines, the third saved nothing.
+- The three sizes cost 3 % more time and 9 ms at the start.
+- One process needs 1.32 GB in place of 1.11 GB on that list. In the bulk runs seven heavy documents of 2,561 ended at the memory
+  limit; read alone all seven come through, without a line lost.
+
+**The three sizes** were chosen as the others were, from all candidates on the 1,440 documents still open: 12.8 px in 13 documents, 9 px in 5, 13.6 px in 3. They pay for
+other faces than Times too: 79 lines of 166 in Arial, Verdana, Calibri and the bold italic Times. 9 px completes no document. Of the other candidates only 32 px came to more than five
+documents, always in headings.
+
+**What did not work, or was left:**
+
+- *Text on a light gray panel* (Google Calendar, some 11 documents). The panel is half masked as an object and its paper is not white. That needs a paper colour in the
+  masks and in every ramp, which is not simple.
+- *Pages with small gray print* first came out with double spaces in the lines above it, 147 lines of the unseen sample. The page keeps its own space now.
+- *Six lines* that a version in between certified are open in the finished one: `Chair, Trusts & Estates Group` (EFTA01031718 p2), `EXPLORE THIS PROJECT` twice (EFTA01136829 p2),
+  `WORRY FREE SHOPPING` and `Tax` (EFTA00563825 p1), a fax number (EFTA01182998 p68). They were right, and are missed.
+- *A word of one or two letters* whose gray no other text on the page proves stays open, as the rule wants.
+- *The app does not have it.* Recto reads without the lookup. With a sync it would get step 0 and the underlined blank only.
+
 ## What it costs
 
-| | first tier | second tier |
-|---|---:|---:|
-| sets | 127 | 364 |
-| glyph pictures on disk | 18 MB | 57 MB |
-| index on disk | 3.6 MB | 11.1 MB |
-| loading, once | 30 ms | 92 ms |
+| | first tier | second tier, 20 sizes | with 23 sizes |
+|---|---:|---:|---:|
+| sets | 127 | 364 | 424 |
+| glyph pictures on disk | 18 MB | 57 MB | 63 MB |
+| index on disk | 3.6 MB | 11.1 MB | 13.0 MB |
+| loading, once | 30 ms | 98 ms | 107 ms |
 
 - **Time:** 27 ms for the search on a median page that asks (70 % of the pages of
   the fresh sample do), 65 ms for the slowest 5 %. With the reading, 7 % more CPU

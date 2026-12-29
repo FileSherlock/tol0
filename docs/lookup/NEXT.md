@@ -19,68 +19,63 @@ bars ([what it brought](REPORT.md#short-quote-bars)), signs in plain sight at a 
 ([what was wrong](REPORT.md#signs-at-a-bar)) and the browser's missing-picture icon
 ([what it brought](REPORT.md#the-missing-picture-icon)). Coloured ink that the cleanup takes off beside a line is read or marked
 ([what was wrong](REPORT.md#coloured-ink-beside-a-line)). The app has all of it since 28 December: it hands the reader
-the page's own colours, and measures nothing from a letter with fewer than three open pixels.
+the page's own colours, and measures nothing from a letter with fewer than three open pixels. Then gray, blue and small text
+([what it brought](REPORT.md#gray-pale-and-small-text)), on this branch only: the app does not have that.
 
 **Open: what comes next is the user's choice.** The counts for it are below.
 
 ## Where it stands
 
-Documents whose main font is `times16`. "At the start" is before links and bars. The last sample was read only
-with the finished code.
+Documents whose main font is `times16`. "At the start" is before links and bars. The last sample (seed 11411) was read only
+by the code before gray text and by the finished code.
 
-| | first sample | second | third | last (seed 10303) |
-|---|---:|---:|---:|---:|
-| documents | 866 | 871 | 426 | 852 |
-| certified in full, at the start | 378 | 378 | 190 | |
-| … with links and bars | 582 | 584 | 281 | 575 |
-| … with short quote bars | 610 | 606 | 295 | |
-| … with signs at a bar read or marked | 605 | 597 | 290 | |
-| … with the icon masked | 622 | 613 | 299 | 608 |
-| … with coloured ink beside a line read or marked, now | 621 | 612 | 299 | 607 |
-| every row read, some line not certified | 96 | 109 | 56 | 107 |
-| some row open | 145 | 148 | 70 | 139 |
-| nothing certified | 4 | 2 | 1 | 0 |
+| | first sample | second | third | seed 10303 | seed 11411 |
+|---|---:|---:|---:|---:|---:|
+| documents | 866 | 871 | 426 | 852 | 868 |
+| certified in full, at the start | 378 | 378 | 190 | | |
+| … with links and bars | 582 | 584 | 281 | 575 | |
+| … with short quote bars | 610 | 606 | 295 | | |
+| … with signs at a bar read or marked | 605 | 597 | 290 | | |
+| … with the icon masked | 622 | 613 | 299 | 608 | |
+| … with coloured ink beside a line read or marked | 621 | 612 | 299 | 607 | 593 |
+| … with gray, pale and small text, now | 650 | 654 | 319 | 650 | 632 |
 
-In the first sample 245 are short of certified, 90 of them by one line and 33 by two.
+In the first four samples 741 are short of certified, 320 of them by one line and 119 by two.
 
 ## What stops them
 
-The documents of the first sample with one or two open lines, sorted by the same simple rules
-as before (121 documents, 154 lines). Counted before the last step, which opened one document more (an emoji). Take single
-counts as approximate.
+The documents of the first four samples with one or two open lines (439 documents), sorted by simple rules. Take single counts as approximate.
 
-| what is open | lines | documents | held back by this alone |
-|---|---:|---:|---:|
-| black text, no bar | 38 | 34 | 29 |
-| line with a redaction bar | 34 | 30 | 21 |
-| row of text with no reading | 33 | 31 | 23 |
-| scrap up to 6 px high | 20 | 17 | 13 |
-| underlined link | 18 | 17 | 12 |
-| coloured text, no underline | 11 | 9 | 6 |
+| what is open | documents | held back by this alone |
+|---|---:|---:|
+| black text, no bar | 130 | 101 |
+| line with a redaction bar | 124 | 93 |
+| row of text with no reading | 100 | 74 |
+| link | 72 | 60 |
+| coloured text, no link | 21 | 17 |
+| gray or coloured text the second look reads in part | 23 | 19 |
+| row of colour with no reading | 19 | 11 |
 
-The black text, looked at line by line:
+An earlier count of the black text, line by line and in the first sample only: `®` in "BlackBerry®" 10 lines and `å` in "från" 3 (both left out), emoji 7,
+others 18: `th` set high, Cyrillic, a single dot or dash, letters at a bar.
 
-| | lines | documents | held back by this alone |
-|---|---:|---:|---:|
-| `®`, in "BlackBerry®" (left out) | 10 | 8 | 7 |
-| `å`, in "från" (left out) | 3 | 3 | 3 |
-| emoji | 7 | 6 | 6 |
-| others: `th` set high, Cyrillic, a single dot or dash, letters at a bar | 18 | | |
-
-The rows with no reading and the scraps were sorted by another session with ChatGPT Astra
-(`tol0-rust/prototype/astra/README.md` on this machine). Of its 75 rows 27 are closed now. Most of the open ones are readable
-text, gray, blue or small.
+The rows with no reading are now other fonts, icons that stand on each other, `Couldn't load plugin.` in a bold gray, and rows cut by a bar.
 
 ## Suggestions, in this order
 
-1. **Gray, blue and small text** in rows with no reading: the largest group left.
-2. **Lines with a bar.** The largest causes: a `(` or `<` of a link with a stub of its underline between it and the bar, a `"` in a
+1. **Lines with a bar.** The largest causes: a `(` or `<` of a link with a stub of its underline between it and the bar, a `"` in a
    font the page's pool lacks, and the step where two bars of different width meet, which is no text.
+2. **Missing fonts** (Garamond, Trebuchet, Comic Sans): left out of the last step on purpose.
 3. **Emoji.** Whether a line with one may count as certified is a question of what "certified" should
    mean, and so the user's.
 
 ## Noticed, not fixed
 
+- **A rule at a line's edge can void its letters.** They are taken for struck out, dropped without a word, and the line is certified: `Subjec` for `Subject:` in
+  EFTA00675020, a document certified in full. A wrong certificate, older than this branch's last step. Seven such lines in the four samples (also EFTA00351836 p2, EFTA00163638 p3,
+  EFTA01116190, EFTA00420348, EFTA00080552, EFTA00696738), beside one real strike (EFTA00873585).
+- **Text on a light gray panel** (Google Calendar, some 11 documents) needs a paper colour of its own in the masks and the ramps.
+- A blue digit of which a bar leaves one pixel column is not noted on its line (EFTA00954345 p1, `Phone:`).
 - **Bullets are taken for dust.** The cleanup masks a 3 × 3 `•` some 14 px left of the text, and the line is certified
   without it: 15 lines in 3 documents of the third sample (EFTA00301097 p2, baselines 644 to 698). None of the three documents is
   certified in full.
@@ -111,7 +106,7 @@ other, with specks or gray around them. No font size will read them exactly. The
 - **Must not happen:** a certified line lost, or a letter of one changed. Look at every case.
 - **The rule is exactness.** What is left over must be explained by how the page was drawn,
   not allowed.
-- **Fair sample:** seeds 5077, 6113, 7919, 8111, 9241 and 10303 have all been looked at now. Tune on them, then
+- **Fair sample:** seeds 5077, 6113, 7919, 8111, 9241, 10303 and 11411 have all been looked at now. Tune on them, then
   confirm on a new seed that leaves out all earlier runs (`--except`).
 - **The engine is shared** with the bulk reader and the app. Run the gate, look at every
   transcript that changes before touching a reference. Recto gets a change by a sync, when
@@ -124,4 +119,5 @@ node tools/lookup/runs-diff.mjs <D of the code before> <D of the code after>
 
 The runs behind this page are in `bulk-out/` on this machine: `links-…` (links and bars), `quote-…` (short quote bars, seeds 8111
 `-new-` and 9241 `-last-` as well), `sign-…` (signs at a bar), `icon-…` (the icon), `final-new-before` and `-after` (seed 10303) and
-`lost-known`, `-fresh`, `-third`, `-new` (the finished code on all four, put together from the runs before and the 1,990 documents read again).
+`lost-known`, `-fresh`, `-third`, `-new` (the code before gray text on all four, put together from the runs before and the 1,990 documents read again).
+`gray-final3` is the finished code on the 2,561 documents of the four samples it could change, `gray-new-before` and `-after3` are seed 11411.
