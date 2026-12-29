@@ -392,7 +392,7 @@ documents, always in headings.
 - *Six lines* that a version in between certified are open in the finished one: `Chair, Trusts & Estates Group` (EFTA01031718 p2), `EXPLORE THIS PROJECT` twice (EFTA01136829 p2),
   `WORRY FREE SHOPPING` and `Tax` (EFTA00563825 p1), a fax number (EFTA01182998 p68). They were right, and are missed.
 - *A word of one or two letters* whose gray no other text on the page proves stays open, as the rule wants.
-- *The app does not have it.* Recto reads without the lookup. With a sync it would get step 0, the underlined blank and [the account](#the-account-of-all-ink), and its ladder would see the open rows of step 0.
+- *The app does not have it.* Recto reads without the lookup. Since 29 December it has step 0, the underlined blank and [the account](#the-account-of-all-ink).
 
 ### Corrected: signs that had been taken for dust
 

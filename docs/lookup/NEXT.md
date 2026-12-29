@@ -21,7 +21,7 @@ bars ([what it brought](REPORT.md#short-quote-bars)), signs in plain sight at a 
 ([what was wrong](REPORT.md#coloured-ink-beside-a-line)). The app has all of it since 28 December: it hands the reader
 the page's own colours, and measures nothing from a letter with fewer than three open pixels. Then gray, blue and small text
 ([what it brought](REPORT.md#gray-pale-and-small-text)), and the account of all ink, on which every certificate now stands
-([what it found](REPORT.md#the-account-of-all-ink)). Both are on this branch only: the app has neither.
+([what it found](REPORT.md#the-account-of-all-ink)). Merged to master on 29 December. The app has the account since then, and not the gray text: it reads without the lookup.
 
 **Open: what comes next is the user's choice.** The counts for it are below.
 
@@ -71,15 +71,19 @@ The rows with no reading are now other fonts, icons that stand on each other, `C
 3. **Emoji.** Whether a line with one may count as certified is a question of what "certified" should
    mean, and so the user's.
 
-## When Recto is synced
+## Recto
 
-The app has neither gray text nor the account. Two patches from the other session's third review have to go with the engine, both in
-`~/code/tol0-rust/prototype/gray/check/round3/recto/`:
+Synced on 29 December 2026 (Recto `6c13654`, engine of `0ad3e8a`): rows of dashes and underscores are read there, and the account of all ink runs. With it went two changes in Recto's own files:
 
-- `shown.diff` hands the reader the colours of a page with more than 256 of them. Without it the account does not run on such a page, and nothing says so.
-- `box-rules.diff` keeps a photograph or a logo, an open row now, from deciding how tall a line of text is, and with it which black bars count as redactions.
+- the reader gets the colours a page is shown in (`shown`) also where it has more than 256 of them. Without it the account does not run on such a page, and nothing says so;
+- an open row more than twice as tall as the page's lines, a photograph or a logo, has no say in how tall a line of text is, and with it which black bars count as redactions (`box-rules.js`).
 
-`round3/fewer-open-rows.diff` is optional: crumbs up to three rows of pixels apart become one open row. It takes six empty rows from the gate's `fbimemo` and changes no text.
+Read the app's way on 118 documents, 2,598 → 2,603 lines are certified with nothing left over: 15 rows are new, two are open that lacked a sign in plain sight. CPU time +14 %.
+
+Not done, both optional and in `~/code/tol0-rust/prototype/gray/check/round3/`:
+
+- `fewer-open-rows.diff`: crumbs up to three rows of pixels apart become one open row, so small print on a gray panel is marked less often. It takes six empty rows from the gate's `fbimemo` and changes no text.
+- `review3.json`, `app-3`: on a line the account opens, the exact stretches could still be measured from (`unsaid` says where the ink stands). One page of 171 with bars gains by it.
 
 ## Noticed, not fixed
 
