@@ -307,6 +307,21 @@ test('a blank is read with the line it stands on: after its label, under a capti
   }
 });
 
+test('of two cells, one a few pixels higher or lower, none is certified without a sign the other has the □ of', async () => {
+  // the quotes of a cell hang where a comma of the higher one would, a blank lies under its own baseline and on the letters of the lower
+  // one: `so` was certified for `"so"`, `its` for `it's` and `Name:` without its blank, each beside a line that was open for it
+  let open = 0;
+  for (const font of [ROMAN, 'nimbusromlin768', 'dejavuserif786']) for (const text of ['"so"', "it's", 'Name: ______']) for (const other of ['Price paid', 'Total']) for (let dy = -13; dy <= 13; dy++) {
+    const at = text.length > 4 ? 124 : 60, { page: p } = draw([{ font, text, x: 24, y: 40 }, { font, text: other, x: at, y: 40 + dy }], { w: 300, h: 90 }), { lines } = await Engine.readPage(p, [freeSet(font)], { tol: 0 }), det = Engine.detectObjects(p);
+    const out = Engine.withAccount(p, Engine.withWiped(lines, Engine.wipedRows(p, det, lines)), det.objects).filter(L => L.set);
+    for (const [s, from, to] of [[text, 0, at - 2], [other, at - 2, 300]]) {
+      const own = out.filter(L => L.glyphs.some(g => g.pen >= from && g.pen < to)), read = own.flatMap(L => L.glyphs.filter(g => g.pen >= from && g.pen < to).map(g => g.ch)).sort().join('');
+      if (own.some(L => !L.clean)) open++; else if (own.length) assert.strictEqual(read, [...s.replace(/ /g, '')].sort().join(''), `${font}, ${text} beside ${other}, ${dy} px`);
+    }
+  }
+  assert.ok(open > 0 && open < 260, `${open} of 972 cells open`);      // (241; none of them for a cell that was certified and whole)
+});
+
 test('the underscores of a file name are not a second line', { skip: have.has('times16') && have.has('timesbd16') ? false : 'sets times16 and timesbd16 not in the bundle' }, async () => {
   // behind a bold label `Je_Travel_Instructions.docx` came out whole, and `_          _` once more, certified (EFTA00405023 p1 y156)
   for (const x of [30, 45.25]) {

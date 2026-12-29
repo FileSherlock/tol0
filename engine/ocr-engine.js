@@ -4293,7 +4293,12 @@
         if (px.length < 3) continue;
         const ys = px.map(k => k & 0xffff), em = M.set.sizePx;
         const edge = ys.every(y => y === y0) && objects.some(o => o.type === 'box' && x1 >= o.x0 - 2 && x0 < o.x1 + 2 && y0 >= o.y0 - 2 && y0 < o.y1 + 2);      // (a bar's soft edge)
-        const its = L => { const e = L.glyphs[L.glyphs.length - 1], d = M.baseline - L.baseline; return !edge && Math.abs(d) >= 0.6 * L.set.sizePx && x1 >= L.glyphs[0].pen - 12 && x0 <= e.pen + e.adv + 12 && (d > 0 ? y0 < L.baseline && y0 < M.baseline - 0.75 * em : y0 >= M.baseline + 0.25 * em); };
+        // (an underscore begins under the baseline of the upper row, and the quotes of `"so"` hang where a comma of the upper row would: then
+        // it may be either's, and both are open. Rows closer than that are cells side by side: there it is the line's it stands closer to)
+        const gap = L => { let g = 99; for (const q of L.glyphs) g = Math.min(g, Math.max(0, q.pen - x1 - 1, x0 - q.pen - q.adv)); return g; };
+        // (what lies flat under its own letters is an underline: `(o)` in a link, EFTA00460542 p1. A blank has none above it)
+        const flat = L => y0 >= L.baseline && ys.every(y => y <= y0 + 1) && L.glyphs.some(g => Math.min(g.pen + g.adv, x1 + 1) - Math.max(g.pen, x0) > (x1 - x0 + 1) / 3);
+        const its = L => { const d = M.baseline - L.baseline, far = edge || flat(L) ? 99 : gap(L); return far <= 12 && (Math.abs(d) < 0.6 * L.set.sizePx ? far < gap(M) : d > 0 ? y0 < L.baseline + 0.2 * L.set.sizePx && y0 < M.baseline - 0.6 * em : y0 >= M.baseline - 0.2 * em); };
         for (const L of lines) if (L !== M && L.set && L.clean && L.glyphs.length && Math.abs(L.baseline - M.baseline) < 2 * Math.max(em, L.set.sizePx) && onRows(L, ys) && (inside(L, x0, x1) || its(L)) && !reads(L, px, x0, x1)) open(L, x0, px.length / 2);
       }
     }
@@ -4301,10 +4306,10 @@
     // 10 px apart). So its lower half counts by itself: what stands there in a □, right beside a letter, is this line's
     const boxed = []; for (const M of lines) if (M.set && M.failPix) for (const c of M.fails) for (const k of M.failPix.get(c) ?? []) if (page.gray[(k & 0xffff) * page.w + (k >> 16)] < 160) boxed.push([k, M]);
     if (boxed.length) for (const L of lines) if (L.set && L.clean && L.glyphs.length) {
-      const y0 = L.baseline - 0.45 * L.set.sizePx, near = boxed.filter(([k, M]) => M !== L && (k & 0xffff) >= y0 && (k & 0xffff) < L.baseline).map(([k]) => k); if (near.length < 3) continue;
+      const y0 = L.baseline - 0.75 * L.set.sizePx, near = boxed.filter(([k, M]) => M !== L && (k & 0xffff) >= y0 && (k & 0xffff) < L.baseline).map(([k]) => k); if (near.length < 2) continue;
       for (let n = 0; n <= L.glyphs.length; n++) {
         const p = L.glyphs[n - 1], g = L.glyphs[n], from = p ? Math.ceil(p.pen + p.adv) : Math.floor(g.pen) - 4, to = g ? Math.floor(g.pen) : from + 4;
-        const px = near.filter(k => { const x = k >> 16; return x >= from && x < to && (!p || !g || x < from + 8 || x >= to - 8); }); if (px.length < 3) continue;
+        const px = near.filter(k => { const x = k >> 16; return x >= from && x < to && (!p || !g || x < from + 8 || x >= to - 8); }); if (px.length < (p && g ? 2 : 3)) continue;
         const x0 = Math.min(...px.map(k => k >> 16)), x1 = Math.max(...px.map(k => k >> 16)); if (!reads(L, px, x0, x1)) { open(L, x0, px.length); break; }
       }
     }
@@ -4326,14 +4331,14 @@
       // darkest colour. But in 63 of 551 sets a full stop is one dark pixel with next to nothing round it, so among a line's letters one is enough
       if (q.ink < 0.25) continue;
       if (q.ink * 255 < 1.25 * q.dark && !lines.some(L => L.set && L.glyphs.length && q.y1 < L.baseline && q.y0 >= L.baseline - 0.8 * L.set.sizePx && q.x1 >= L.glyphs[0].pen - 12 && q.x0 <= L.glyphs[L.glyphs.length - 1].pen + L.glyphs[L.glyphs.length - 1].adv + 12)) continue;
-      if (lines.some(L => !L.set && !L.fragOnly && q.y1 >= L.top && q.y0 < L.bot)) {      // (an unread row says it, but not for a line whose letters stand round it)
-        const L = lines.find(L => L.set && L.clean && onRows(L, [q.y0, q.y1]) && L.glyphs.length > 1 && q.x0 >= L.glyphs[0].pen && q.x1 <= L.glyphs[L.glyphs.length - 1].pen); if (L && !q.tip && !L.frags?.some(f => f >= q.x0 - 4 && f <= q.x1 + 4)) open(L, q.x0, q.ink);
-        continue;
-      }
       const tall = q.y1 - q.y0 + 1, up = L => Math.ceil(0.8 * L.set.sizePx), down = L => Math.ceil(0.25 * L.set.sizePx);
       const over = L => Math.min(q.y1 + 1, L.baseline + down(L)) - Math.max(q.y0, L.baseline - up(L));
       // an underline shorter than a line, under letters: `1-` before a bar. (An underscore has none above it)
       const under = L => tall <= 2 && q.y0 >= L.baseline && (q.at || q.x1 - q.x0 >= 3) && L.glyphs.some(g => Math.min(g.pen + g.adv, q.x1 + 1) - Math.max(g.pen, q.x0) > (q.x1 - q.x0 + 1) / 3);
+      if (lines.some(L => !L.set && !L.fragOnly && q.y1 >= L.top && q.y0 < L.bot)) {      // (an unread row says it, but not for a line whose letters stand round it or right beside it)
+        const L = lines.find(L => L.set && L.clean && onRows(L, [q.y0, q.y1]) && L.glyphs.length > 1 && q.x1 >= L.glyphs[0].pen - 8 && q.x0 <= L.glyphs[L.glyphs.length - 1].pen + L.glyphs[L.glyphs.length - 1].adv + 8); if (L && !under(L) && !q.tip && !L.frags?.some(f => f >= q.x0 - 4 && f <= q.x1 + 4)) open(L, q.x0, q.ink);
+        continue;
+      }
       // (as with colour taken off: more than 30 px from its letters it is another column's, `Baggage` in red beside a black `1PC`)
       const beside = L => q.x1 >= L.glyphs[0].pen - 30 && q.x0 <= L.glyphs[L.glyphs.length - 1].pen + L.glyphs[L.glyphs.length - 1].adv + 30;
       // (of two cells on one row it is the nearer one's: from its letters, not from where it starts)
@@ -4342,7 +4347,8 @@
       if (on && (under(on) || on.frags?.some(f => f >= q.x0 - (q.at ? 8 : 4) && f <= q.x1 + 4))) continue;
       if (q.tip) { if (near[0]) near[0].frags = [...near[0].frags ?? [], q.x0].sort((a, b) => a - b); continue; }
       // (between two cells it may be either's, `$      300` stands nearer to the cell before it: both are open then, unless it is close by one)
-      if (on) { for (const L of near) if (L === on || (away(on) > 2 && beside(L) && over(L) >= 0.6 * tall && !L.frags?.some(f => f >= q.x0 - 4 && f <= q.x1 + 4))) open(L, q.x0, q.ink); continue; }
+      // (and on the rows of two lines, one under the other, it is both's: the blank after `Name:`, over the letters of the next row)
+      if (on) { for (const L of near) if (L === on || ((away(on) > 2 || (away(L) <= 8 && Math.abs(L.baseline - on.baseline) >= 3)) && beside(L) && over(L) >= 0.6 * tall && !L.frags?.some(f => f >= q.x0 - 4 && f <= q.x1 + 4))) open(L, q.x0, q.ink); continue; }
       // (a crumb of what a □ stands for already is no row of its own: the pale rim of a seal)
       if (lines.some(L => L.set && L.failPix && L.fails.some(c => (L.failPix.get(c) ?? []).some(k => { const x = k >> 16, y = k & 0xffff; return x >= q.x0 - 8 && x <= q.x1 + 8 && y >= q.y0 - 8 && y <= q.y1 + 8; })))) continue;
       const r = rows.find(r => q.y0 <= r.bot && q.y1 >= r.top - 1);

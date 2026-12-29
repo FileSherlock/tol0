@@ -2310,6 +2310,8 @@ test('withAccount: of two tight rows the one whose rows a sign stands on lacks i
   assert.deepStrictEqual(pair(block(34, 28)), [false, [34]], 'on the baseline of the upper row');
   assert.deepStrictEqual(pair(block(34, 28, 2, 4)), [false, [34]], 'a comma, which hangs below it');
   assert.deepStrictEqual(pair(block(34, 32, 2, 3)), [true, null], 'on the rows of the lower one');
+  assert.deepStrictEqual(pair(block(34, 31, 8, 2)), [false, [34]], 'a blank, two rows under it: `Name: ______`');
+  assert.deepStrictEqual(pair(block(21, 31, 9, 1)), [true, null], 'an underline of its own letters');
   assert.deepStrictEqual(pair(block(60, 28)), [true, null], 'far behind its end: another column\'s');
   assert.deepStrictEqual(pair(block(26, 25, 3, 5)), [true, null], 'ink its own letters cover');
   assert.deepStrictEqual(pair(block(36, 29, 4, 1), [{ type: 'box', x0: 35, x1: 90, y0: 30, y1: 50 }]), [true, null], 'the soft edge of a bar over the lower row');

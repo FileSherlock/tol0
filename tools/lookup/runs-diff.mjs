@@ -48,7 +48,7 @@ table(`documents whose main font is ${font}`, ours); table('all documents', all)
 console.log('\nlines:', JSON.stringify(n), `\ncertified with the palette step redrawn: ${leaned.lines} lines, ${leaned.pixels} pixels`);
 console.log(`certified documents that no longer are: ${fell.length}`, fell.slice(0, 20).join(' '));
 console.log(`certified lines that are certified with more letters: ${fuller.length}`);
-for (const c of fuller.slice(0, show)) console.log(`  ${c.k} p${c.pno} row ${c.row}  ${JSON.stringify(c.was.text)} → ${JSON.stringify(c.now.text)}`);
+for (const c of fuller.slice(0, show)) console.log(`  ${c.k} p${c.pno} row ${c.row}  ${JSON.stringify(c.was.text)} → ${c.now ? JSON.stringify(c.now.text) : "in another line of its row"}`);
 console.log(`certified lines gone or changed: ${lost.length}`, JSON.stringify(Object.fromEntries([...new Set(lost.map(c => c.kind))].map(k => [k, lost.filter(c => c.kind === k).length]))));
 // (lines gone and other letters first; a changed space or font is counted, and listed only if there is room)
 const rank = c => ['lost', 'letters'].indexOf(c.kind) >>> 0; lost.sort((a, b) => rank(a) - rank(b));
