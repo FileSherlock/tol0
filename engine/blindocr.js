@@ -489,7 +489,7 @@
           // labelled ±1 read if it completes the page without losing ink.
           if (fails && fails * 200 <= glyphs) {
             const retry = await run({ ...pass, tol: 1 }, true);
-            if (!retry.fails && retry.glyphs >= glyphs && retry.res.lines.every(l => l.clean || l.wiped))
+            if (!retry.fails && retry.glyphs >= glyphs && retry.res.lines.every(l => l.clean || l.wiped || (l.unsaid && (!l.set || (!l.fails.length && l.residual === l.unsaidInk)))))
               return { res: retry.res, pass: retry.pass };
           }
           return { res: r, pass };

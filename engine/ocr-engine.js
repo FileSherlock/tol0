@@ -266,15 +266,21 @@
     // pixel, and 119 of 3,619 certified documents lacked such a row with not a word (2026-12-29). A drawn line holds its
     // colour for 16 px somewhere; theirs changes every few. And they stand on paper, a sign high: the dark rows of a
     // photograph or of bold letters stay what they were
-    // (nor is a dotted line a row of signs: dots of one or two pixels, all of one byte)
+    // (nor is a dotted line a row of signs: dots of one or two pixels, all of one byte. Between two signs next to no ink is left: 0.62 of the
+    // darkest pixel's at most, for `-=*~+` in every set. A run paler nowhere is a stroke, typed only if it has seams, below)
+    const signRows = [];
     const signsInARow = (y, x0, x1) => {
-      const off = y * w; let dots = true;
+      const off = y * w; let dots = true, mn = 255, mx = 0;
       for (let x = x0, n = 0; x < x1 && dots; x++) { const v = gray[off + x]; if (v >= 160) n = 0; else if (v !== gray[off + x0] || ++n > 2) dots = false; }
       if (dots) return false;
+      for (let x = x0 + 1; x < x1 - 1; x++) { const v = gray[off + x]; if (v < mn) mn = v; if (v > mx) mx = v; }
+      if (255 - mx > 0.64 * (255 - mn)) return false;
       for (let x = x0, from = x0; x < x1; x++) { if (Math.abs(gray[off + x] - gray[off + from]) > 6) from = x; if (x - from >= 15) return false; }
       const paper = r => { if (r < 0 || r >= h) return true; for (let x = x0, i = r * w + x0; x < x1; x++, i++) if (gray[i] !== 255) return false; return true; };
       let up = 0, down = 0; while (up <= 6 && !paper(y - 1 - up)) up++; while (up + down <= 8 && !paper(y + 1 + down)) down++;
-      return up <= 6 && up + down <= 8;
+      if (up > 6 || up + down > 8) return false;
+      const gaps = []; for (let x = x0 + 1; x < x1 - 1; x++) if (255 - gray[off + x] <= 0.64 * (255 - mn)) { const e = x; while (x < x1 - 1 && 255 - gray[off + x] <= 0.64 * (255 - mn)) x++; gaps.push((e + x - 1) / 2); }
+      if (evenSteps(gaps, x0, x1)) signRows.push({ y, a: x0, b: x1 }); return true;
     };
     const whiteCol = (x, y) => {                          // one white pixel, column machines only
       if (vdS[x] >= 0 && ++vdGap[x] > 1) {
@@ -356,6 +362,25 @@
           }
         }
       }
+    }
+    // Typed underscores are a stroke too (typedStroke), one to three rows high on paper; a comma's tail or the foot of a `/` may stand over
+    // its end. In Times on a mail's left margin its rows are 51 and 115 of 255: the pale one was a rule and its margin took the
+    // other, 36 rows on 24 certified documents. So each row of a stroke is asked, and beside a row of signs a pale one is its soft edge
+    if (rows.length) {
+      const paper = (r, x0, x1) => { if (r < 0 || r >= h) return true; for (let i = r * w + x0; i < r * w + x1; i++) if (gray[i] !== 255) return false; return true; };
+      const signs = [...signRows], asked = new Set();
+      for (const r of rows) {
+        const mid = (r.x0 + r.x1) >> 1; let top = r.y, bot = r.y + 1; while (r.y - top < 3 && top > 0 && gray[(top - 1) * w + mid] < 255) top--; while (bot - top < 4 && bot < h && gray[bot * w + mid] < 255) bot++;
+        for (let y = top; bot - top < 4 && y < bot; y++) {
+          const off = y * w; let a = mid, b = mid + 1; if (gray[off + mid] > 243) continue;
+          while (a > 0 && gray[off + a - 1] < 255) a--; while (b < w && gray[off + b] < 255) b++;
+          if (asked.has(off + a)) continue; asked.add(off + a);
+          const s = typedStroke(gray, w, y, a, b); let up = 0, down = 0; if (!s) continue;
+          while (up < 3 && !paper(y - 1 - up, s.a + 4, s.b - 4)) up++; while (up + down < 3 && !paper(y + 1 + down, s.a + 4, s.b - 4)) down++;
+          if (up + down < 3) signs.push({ y, a: s.a, b: s.b });
+        }
+      }
+      if (signs.length) { const left = rows.filter(r => !signs.some(s => Math.abs(s.y - r.y) <= 2 && Math.min(s.b, r.x1) - Math.max(s.a, r.x0) > 0.8 * (r.x1 - r.x0))); rows.length = 0; for (const r of left) rows.push(r); }
     }
     rows.sort((a, b) => a.y - b.y || a.x0 - b.x0);
     const objects = [];
@@ -4034,8 +4059,11 @@
   }
   /** the open rows wiped colour leaves beside the lines read: unread lines, `wiped` */
   function wipedRows(page, det, lines) {
-    const rows = [];
-    for (const p of page.lost ? wipedPieces(page, det) : []) {
+    const rows = [], pieces = page.lost ? wipedPieces(page, det) : [], has = new Set();
+    // (what the letters of a line cover it has, the tail of a `g` under its baseline too: a line of the second look got its wiped ink back)
+    if (pieces.length) for (const L of lines) if (L.set) for (const q of L.glyphs) { const g = rasterOf(L.set, L.phy, q); if (g) for (let k = 0; k < g.inkC.length; k++) has.add((L.baseline + g.dy + g.inkR[k]) * page.w + Math.floor(q.pen) + g.dx + g.inkC[k]); }
+    for (const p of pieces) {
+      if (p.px.every(i => has.has(i))) continue;
       // on a line's own rows and near its letters scanLine has counted it; an unread row says it is open
       if (lines.some(L => (L.set && L.glyphs.length ? p.y1 >= L.baseline - 10 && p.y0 < L.baseline && p.x1 >= L.glyphs[0].pen - 30 && p.x0 <= L.glyphs[L.glyphs.length - 1].pen + L.glyphs[L.glyphs.length - 1].adv + 30
         : !L.fragOnly && p.y1 >= L.top && p.y0 < L.bot))) continue;
@@ -4055,6 +4083,39 @@
     return out;
   }
 
+  /**
+   * TYPED SIGNS THAT JOIN, `__________` or `————`. Where one ends and the next begins the stroke has a seam, all of them one advance
+   * apart: 8 px in Times 16, 8.9 in Arial. A seam can be two levels deep. A drawn line has one byte from end to end, or changes
+   * anywhere, not at one even step. → the part of the run [a, b) of row y that is typed, or null: what is longer than a seam cuts
+   * it (the foot of a `/`, a thicker line that goes on), and the longest part is judged. `not`: cells without a say, a letter's or a bar's
+   */
+  function typedStroke(v, w, y, a, b, not) {
+    const off = y * w, says = x => !(not && not(off + x)), count = new Map(); let m = -1, most = 0, n = 0;
+    for (let x = a + 1; x < b - 1; x++) if (says(x)) { const c = (count.get(v[off + x]) ?? 0) + 1; n++; count.set(v[off + x], c); if (c > most) { most = c; m = v[off + x]; } }
+    if (count.size < 2 || most < 0.6 * n) return null;
+    const seam = x => says(x) && Math.abs(v[off + x] - m) >= 2; let part = null, from = a, at = [];
+    const ends = (to, next) => { if (!part || to - from > part.b - part.a) part = { a: from, b: to, at }; from = next; at = []; };
+    for (let x = a + 1; x < b - 1; x++) if (seam(x)) { const e = x; while (x < b - 1 && seam(x)) x++; if (x - e > 3) ends(e, x); else at.push((e + x - 1) / 2); }
+    ends(b, b); ({ a, b, at } = part);
+    while (a < b && !says(a)) a++; while (b > a && !says(b - 1)) b--;      // (what a bar hides at an end is no seam that is missing)
+    return b - a >= 24 && evenSteps(at, a, b, not && says) ? { a, b } : null;
+  }
+  /** do these places stand at one even step, a sign's advance of 4 to 16.5 px, from end to end of [a, b)? One in three of those in sight may be missing */
+  function evenSteps(at, a, b, says) {
+    const N = at.length, d = at.slice(1).map((p, k) => p - at[k]), one = [...d].sort((p, q) => p - q)[(d.length - 1) >> 2];      // (a low one: where each third seam is too faint to see, half the distances are two steps)
+    if (N < 2 || one < 4 || one > 16.5) return false;
+    // counted from each to the next, or the count is one off at the end of a long row whose advance is no whole number
+    // (and across what a bar hides by the mean of the single steps: 33 of them by a step of 7 instead of 7.1 are one off)
+    const single = d.filter(g => g < 1.5 * one), mean = single.reduce((p, q) => p + q, 0) / single.length;
+    const k = [0]; for (const g of d) k.push(k[k.length - 1] + Math.max(1, Math.round(g / (g > 3 * one ? mean : one))));
+    const mk = k.reduce((p, q) => p + q, 0) / N, ma = at.reduce((p, q) => p + q, 0) / N; let sxy = 0, sxx = 0;
+    for (let i = 0; i < N; i++) { sxy += (k[i] - mk) * (at[i] - ma); sxx += (k[i] - mk) ** 2; }
+    const step = sxy / sxx, head = at[0] - a, tail = b - at[N - 1]; let seen = k[N - 1] + 1;
+    if (says) for (let j = 0; j <= k[N - 1]; j++) { const x = ma + (j - mk) * step; if (!k.includes(j) && !(says(Math.floor(x)) && says(Math.ceil(x)))) seen--; }
+    if (N < 0.6 * seen || head > 2.5 * step || tail > 2.5 * step || at.some((p, i) => Math.abs(p - ma - (k[i] - mk) * step) > 1.25)) return false;
+    return N > 2 || (Math.abs(head - step) <= 1.5 && Math.abs(tail - step) <= 1.5);      // (two of them: three signs, and the ends stand on the same steps)
+  }
+
   // ---- the account of a page's ink (docs/LAWS.md §18) ----
   // A certificate rested on the cleanup: what detectObjects masks is gone without a word, and commas, rows of dashes and whole
   // names went that way. So the last step of a page asks neither its mask nor its boxes, only the page's own colours and the
@@ -4066,7 +4127,7 @@
    *   a letter of the lines covers it, or a □ of theirs stands for it;
    *   it lies in a block of one colour, 5 x 5 px or more: a bar, a panel;
    *   it lies on an unbroken line of one colour, 16 px or longer, which letters and blocks may cross: an underline, a
-   *     frame. A row of hyphens is none, its colour changes every few pixels. With its soft ends and corners, the seams of
+   *     frame. A row of hyphens is none, its colour changes every few pixels, nor are underscores that join (typedStroke). With its soft ends and corners, the seams of
    *     its pieces, and the bits that stand between two descenders: an underline leaves some paper round each;
    *   it lies within 2 px of a block: the soft edge, and the tips of what the bar hides, which prove nothing (§8).
    *     tip: a piece that hangs on a block and reaches no more than 4 px over it or 6 under it, the tails of a hidden `g` and `y`,
@@ -4115,7 +4176,15 @@
     // lines, across and down
     const ends = [];
     const walk = (start, step, len, across) => {
-      const found = []; let bits = null;
+      const found = []; let bits = null, strokeTo = -1;
+      // (typed signs that join are none: over a bar they are not read, and have to be said. Asked of the whole stroke, for a seam can be
+      // more than 24 levels deep; what is a letter's, a bar's or lies on a bar's edge has no say)
+      const typed = (a, last) => {
+        if (step !== 1) return false;
+        let p = a, q = last + 1; while (p > 0 && ink[start + p - 1] > FAINT) p--; while (q < len && ink[start + q] > FAINT) q++;
+        const s = typedStroke(ink, w, start / w, p, q, i => by[i] === 1 || by[i] === 2 || (i >= w && by[i - w] === 2) || (i < N - w && by[i + w] === 2));
+        strokeTo = q; return !!s && Math.min(s.b, last + 1) - Math.max(s.a, a) > 0.8 * (last + 1 - a);
+      };
       // (a bit is soft where it is short: no thicker than the line then)
       const thin = q => { for (let k = q[0]; k <= q[1]; k++) for (const d of [across, -across]) { const j = start + k * step + d; if (j >= 0 && j < N && ink[j] > FAINT && by[j] !== 1 && by[j] !== 3) return false; } return true; };
       for (let a = 0; a < len;) {
@@ -4125,6 +4194,7 @@
         for (; b < len; b++) { const i = start + b * step; if (by[i] === 1 || by[i] === 2) continue; if (ink[i] <= FAINT || !(alike(col[i], col[start + last * step]) || alike(col[i], col[s]))) break; own++; last = b; }
         // (a dotted line: single pixels of one colour with one pixel of paper between. White paper has colour 0 here, as black has)
         if (last === a) for (let k = a + 2; k < len && ink[start + k * step] > FAINT && col[start + k * step] === col[s] && ink[start + (k - 1) * step] <= FAINT; k += 2) { last = k; own += 2; }
+        if (last - a >= 15 && typed(a, last)) { a = strokeTo; continue; }
         if (last - a >= 15 && own >= 8) found.push([a, last, s]); else (bits ??= []).push([a, last, s, own]);
         a = last + 1;
       }
@@ -4152,7 +4222,8 @@
     // under two bars: there only what goes on up or down in its own colour is the soft edge of one. (In a narrower one stands
     // no sign, only a slice of what both hide)
     // (A block explains what is no darker than itself: a bar its edge and what it hides, a yellow panel no letter on it)
-    const covers = (i, j) => ink[j] <= ink[i] + 24;
+    // (in each channel: `ink` is that of the darkest one, and pure yellow has as much of it as black)
+    const covers = (i, j) => (col[j] >> 16) >= (col[i] >> 16) - 24 && (col[j] >> 8 & 255) >= (col[i] >> 8 & 255) - 24 && (col[j] & 255) >= (col[i] & 255) - 24;
     const between = (j, u) => {
       let l = 1, r = 1; while (l < 9 && u - l >= 0 && !block[j - l]) l++; while (l + r < 10 && u + r < w && !block[j + r]) r++;
       if (l + r > 9 || l + r < 5 || l < 2 || r < 2 || u - l < 0 || u + r >= w) return false;      // (the row beside a block is its edge)
@@ -4265,10 +4336,13 @@
       const under = L => tall <= 2 && q.y0 >= L.baseline && (q.at || q.x1 - q.x0 >= 3) && L.glyphs.some(g => Math.min(g.pen + g.adv, q.x1 + 1) - Math.max(g.pen, q.x0) > (q.x1 - q.x0 + 1) / 3);
       // (as with colour taken off: more than 30 px from its letters it is another column's, `Baggage` in red beside a black `1PC`)
       const beside = L => q.x1 >= L.glyphs[0].pen - 30 && q.x0 <= L.glyphs[L.glyphs.length - 1].pen + L.glyphs[L.glyphs.length - 1].adv + 30;
-      const near = lines.filter(L => L.set && L.glyphs.length && tall < 2 * L.set.sizePx && over(L) > 0).sort((a, b) => over(b) - over(a) || Math.abs(a.glyphs[0].pen - q.x0) - Math.abs(b.glyphs[0].pen - q.x0)), on = near.find(beside);
+      // (of two cells on one row it is the nearer one's: from its letters, not from where it starts)
+      const away = L => Math.max(0, L.glyphs[0].pen - q.x1, q.x0 - L.glyphs[L.glyphs.length - 1].pen - L.glyphs[L.glyphs.length - 1].adv);
+      const near = lines.filter(L => L.set && L.glyphs.length && tall < 2 * L.set.sizePx && over(L) > 0).sort((a, b) => over(b) - over(a) || away(a) - away(b)), on = near.find(beside);
       if (on && (under(on) || on.frags?.some(f => f >= q.x0 - (q.at ? 8 : 4) && f <= q.x1 + 4))) continue;
       if (q.tip) { if (near[0]) near[0].frags = [...near[0].frags ?? [], q.x0].sort((a, b) => a - b); continue; }
-      if (on) { open(on, q.x0, q.ink); continue; }
+      // (between two cells it may be either's, `$      300` stands nearer to the cell before it: both are open then, unless it is close by one)
+      if (on) { for (const L of near) if (L === on || (away(on) > 2 && beside(L) && over(L) >= 0.6 * tall && !L.frags?.some(f => f >= q.x0 - 4 && f <= q.x1 + 4))) open(L, q.x0, q.ink); continue; }
       // (a crumb of what a □ stands for already is no row of its own: the pale rim of a seal)
       if (lines.some(L => L.set && L.failPix && L.fails.some(c => (L.failPix.get(c) ?? []).some(k => { const x = k >> 16, y = k & 0xffff; return x >= q.x0 - 8 && x <= q.x1 + 8 && y >= q.y0 - 8 && y <= q.y1 + 8; })))) continue;
       const r = rows.find(r => q.y0 <= r.bot && q.y1 >= r.top - 1);

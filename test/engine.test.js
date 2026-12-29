@@ -2358,6 +2358,68 @@ test('detectObjects: a row of signs is no rule, a drawn, dotted or crossed line 
   assert.strictEqual(dots([[24, 30], [31, 38], [25, 47], [34, 55], [28, 64]]), 45, 'specks');
 });
 
+test('detectObjects: typed underscores that join are no rule, a drawn line whose bytes swing stays one', () => {
+  const W = 420, H = 60, masked = (rows, x0 = 40, n = 160) => { const p = makePage(W, H); for (const [y, f] of rows) for (let k = 0; k < n; k++) p.gray[y * W + x0 + k] = f(k); const { objects, mask } = E.detectObjects(p); return [objects.map(o => o.type), mask.reduce((m, v, i) => m + (v && p.gray[i] < 243 ? 1 : 0), 0)]; };
+  // Times 16 on a mail's left margin: a pale row over a dark one, two pixels of seam every eight (EFTA00653484 p1 y539). The pale row
+  // was a rule, and its margin took the dark one with it
+  const seam = (body, joint) => k => (k % 8 === 7 || k % 8 === 0 ? joint : body);
+  assert.deepStrictEqual(masked([[30, seam(204, 198)], [31, seam(140, 131)]]), [[], 0], 'pale over dark');
+  assert.deepStrictEqual(masked([[30, seam(204, 198)]]), [[], 0], 'the pale row alone');
+  // 13.33 px: each third seam is one level deep, 114 beside 115 (EFTA00676772 p3 y330)
+  const third = [115, 115, 115, 115, 115, 120, 115, 115, 115, 115, 115, 115, 114, 115, 115, 115, 115, 115, 92, 113];
+  assert.deepStrictEqual(masked([[30, k => third[k % 20]]], 40, 320), [[], 0], 'faint seams');
+  // the foot of a `/` over the end of the row (EFTA00211385 p1 y373)
+  assert.deepStrictEqual(masked([[29, k => (k > 154 ? 60 : 255)], [30, k => (k > 154 ? 60 : seam(204, 198)(k))], [31, seam(140, 131)]]), [[], 0], 'with a slash');
+  // a drawn separator, soft on three rows, its middle one swinging between 120 and 142 (EFTA01256069 p1 y189). And a plain pale line
+  const swing = [[29, k => 249 + k % 2], [30, k => Math.round(131 + 11 * Math.cos(2 * Math.PI * k / 2.24))], [31, k => (k ? 255 : 210)]];
+  const [types, ink] = masked(swing, 40, 320); assert.deepStrictEqual([types, ink >= 320], [['rule'], true], 'a line drawn soft');
+  assert.deepStrictEqual(masked([[30, () => 204], [31, () => 140]])[0], ['rule'], 'a line of two rows');
+});
+
+test('account: typed underscores nobody read are left, beside a bar and under it as well; a drawn line is not', () => {
+  const set = abcSet(), W = 300, H = 60, L = () => soloLine(set, [at('A', 20)], 30);
+  const left = (f, bar) => { const page = makePage(W, H); drawWord(page, set, 'A', [20], 30); for (let k = 0; k < 160; k++) { page.gray[44 * W + 40 + k] = f(k)[0]; page.gray[45 * W + 40 + k] = f(k)[1]; }
+    if (bar) fillRect(page, ...bar, 0); return E.account(page, [L()], []).reduce((n, q) => n + q.px, 0); };
+  const typed = k => (k % 8 === 7 || k % 8 === 0 ? [198, 131] : [204, 140]), drawn = () => [204, 140];
+  assert.ok(left(typed) >= 160, 'a row on its own');
+  assert.ok(left(typed, [100, 34, 150, 46]) >= 80, 'a bar over its middle: what is in sight on both sides of it');
+  assert.ok(left(typed, [30, 30, 60, 50]) >= 200, 'a bar over its start'); assert.ok(left(typed, [30, 30, 130, 50]) >= 100, 'over more than half of it');
+  // what a bar hides is no seam that is missing, and the steps are counted on across it, whole pixels or not
+  for (const step of [7.11, 8, 9.33]) for (const [x0, x1] of [[40, 160], [140, 370], [140, 640]]) {
+    const w = 800, page = makePage(w, H), at = new Set(); for (let k = 1; k * step < 690; k++) at.add(Math.floor(40 + k * step)).add(Math.ceil(39.7 + k * step));
+    for (let x = 40; x < 730; x++) { page.gray[44 * w + x] = at.has(x) ? 198 : 204; page.gray[45 * w + x] = at.has(x) ? 131 : 140; } fillRect(page, x0, 34, x1, 50, 0);
+    assert.ok(E.account(page, [], []).reduce((n, q) => n + q.px, 0) >= 2 * (690 - x1 + x0) - 20, `${step} px, a bar from ${x0} to ${x1}`);
+  }
+  assert.deepStrictEqual([left(drawn), left(drawn, [100, 34, 150, 46])], [0, 0]);
+});
+
+test('account: a coloured block explains nothing darker than itself in any of its three colours', () => {
+  const set = abcSet(), W = 200, H = 60, L = soloLine(set, [at('A', 20)], 30);
+  const left = (paper, pen) => { const page = makePage(W, H); drawWord(page, set, 'A', [20], 30); page.rgb = new Uint8Array(3 * W * H); for (let i = 0; i < W * H; i++) page.rgb.fill(page.gray[i], 3 * i, 3 * i + 3);
+    const put = (x, y, c) => page.rgb.set(c, 3 * (y * W + x)); for (let y = 10; y < 46; y++) for (let x = 60; x < 160; x++) put(x, y, paper); for (let k = 0; k < 11; k++) put(104 - (k >> 2), 20 + k, pen);      // a stroke one pixel wide
+    return E.account(page, [L], []).reduce((n, q) => n + q.px, 0); };
+  // the darkest channel of pure yellow is 0, as black's is: a black `7` in a yellow cell counted as the cell's own edge
+  for (const [name, paper] of [['yellow', [255, 255, 0]], ['orange', [255, 192, 0]], ['red', [255, 0, 0]]]) assert.strictEqual(left(paper, [0, 0, 0]), 11, `black on ${name}`);
+  assert.strictEqual(left([255, 255, 0], [255, 250, 4]), 0, 'a shade of its own');
+});
+
+test('withAccount: of two cells on one row the nearer lacks the sign, and between them both do', () => {
+  const set = { ...abcSet(), sizePx: 12 }, W = 200, H = 60;
+  const open = x => { const page = makePage(W, H), left = soloLine(set, [at('A', 20), at('B', 26), at('C', 32), at('A', 38)], 30), right = soloLine(set, [at('B', 70), at('C', 76)], 30); drawWord(page, set, 'ABCA', [20, 26, 32, 38], 30); drawWord(page, set, 'BC', [70, 76], 30);
+    fillRect(page, x, 27, x + 2, 30, 0); E.withAccount(page, [left, right], []); return [left.unsaid ?? null, right.unsaid ?? null]; };
+  assert.deepStrictEqual(open(45), [[45], null], 'a full stop behind the first, whose start is further off than the second\'s');
+  assert.deepStrictEqual(open(67), [null, [67]], 'a sign right before the second');
+  assert.deepStrictEqual(open(55), [[55], [55]], '`$      300`: it may be either\'s');
+});
+
+test('wipedRows: wiped colour that the letters of a line cover is no open row', () => {
+  // the tail of a `g`, under the rows of its line: the line of the second look has it back (EFTA01140206 p1 y257)
+  const tail = makeGlyph('g', ['####', '#..#', '####', '...#', '...#', '...#', '####'], { dy: -3, adv: 6 }), set = { ...makeSet('synth', [...abcSet().byPhy.get(0), tail]), sizePx: 12 }, W = 120, H = 60;
+  const rows = read => { const page = { ...makePage(W, H), lost: new Uint8Array(W * H), whitened: new Uint8Array(W * H) }; for (let y = 31; y < 34; y++) for (let x = 26; x < 30; x++) if (y === 33 || x === 29) page.lost[y * W + x] = page.whitened[y * W + x] = 1;
+    return E.wipedRows(page, { mask: new Uint8Array(W * H), objects: [] }, [soloLine(set, [at('A', 20), ...(read ? [at('g', 26)] : [])], 30)]).length; };
+  assert.deepStrictEqual([rows(true), rows(false)], [0, 1]);
+});
+
 test('readPage: a row of underscores is read, though it lies all below its baseline', async () => {
   const bar = makeGlyph('_', ['#######+', '+++++++~'], { dy: 2, adv: 8 }), set = makeSet('synth', [...abcSet().byPhy.get(0), bar]), page = makePage(160, 60);
   drawWord(page, set, 'ABC', [10, 16, 22], 30); for (let k = 0; k < 8; k++) drawGlyph(page, bar, 40 + 8 * k, 30);

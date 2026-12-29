@@ -20,10 +20,10 @@ import { BUNDLE_PATH, readBundle } from '../tools/glyph-bundle.mjs';
 import { loadSet, pageFromRecord, pageResult, spacing, withSpaces } from '../tools/read-core.mjs';
 import { expandPage, slimPage } from '../tools/bulk/slim.mjs';
 import { build, bundleFrom, ensureIndex, loadIndex, memoryIndex } from '../tools/lookup-index.mjs';
-import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, draw, eitherLetter, evenGrays, freeSet, mostlyHidden, twoInks, underBar } from '../tools/lookup/cases.mjs';
+import { CERTIFIED, DASHES, DRAWN, FEW_GRAYS, HYPHENS, WITHHELD, closeRows, draw, eitherLetter, evenGrays, freeSet, mostlyHidden, runs, twoInks, underBar } from '../tools/lookup/cases.mjs';
 import { PAGES, missing, openPage } from '../tools/lookup/pages.mjs';
 import { readCertified } from '../tools/lookup/readers.mjs';
-import { readLookup, theIndex } from '../tools/lookup/read.mjs';
+import { anySet, readLookup, theIndex } from '../tools/lookup/read.mjs';
 import { diff, digest, records, rowOf, score } from '../tools/lookup/compare.mjs';
 import { openSink } from '../tools/bulk/sink.mjs';
 import { count, run as compareOne } from '../tools/bulk/job-compare.mjs';
@@ -296,6 +296,33 @@ test('a row of colour taken off does not keep the app\'s ladder from stopping', 
   const ran = [], c = inInk([{ text: 'On Friday she wrote a letter', x: 30, y: 60, pen: VIOLET }, ...body3]), { res, pass } = await Blind.readPageAuto(c.page, [freeSet(ROMAN)], { onPass: p => ran.push(p) });
   assert.ok(res.lines.some(L => L.wiped), 'the row is said'); assert.strictEqual(ran.length, 1); assert.strictEqual(pass.tol, 0);
   assert.strictEqual(Blind.unreadIn([{ set: null, wiped: true, fails: [30] }, { set: null, unsaid: true, fails: [30] }, { set: null, fails: [30] }, { set: {}, fails: [4, 9] }, { set: null, fragOnly: true, fails: [] }]), 4);
+});
+
+test('a blank is read with the line it stands on: after its label, under a caption\'s slash', async () => {
+  // underscores lie two rows under the baseline, a band of their own, and in Times their pale row went as a drawn line: `/` was
+  // certified without its blank (EFTA00655529 p1 y589), and so was `Name:`
+  for (const [what, line] of [['a label', [[ROMAN, 'Name: ____________________']]], ['a caption', [[ROMAN, '______________________/']]], ['a bold label', [['nimbusrombd1024', 'Name:'], [ROMAN, ' ____________________ (signed)']]]]) {
+    const want = line.map(l => l[1]).join(''), r = await readFree(draw([...runs(line, 30, 60), { font: ROMAN, text: body3[0].text, x: 30, y: 120 }], { w: 640, h: 200 }));
+    assert.deepStrictEqual(records(r.lines).map(l => [l.unread ? 'unread' : l.baseline, l.text.replace(/ +/g, ' '), l.clean]), [[60, want, true], [120, body3[0].text, true]], what);
+  }
+});
+
+test('the underscores of a file name are not a second line', { skip: have.has('times16') && have.has('timesbd16') ? false : 'sets times16 and timesbd16 not in the bundle' }, async () => {
+  // behind a bold label `Je_Travel_Instructions.docx` came out whole, and `_          _` once more, certified (EFTA00405023 p1 y156)
+  for (const x of [30, 45.25]) {
+    const { page: p } = draw([{ font: 'timesbd16', text: 'Attachments:', x, y: 60 }, { font: 'times16', text: 'Je_Travel_Instructions.docx', x: x + 96.25, y: 60 }, { font: 'times16', text: body3[0].text, x: 30, y: 120 }], { w: 640, h: 200, sets: anySet });
+    const r = await Lookup.readPage(theIndex(), p, { quant: null, sets: anySet });
+    assert.deepStrictEqual(records(r.lines).map(l => [l.baseline, l.text.replace(/ +/g, ' '), l.clean]), [[60, 'Attachments: Je_Travel_Instructions.docx', true], [120, body3[0].text, true]]);
+  }
+});
+
+test('the app takes the ±1 read that completes a page, though the account names specks on it', async () => {
+  const text = ['The quick brown fox jumps over the lazy dog and', 'runs along the river until the evening comes and', 'nobody has seen him since then in all the villages', 'between the hills, where the old mill stands alone', 'and the water turns the wheel all night and all day', 'as it has done for as long as anyone remembers now'];
+  const fonts = ['nimbusromlin1024', 'nimbusromlin849'], { page: p } = draw(text.map((s, i) => ({ font: fonts[i % 2], text: s, x: 30, y: 60 + 24 * i })), { w: 640, h: 300 });
+  for (const [x, y] of [[24, 210], [31, 218], [25, 227], [34, 235], [28, 244]]) for (let k = 0; k < 9; k++) p.gray[(y + (k / 3 | 0)) * 640 + x + k % 3] = 0;      // dust to the cleanup
+  const i = [...p.gray.keys()].find(k => k > 78 * 640 && p.gray[k] > 60 && p.gray[k] < 200); p.gray[i] += 1;      // one rounding straggler
+  const ran = [], { res, pass } = await Blind.readPageAuto(p, fonts.map(freeSet), { onPass: q => ran.push(q.tol) });
+  assert.deepStrictEqual([ran, pass.tol], [[0, 1], 1]); assert.ok(res.lines.some(L => !L.set && L.unsaid)); assert.strictEqual(res.lines.filter(L => L.set && L.clean).length, text.length);
 });
 
 test('a picture nobody names is an open row, in the lookup and in the app, with a palette and with too many colours for one', async () => {
