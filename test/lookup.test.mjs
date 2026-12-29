@@ -180,6 +180,14 @@ test('a colour paler than a pen of the page may be is read on the second look, o
   assert.deepStrictEqual(certified(stray), [body3[0].text]);
 });
 
+test('small gray print does not change the spaces of the lines above it', async () => {
+  const big = ['Subject: Andrew Farkas and the list of items', 'From: a friend of the house in New York'].map((text, k) => ({ text, x: 30, y: 40 + 24 * k }));
+  const small = ['Unauthorized use of this message is not', 'allowed to anyone but the one it was sent to', 'and you are asked to tell us of any error'].map((text, k) => ({ text, x: 30, y: 100 + 16 * k, pen: GRAY, font: 'nimbusromlin686' }));
+  const texts = async (lines, opts) => { const r = await readFree(inInk(lines), opts); return pageResult(1, r.lines, r.objects).json.lines.map(l => l.text); };
+  assert.deepStrictEqual(await texts(big), big.map(l => l.text));
+  assert.deepStrictEqual(await texts([...big, ...small]), [...big, ...small].map(l => l.text));
+});
+
 test('underlined text of another pen: the dot in the underline\'s pad is read, and never passed over', async () => {
   // `…@gmail.com` was certified as `…@gmailcom` (EFTA01039843): seven of the dot's nine pixels lie in the pad
   for (const pen of [GRAY, INK]) for (const step of [0, 3]) {

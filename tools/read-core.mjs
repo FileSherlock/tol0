@@ -245,13 +245,27 @@ export function withSpaces(L, spaceAdv) {
   return { text: out, oddGaps: flags };
 }
 
+// One space for the page, from the gaps of all its lines. What the lookup's second look adds (L.inks)
+// is often small print, and its narrow gaps made every space above it two (`Andrew  Farkas`): so the
+// page keeps the space it had before that look (lines.spaceAdv, lookup.js), and an added line has the
+// one its own font shows on the page, or else the page's.
+export function spacing(lines) {
+  const spaceAdv = lines.spaceAdv !== undefined ? lines.spaceAdv ?? Engine.spaceCalib(lines) : Engine.spaceCalib(lines), own = new Map();
+  const spaceOf = L => {
+    if (!L.inks) return spaceAdv;
+    if (!own.has(L.font)) own.set(L.font, Engine.spaceCalib(lines.filter(M => M.inks && M.font === L.font)) ?? spaceAdv);
+    return own.get(L.font);
+  };
+  return { spaceAdv, spaceOf };
+}
+
 // ---------------- one page's read, as the JSON and the transcript carry it ----------------
 // lines, objects: Engine.readPage's. Returns {json: {pno, spaceAdv, objects,
 // lines}, texts: one transcript row per line that is not a bare box fragment,
 // tot: {lines, glyphs, fails, frags, colour, unproven, pictures}} — the CLI sums tot over a
 // document, the bulk runner keeps json.
 export function pageResult(pno, lines, objects) {
-  const spaceAdv = Engine.spaceCalib(lines);
+  const { spaceAdv, spaceOf } = spacing(lines);
   const jsonLines = [], texts = [];
   // a picture taken off the page is said, here and as an object of its own: a certified page hides none
   const tot = { lines: 0, glyphs: 0, fails: 0, frags: 0, colour: 0, unproven: 0, pictures: objects.filter(o => o.type === 'picture').length };
@@ -263,7 +277,7 @@ export function pageResult(pno, lines, objects) {
     }
     tot.lines++; tot.glyphs += L.glyphs.length; tot.fails += L.fails.length; tot.colour += (L.colourFails ?? []).length;
     tot.frags += (L.frags ?? []).length;
-    const sp = withSpaces(L, spaceAdv);
+    const sp = withSpaces(L, spaceOf(L));
     texts.push(sp.text);
     // Preserve the [character, pen, hidden?] tuples used by existing tools.
     // Evidence is sparse and indexed by glyph, before spaces and ligatures.

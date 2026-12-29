@@ -615,7 +615,7 @@
      * proven elsewhere, or stays open.
      */
     async function otherLook() {
-      const old = bands.map((_, i) => linesOf(i)), look = Engine.otherInks(page, det, quant, bands.filter((_, i) => old[i].some(open)), old.flat());
+      const old = bands.map((_, i) => linesOf(i)), spaceAdv = Engine.spaceCalib(old.flat()), look = Engine.otherInks(page, det, quant, bands.filter((_, i) => old[i].some(open)), old.flat());
       if (!look) return null;
       const t = now(), key = C => C.join(), rows = look.bands.map(([top, bot], k) => ({ top, bot, k, inks: look.groups.map((g, j) => ({ g, j })).filter(x => x.g.band === k), won: null }))
         .filter(r => r.inks.length).sort((a, b) => a.top - b.top);
@@ -721,7 +721,7 @@
       }
       const lines = old.flat();
       for (const r of taken) for (const L of r.won.lines) { const at = lines.findIndex(M => M.top > L.top); lines.splice(at < 0 ? lines.length : at, 0, L); }
-      return { lines, rows: rows.length, taken: taken.length, whole: taken.filter(r => certified(r.won.lines)).length, reads, ms: now() - t,
+      return { lines, spaceAdv, rows: rows.length, taken: taken.length, whole: taken.filter(r => certified(r.won.lines)).length, reads, ms: now() - t,
         by: taken.map(r => ({ top: r.top, bot: r.bot, whole: certified(r.won.lines), loose: r.won.loose, inks: r.inks.map(x => [x.g.kind, key(x.pen)]) })), fonts: [...fontsSeen].sort((a, b) => b[1] - a[1]).map(f => f[0]),
         pens: [...proof.values()].map(p => [key(p.pen), p.n, p.kinds.size]) };
     }
@@ -756,7 +756,7 @@
     // fonts the caller knows from the rest of the page (otherLook), where none of the row's own letters named one
     const more = (opts.alsoFonts ?? []).filter(n => !fonts.some(f => f.set === n));
     if (more.length) {
-      const left = bands.map((_, i) => !best.has(i) || best.get(i).some(open));
+      const left = bands.map((_, i) => !best.has(i) || !best.get(i).some(L => L.set));      // (rows with letters have shown their font)
       if (left.some(Boolean)) await climb({ fonts: more.map(n => ({ set: n, index: ix.sets.indexOf(n), rows: new Map() })), pools: [], all: [], tag: 'page: ', holds: left.slice(), tryOn: left });
     }
 
@@ -788,7 +788,7 @@
     const inks = opts.inks === false || found.levels < lim.minLevels ? null : await otherLook();
     if (inks) read = inks.lines;
     const t6 = now();
-    const lines = Engine.withWiped(read, Engine.wipedRows(page, det, read));   // colour no pen explains is an open row too
+    const lines = Object.assign(Engine.withWiped(read, Engine.wipedRows(page, det, read)), inks ? { spaceAdv: inks.spaceAdv } : {});   // colour no pen explains is an open row too
     const shortlist = fonts.flatMap(f => [f.set, ...lines.some(L => f.twins?.includes(L.font) || L.glyphs.some(g => f.twins?.includes(g.src))) ? f.twins : []]).map(opts.sets);
     const mixed = shortlist.length ? twins(shortlist, quant) : null;
     // a search cut short proves nothing about a row nobody read: neither that the font is unknown nor that none reads it

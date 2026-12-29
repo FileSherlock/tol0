@@ -1,8 +1,7 @@
 // compare.mjs — two reads of one page, line against line. Used by the baseline
 // capture, the tests, the comparison report and the bulk comparison job.
 import { createHash } from 'node:crypto';
-import { withSpaces } from '../read-core.mjs';
-import Engine from '../../engine/ocr-engine.js';
+import { spacing, withSpaces } from '../read-core.mjs';
 
 const h = s => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
@@ -14,11 +13,11 @@ export const rowOf = l => l.baseline + (l.phy ? 1 : 0);
 
 /** Engine.readPage's lines as plain records, in reading order. */
 export function records(lines) {
-  const spaceAdv = Engine.spaceCalib(lines);
+  const { spaceOf } = spacing(lines);
   return lines.filter(L => L.set || !L.fragOnly).map(L => (!L.set
     ? { unread: true, top: L.top, bot: L.bot, x: L.fails[0] ?? null, colour: !!L.colour, fails: L.fails.length, glyphs: [], ink: 0, text: '' }
     : { baseline: L.baseline, phy: L.phy, top: L.top, bot: L.bot, font: L.font, side: !!L.side,
-      text: withSpaces(L, spaceAdv).text, fails: L.fails.length, failCols: [...L.fails], residual: L.residual,
+      text: withSpaces(L, spaceOf(L)).text, fails: L.fails.length, failCols: [...L.fails], residual: L.residual,
       clean: L.clean, colourFails: (L.colourFails ?? []).length,
       clipped: L.glyphs.filter(g => g.clip).length, frags: (L.frags ?? []).length,
       ink: L.glyphs.reduce((n, g) => n + g.exact, 0),

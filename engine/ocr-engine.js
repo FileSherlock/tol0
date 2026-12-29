@@ -3554,9 +3554,7 @@
       let loose = false;
       if (!pick && !tol && opts?.propose && page.converted && pagePalette(page)) {
         const o2 = { ...scanOpts, floodCache: new Map() };
-        for (const t of [2, 4]) {
-          if (pick) break;
-          o2.floodCache = new Map();
+        for (const t of [2]) {
           for (const set of sets) for (const phy of set.byPhy.keys()) for (let yb = bot; yb >= bot - set.maxDesc && yb > top; yb--) {
             const score = probeBaseline(page, mask, set, phy, yb, Math.max(0, xp - 2), Math.min(page.w, x1 + 20), t, quant, top, explained, clampBot, o2);
             if (score > 0 && (!pick || score > pick.score)) pick = { set, phy, yb, score };
@@ -4360,7 +4358,7 @@
    *   groups  [{ band, px, x0, x1, kind: 'gray' | 'pale' | 'colour', pens: [[r, g, b], …] }], pens
    *           the ones it can be, likeliest first; for 'colour' the page's own pen is one of them (`own`).
    *           shown: its darkest colour comes back in a word, as a pen's does.  can(pen): could it be this one, a pen another row has proven?  on(x): has it ink in column x?
-   *   page(pick) → the page with group k read through pick[k] (a pen), carrying its own
+   *   page(pick) → the page with group k read through pick[k] (a pen), until the next call, carrying its own
    *           _det (these bands only). Ink of black words stands as it is.
    * quant: the page's palette map or null: without one the page was never reduced, and a
    * pen's colour has to be there to the byte.
@@ -4424,8 +4422,12 @@
       for (let y = top; y < bot; y++) for (let x = x0, i = y * w + x0; x <= x1; x++, i++) if (ink[i]) { const c = colourOf(i), m = (n.get(c) ?? 0) + 1; n.set(c, m); all++; if (m > most) { most = m; which = c; } }
       return (most * 2 > all && (bot - top >= 8 || most >= 200)) || (most * 4 > all && all >= 100 && Math.min(which >> 16, which >> 8 & 255, which & 255) >= 225);
     };
-    // …nor a row cut out of an object: letters on a panel, whose own rows are masked above and below
+    // …nor a row cut out of an object: letters on a panel, whose own rows are masked above and below,
+    // or among whose letters a third of the cells is
     const cutOut = ([top, bot], W) => {
+      let cells = 0, under = 0;
+      for (const [x0, x1] of W) for (let y = top; y < bot; y++) for (let x = x0, i = y * w + x0; x <= x1; x++, i++) { cells++; if (mask[i] === 1 || mask[i] === 2) under++; }
+      if (under * 3 > cells) return true;
       if (top < 1 || bot >= h) return false;
       let n = 0, a = 0, b = 0;
       for (const [x0, x1] of W) for (let x = x0; x <= x1; x++) { n++; if (mask[(top - 1) * w + x]) a++; if (mask[bot * w + x]) b++; }
@@ -4583,9 +4585,14 @@
       g.can = C => { if (g.least !== undefined && (C[0] !== C[1] || C[1] !== C[2] || C[0] < g.least)) return false; const m = rampOf(C); let n = 0; for (const i of g.px) if (m.has(keyOf(i))) n++; return n >= 0.9 * g.px.length; };
     }
 
+    // (one set of planes, written anew each time: a page this gives is done with when the next is asked for)
+    const planes = Array.from({ length: 7 }, () => new Uint8Array(N));
     const build = chosen => {
-      const gray = new Uint8Array(N).fill(255), converted = new Uint8Array(N), bandLo = new Uint8Array(N), bandHi = new Uint8Array(N), penAt = new Uint8Array(N);
-      const pens = (page.pens ?? []).map(p => p.slice()), at = new Map(), lost = page.lost ? page.lost.slice() : new Uint8Array(N), whitened = page.whitened ? page.whitened.slice() : null;
+      const [gray, converted, bandLo, bandHi, penAt, lost, taken] = planes, whitened = page.whitened ? taken : null;
+      gray.fill(255); for (const p of [converted, bandLo, bandHi, penAt]) p.fill(0);
+      if (page.lost) lost.set(page.lost); else lost.fill(0);
+      if (whitened) whitened.set(page.whitened);
+      const pens = (page.pens ?? []).map(p => p.slice()), at = new Map();
       const near = new Uint8Array(h); groups.forEach((g, k) => { if (chosen[k]) near.fill(1, Math.max(0, bands[g.band][0] - 40), Math.min(h, bands[g.band][1] + 40)); });
       for (let y = 0; y < h; y++) if (near[y]) for (let i = y * w; i < (y + 1) * w; i++) {
         if (mask[i]) { gray[i] = page.gray[i]; if (page.converted?.[i]) { converted[i] = page.converted[i]; bandLo[i] = page.bandLo[i]; bandHi[i] = page.bandHi[i]; penAt[i] = page.penAt?.[i] ?? 0; } continue; }
