@@ -73,6 +73,12 @@ The rows with no reading are now other fonts, icons that stand on each other, `C
 
 ## The app reads by lookup (29 December 2026)
 
+Live on unbarpdf.com since 30 December 2026 (Recto `abf5f14`, engine of `1b5fef5`).
+
+What stays open most often, on 500 documents nobody had read (seed 70001; 53 of them miss by one to three rows): letters or remnants at a bar (about 14 of the 53), gray, blue or purple text read in part (6),
+a heading in another face (5), the comma or full stop behind an underlined link (5), a lone speck far to the right (4), the full stop of `contained on that site.` in Arial 16 (3), an underscore inside a link (2).
+The sign behind a link, the speck, that full stop and the underscore are the cheapest: about 14 of the 53 together.
+
 Built and measured: Recto finds a page's fonts by the lookup's first tier and reads with those, then tries a tolerance on what stays open. Every line says how it was read. Without the new
 library file it reads as before. On 313 documents nobody had read 6,809 → 8,087 lines are certified at tolerance 0, in a twentieth of the CPU time.
 [How it works, the numbers and the gaps](REPORT.md#the-app-reads-by-lookup-29-december-2026).
@@ -95,7 +101,7 @@ Later, if wanted: a tolerant read for the one or two rows of another build on a 
 
 ## Recto
 
-Synced on 29 December 2026 (Recto `6c13654`, engine of `0ad3e8a`): rows of dashes and underscores are read there, and the account of all ink runs. With it went two changes in Recto's own files:
+Before the lookup it was synced on 29 December 2026 (Recto `6c13654`, engine of `0ad3e8a`): rows of dashes and underscores are read there, and the account of all ink runs. With it went two changes in Recto's own files:
 
 - the reader gets the colours a page is shown in (`shown`) also where it has more than 256 of them. Without it the account does not run on such a page, and nothing says so;
 - an open row more than twice as tall as the page's lines, a photograph or a logo, has no say in how tall a line of text is, and with it which black bars count as redactions (`box-rules.js`).
