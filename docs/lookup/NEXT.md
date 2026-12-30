@@ -98,6 +98,13 @@ The repairs of 30 December raised certified lines from 16,577 to
 use about 5 % more time. One right line lost its certificate there
 (EFTA00720240 p2, a notch in a bar's soft top edge).
 
+Skipping the tolerant passes on scans (`typeset`) changed no line on
+the 1,100 documents of seeds 424243 and 70001. What is left of the
+time on hard pages goes into trying baselines (`probeBaseline`, half
+the time) and into V8 compiling `scanLine` again and again (helper
+threads use as much CPU as the reader). Writing out the pixel tests
+of `scanLine` saved only 2%.
+
 On seed 12853, the independent check across all fonts certified
 792 of 1,288 documents with gray support and the ink check (`23e585b`).
 Three documents hit the memory limit. Rerunning them alone certified

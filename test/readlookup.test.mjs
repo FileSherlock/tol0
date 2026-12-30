@@ -325,6 +325,18 @@ test('a row without a □ that has ink left over goes on to the next rung, and i
   assert.deepStrictEqual(res.lines.map(L => [words(L), L.clean, L.tol]), [['8:45', true, 2], ['a/b To: quickly', true, 2], ["that with Tom's", true, 2]]);
 });
 
+test('scans are told from typeset text by the paper beside the ink and by letters that repeat', () => {
+  const drawn = appPage([...PROSE, ...PROSE, ...PROSE].map((text, i) => ({ text, x: 30, y: 40 + 40 * i })), { h: 80 + 120 * PROSE.length }), mask = p => Engine.detectObjects(p).mask;
+  assert.ok(ReadLookup.typeset(drawn, mask(drawn)));
+  let seed = 7; const noise = n => (seed = Math.imul(seed, 1103515245) + 12345 >>> 0) / 2 ** 32 * n | 0;
+  const change = f => { const p = { ...drawn, gray: drawn.gray.map(f) }; delete p._det; return p; };
+  const dirty = change(v => (v === 255 ? 255 - noise(4) : v)), worn = change(v => (v < 200 ? Math.max(0, v - noise(20)) : v));      // (paper that is not white; letters of which no two are alike)
+  assert.ok(!ReadLookup.typeset(dirty, mask(drawn)));
+  assert.ok(!ReadLookup.typeset(worn, mask(drawn)));
+  const few = appPage([{ text: 'Tom', x: 30, y: 40 }]);
+  assert.ok(ReadLookup.typeset(few, mask(few)), 'too little text to tell');
+});
+
 // Pen colours
 
 // Use 237 because a PDF web colour can produce that byte. See penByte.

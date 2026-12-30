@@ -38,7 +38,8 @@ for evidence rules and [NEXT](NEXT.md) for faults and priorities.
    twice the height. Outside bars, at least one fifth of the pixels
    must be paper. Count rows with over one failure per six letters.
    Probe only if this count is positive and at least half the number
-   of certified lines. Try
+   of certified lines, and if the page is typeset (`typeset`): letters
+   stand on pure white and their shapes repeat. Scans fail this. Try
    up to four at ±2 in ten seconds. After two consecutive failed probes
    in one document, sample just one row until a probe succeeds.
    Prefer previously useful sizes. Score letters minus three per
