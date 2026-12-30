@@ -1,7 +1,5 @@
-// pgm.mjs — the lab's pixel container, and the ONE definition of each
-// operation every other lab tool needs. The old repo had `readPgm` copy-pasted
-// into six files and `inkBbox` into five, with three different ideas about
-// what counts as ink; when one copy was fixed the others quietly disagreed.
+// Keep the PGM reader and ink thresholds here so all lab tools measure the same
+// pixels and bounding boxes.
 //
 // P5 (binary graymap) is the format because it is the smallest thing that is
 // still a file you can look at: `node lab/pgm.mjs <file>` prints it.

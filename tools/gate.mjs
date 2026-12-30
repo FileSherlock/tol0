@@ -1,40 +1,20 @@
-// gate.mjs — the byte-identical regression gate, and the reason this repo can
-// be trusted. It re-reads a fixed set of documents through blind-read.mjs and
-// byte-compares whole transcripts against a COMMITTED reference. The expected
-// numbers ARE the files in fixtures/gate-ref/, not prose in a doc, so any
-// change in any number is the signal — this is what caught every accidental
-// regression in the predecessor repo.
+// Compare pool transcripts and summaries with fixtures/gate-ref/.
+//   npm run gate
+//   node tools/gate.mjs --only synth_,v3   Select entries by prefix.
+//   node tools/gate.mjs --jobs 4           Run up to 4 entries at once, each using up to 1 GB.
+//   node tools/gate.mjs --no-site          Skip the site comparison.
 //
-//   npm run gate                                    # run + certify vs gate-ref
-//   node tools/gate.mjs --out fixtures/gate-ref --ref none   # re-record, after
-//                                                   #   an INTENDED change
-//   node tools/gate.mjs --only synth_,v3             # the entries whose names start so
-//   node tools/gate.mjs --jobs 4                     # so many entries at a time (each up to 1 GB)
-//   node tools/gate.mjs --no-site                    # the certified read alone
+// Build the bundle with node tools/export-glyphs.mjs. The synth_ cases use
+// the included fonts and PDFs. Report missing corpus files and sets as
+// skips. See tools/glyph-sets.mjs --plan for available recipes.
 //
-// EVERY DOCUMENT IS READ TWICE. After the family's pool, the document is read
-// as the site reads it (tools/site-read.mjs: the font lookup, then a tolerance
-// for what stays open), and what the site reads otherwise is written down as
-// <name>.site and compared with fixtures/gate-ref/<name>.site
-// (tools/gate-site.mjs has the format). A line the pool certifies and the site
-// does not, or one with another letter or space, is red by itself, also while
-// re-recording, unless site-known.json says what was seen on the page. The
-// calibri_ entry is read by the site alone: nothing certifies it, it stands for
-// the pages that need a tolerance.
+// The site also runs font lookup with tolerant retries. Calibri runs
+// only there. Compare differences with <name>.site when the full library
+// is available. A missing index skips the site read. See gate-site.mjs
+// for failures that require a note in site-known.json.
 //
-// Each run's summary (lines / glyphs / □ / frags / truth rows) is written next
-// to the transcript as <name>.summary and compared too.
-//
-// SKIPPING IS LOUD, AND NOT A PASS. The documents are real government PDFs:
-// they live in a gitignored fixtures/corpus/ and are not distributed, and most
-// pools need glyph sets whose faces are not redistributable either
-// (tools/glyph-sets.mjs --plan regenerates those). A fresh clone therefore
-// skips every corpus entry and says exactly which fixture or which set it
-// lacks. What it must never do is print a green line for a document it did
-// not read. What a fresh clone DOES read are the synth_ entries: pages drawn
-// by mupdf in the free faces (synth/), committed with their truth, read with
-// the committed free sets — after `node tools/export-glyphs.mjs` builds the
-// bundle from them; their raster cache is filled here.
+// Only after reviewing an intended change, replace references with
+// node tools/gate.mjs --out fixtures/gate-ref --ref none.
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -57,17 +37,11 @@ const LIN = POOLS.linear.glyphs;
 const COURIER = POOLS.courierDoc.glyphs;
 const NIMBUSROM = POOLS.nimbusrom.glyphs;
 
-// The nimbus791 block — documents from one producer, read with ONE set,
-// every glyph of every one of them explained (0 □), each with a truth file,
-// so the summary certifies transcribed ROWS, not just counts. It was 11
-// documents (2026-07-26); since 2026-11-10 it is one per batch of the
-// producer's numbering (7516xx, 7543xx with the most bars, 7569xx with the
-// most lines), and the free face's other duty — a read a clone without the
-// system faces can run — is synth_email's, which a clone without the
-// documents can run too: the same set on mupdf's own drawing of every one of
-// its glyphs at every pen phase, e-mail headers, base64 and bars, its truth
-// computed as it was drawn. The eight retired entries read 0 □ and every
-// truth row exactly on the day they left (fixtures/gate-ref/README.md).
+// Keep one nimbus791 case per batch. Compare actual rows with the truth
+// files, including spaces. synth_email checks every phase without private
+// documents. Find the eight retired cases in fixtures/gate-ref at 2c79d9a.
+// Check a local PDF against its transcript with
+//   node tools/blind-read.mjs --pdf X.pdf --all --pool nimbus791 --truth X.txt
 const N791 = ['EFTA00751637', 'EFTA00754474', 'EFTA00756980'];
 const n791 = f => f.endsWith('.pdf') ? corpusPdf(`nimbus791/${f}`) : join(REPO, 'fixtures', 'corpus', 'nimbus791', f);
 

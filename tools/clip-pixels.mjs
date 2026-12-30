@@ -1,6 +1,7 @@
-// node tools/clip-pixels.mjs — how often does a narrow font pool misread
-// a sliver of a different face? Synthetic pages, no corpus. Needs Times
-// Regular and Bold in the local bundle. Counts characters, not positions.
+// Run node tools/clip-pixels.mjs to see how often a limited font pool misreads
+// part of a glyph from another face. The test uses synthetic pages and requires
+// Times Regular and Bold in the local bundle. It scores characters independently
+// of their positions.
 import Blind from '../engine/blindocr.js';
 import Render from '../engine/render.js';
 import { readBundle } from './glyph-bundle.mjs';

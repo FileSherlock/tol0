@@ -1,10 +1,7 @@
-// hypothesis-truth.mjs — the string tester (engine/hypothesis.js) on REAL
-// redaction bars whose text is KNOWN: the source document exists un-redacted,
-// so every bar has a truth and every other name of the width is a decoy.
-// tools/hypothesis-bench.mjs paints synthetic bars; this reads the producer's
-// own bars with tol0's certified read, so an engine failure shows here and a
-// Recto failure (the seam's pen inputs, the width tie, the name list) does
-// not — run both and diff.
+// Test engine/hypothesis.js on real bars using the unredacted source as a
+// reference. Compare the known text with other names of the same width.
+// hypothesis-bench.mjs uses synthetic bars. Compare these results with Recto's to
+// check its pen positions, width ties and name list separately.
 //
 //   node tools/hypothesis-truth.mjs --pdf X.pdf --page 1 --pool calibri \
 //        --truth truth.json [--names names.json] [--tol 0.5] [--debug <x0>] [--verbose]

@@ -1,15 +1,12 @@
-// grays — port of the Raster + FTClone pipeline in ../../../ftclone/ftclone.mjs
-// (FreeType 2.13 smooth rasterizer, FT_INT64 build, as mupdf 1.28 wasm runs
-// it — via the certified JS clone, whose f64 arithmetic is the byte law).
+// Match the JavaScript implementation of the FreeType 2.13 smooth
+// rasterizer used by MuPDF 1.28 WASM (FT_INT64). Preserve f64 rounding.
 //
-// Differences from the JS structure, all proven output-identical:
-//  - cells live in a dense (W+1)×H arena with epoch stamps instead of
-//    per-row Maps (accumulation is commutative; the sweep visits cells in
-//    ascending x exactly like the JS sort; a touched-but-zero cell changes
-//    no output byte);
-//  - outlines are SCALED ONCE per (cp, em64x, em64y) and only translated by
-//    the pen per phase (implicit conic midpoints commute with integer
-//    translation: trunc((a+b)/2 + p) = trunc((a+b)/2) + p).
+// Two changes to storage and scaling passed the byte comparisons.
+// - Store cells in a dense (W+1) × H array with epoch stamps. Accumulate
+//   contributions and visit cells in increasing x order, as JavaScript
+//   does after sorting its per-row maps. Zero cells do not affect output.
+// - Scale each outline once per (cp, em64x, em64y). The remaining change
+//   for each phase is an integer translation in the scaled coordinates.
 use crate::fixed::*;
 use crate::{cff::CffFont, ttf::TtfFont, CffSeg, FontError};
 

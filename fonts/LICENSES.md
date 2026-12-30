@@ -16,34 +16,21 @@ without recording its licence in the table below.
 | `NimbusSans-Regular.cff` | URW Nimbus Sans | URW++ base-35, GPL with the font exception |
 | `NimbusSans-Bold.cff` | URW Nimbus Sans Bold | URW++ base-35, GPL with the font exception |
 
-## What they are for
+## Which fonts to use
 
-- **Carlito** and **NimbusMonoPS** certify the rasterizer
-  (`npm run certify:ftclone`) — one TrueType path, one CFF path. NimbusMonoPS is
-  also what mupdf embeds as its builtin `Courier`, so that run doubles as proof
-  that the file here is the font mupdf actually uses.
-- The rest are the source faces for the **13 committed glyph sets**.
-  `node tools/glyph-sets.mjs --verify` re-renders every one of them from these
-  files and byte-compares the result, so "these sets are reproducible" is
-  asserted rather than claimed.
+- `npm run certify:ftclone` tests TrueType with Carlito and CFF with
+  Nimbus Mono PS, MuPDF's built-in Courier.
+- `node tools/glyph-sets.mjs --verify` renders the 24 included sets
+  again and compares their payloads byte for byte.
+- Use Nimbus Roman 1.12.0 for the ECF court briefs. The newer revision
+  draws different shapes. See [Fonts and glyph sets](../docs/FONTS.md).
 
-Two `NimbusRoman-Regular` revisions are kept deliberately. They are different
-*drawings*, and the ECF court-brief family reads with 1.12.0 and not with the
-current one. A font build is part of a proof here, not an implementation detail
-— see [../docs/FONTS.md](../docs/FONTS.md).
+## Fonts you supply
 
-## Everything else is referenced, never shipped
+Run `node tools/glyph-sets.mjs --plan` for instructions on rebuilding
+missing sets from your own fonts. Check the exact build. For example,
+Calibri 1.02 and 6.2x differ.
 
-`.gitignore` blanket-ignores `*.ttf` / `*.otf` / `*.cff` / `*.npz` and excepts
-only this directory and the 13 free sets. That is deliberate: the previous repo
-committed 431 MB of Microsoft CJK fonts before the ignore rule was added, and
-ignoring a path does not untrack what is already in the index.
-
-Glyph sets for Arial, Times New Roman, Courier New, Calibri, Cambria, Tahoma,
-Segoe UI and friends are regenerated from *your* installed copies:
-`node tools/glyph-sets.mjs --plan`. Byte-exact results depend on the exact font
-build, which is why this project has hit that wall twice — Calibri 1.02 vs the
-installed 6.2x, and a DejaVu Serif build differing in `t` and `D` alone.
-
-Exact licence texts are not vendored yet — see the open licence question in the
-project plan.
+Keep the explicit exceptions in `.gitignore`. Adding an ignore rule
+does not remove a file that Git already tracks. This directory lists
+licences but does not contain their full texts.

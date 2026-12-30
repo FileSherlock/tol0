@@ -1,5 +1,5 @@
-// prove-sizes.mjs — does the right size win? Every set of the lookup's second
-// tier draws a page of its own, and the lookup reads it with the whole library:
+// Draw a page with each set in the second tier. Read it with the full library to
+// check whether lookup selects the correct size.
 //
 //   node tools/lookup/prove-sizes.mjs [--every N] [--wide]
 //

@@ -1,5 +1,5 @@
-// io — everything this engine reads or writes: the golden-fixture reader, the
-// P5 pgm pair, font-path resolution, and the crash-safe checkpoint JSONL.
+// Read reference fixtures and P5 graymaps, write P5 files, resolve font paths and
+// store JSONL checkpoints so an interrupted search can resume.
 //
 // **There is no zip/npz code here any more, and that is the whole reason
 // `harvest` came across whole.** In the previous repo the Rust harvester had

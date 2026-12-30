@@ -1,4 +1,4 @@
-// pdfs.mjs — where a corpus document's PDF is.
+// Find the local PDF for a document in the corpus.
 //
 // The project's PDFs live once, under their EFTA numbers, in one folder beside
 // this repository (~/code/pdfs, its README and manifest.json), shared with

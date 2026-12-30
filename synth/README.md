@@ -1,12 +1,13 @@
-# synth — example PDFs whose every answer is known
+# Reproduce a reading error with a sample PDF
 
-The gate's documents are real government PDFs that are never committed, so a
-fresh clone reads none of them. The pages here are the other half: drawn by
-mupdf in the free faces of `fonts/`, the way the corpus producers drew theirs,
-and committed with everything a test needs to know about them. Make your own
-when a document shows something the engine gets wrong: a bar it misses, a
-logo it calls a bar, a line it cannot read. Copy the case onto a page, give it
-the answer it should get, and it becomes a test anyone can run.
+Use the examples in `synth/out/` to test the reader without private
+documents. Each PDF comes with the text and object labels the reader
+should return. To reproduce a failure, describe it in `synth/specs/`.
+For example, draw a logo that the reader mistakes for a bar.
+
+Run the commands from the repository root after `npm install`. Build
+the glyph bundle with `node tools/export-glyphs.mjs` before running
+the gate or reading a page by hand.
 
 ```bash
 node synth/build.mjs                  # every spec in synth/specs/ → synth/out/

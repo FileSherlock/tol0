@@ -1,11 +1,7 @@
-// site-read.mjs — a page read exactly as the site (Recto) reads it.
-//
-// The site is not this repo's certified read: its page comes from a canvas,
-// through BlindOCR.whitenColored; its fonts are looked up in the whole library
-// (engine/readlookup.js, OCRReadLookup.readPageAuto); and a line may be read at
-// a tolerance, which it says itself (`tol`). The bulk runner (bulk.mjs read
-// --reader site) and the gate (gate.mjs) both read through this file, so what
-// they judge is what a visitor sees.
+// Reproduce Recto's lookup read for gate.mjs and bulk.mjs read --reader site.
+// Use the canvas pixels, BlindOCR.whitenColored and the full font library
+// with OCRReadLookup.readPageAuto in engine/readlookup.js. Check each
+// line's tol field. A successful site read can include tolerant lines.
 //
 //   node tools/site-read.mjs --pdf X.pdf [--pages 1,3] [--json out.json] [--sample-ms N]
 //   node tools/site-read.mjs --raster page.gray.gz …

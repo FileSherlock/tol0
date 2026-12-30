@@ -1,7 +1,6 @@
-// bulk.test.js — the corpus runner (tools/bulk/): a pool that settles every
-// document exactly once whatever a worker does, an output that survives being
-// killed, a slim encoding that loses nothing, and — where a gate document is
-// on this machine — a bulk read that IS blind-read's read.
+// Check that the worker pool accounts for each document once, interrupted runs
+// keep their results and compact records expand without loss. When a gate
+// document is available, compare the bulk result with blind-read.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

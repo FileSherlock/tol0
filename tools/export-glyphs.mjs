@@ -1,22 +1,17 @@
-// ---------------------------------------------------------------------------
-// export-glyphs.mjs — build assets/glyphs/glyphs.bin, THE glyph dictionary
-// (every fontgen set in one binary file), from the committed .npz rasters
-// (assets/fonts/, zero corpus pixels). Layout: tools/glyph-bundle.mjs.
-// Zero dependencies (own zip/npy parser).
+// Pack the local .npz files in assets/fonts/ into assets/glyphs/glyphs.bin.
+// tools/glyph-registry.mjs lists the sets. tools/glyph-bundle.mjs defines
+// the binary format and reads the ZIP and NPY data.
 //
-//   node tools/export-glyphs.mjs            # (re)build glyphs.bin
-//   node tools/export-glyphs.mjs --check    # rebuild in memory and byte-
-//         compare against the committed bundle — proves it is a pure
-//         derivation of the committed rasters (npm run glyphs-check)
+//   node tools/export-glyphs.mjs          # build the local bundle
+//   node tools/export-glyphs.mjs --check  # rebuild in memory and compare bytes
 //
-// The set manifest lives in tools/glyph-registry.mjs (a new font = new line there).
-// Both y-phases are exported (integer and half-px baselines); rasters are
-// the raw uint8 MuPDF gray windows plus the true rasterizer alpha derived
-// through the set's compositor law (see COV), with (dx, dy) offsets
-// relative to the integer pen / baseline and the exact dyadic freetype
-// advance. The per-set JSON era (glyphs_*.json) ended 2026-07-16; the one
-// parked _OFF experiment keeps its JSON as provenance.
-// ---------------------------------------------------------------------------
+// Export the integer and half-pixel baselines. Keep the gray bytes, alpha
+// derived from the set's blending rule, offsets from the integer pen and
+// baseline, and the exact FreeType advance.
+//
+// The committed `.npz` files contain no document pixels. The exporter
+// packs every registered set it finds. If any of the six `corpus` sets
+// are present, `glyphs.bin` includes pixels cut from document pages.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

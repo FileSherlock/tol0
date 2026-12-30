@@ -1,9 +1,8 @@
-// Where Word breaks a justified line. The fixture is made-up text and what
-// Word 365 made of it: 220 columns set by a twip around the width at which one
-// word more is taken, 62 paragraphs with a feature each, and a document of two
-// pages in Word's own look since 2023, kerned and with ligatures. recto-eval
-// makes it (tools/word-justified.mjs) and measures the same on many more
-// (probes/word/BREAKS.md).
+// Compare justified line breaks with Word 365. The fixture uses 220 columns
+// varying by a twip near a word break, 62 paragraphs testing individual features
+// and two pages with kerning and ligatures in Word's default style since 2023.
+// See recto-eval's tools/word-justified.mjs and probes/word/BREAKS.md for the
+// larger study.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

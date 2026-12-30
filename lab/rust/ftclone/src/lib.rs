@@ -1,21 +1,18 @@
-// ftclone (Rust) — a port of this repo's own certified JS clone: ../../ftclone/
-// `ftclone.mjs` + `ttf.mjs` + `cff.mjs`, module for module.
+// Reproduce the JavaScript rasterizer in Rust. The shared JavaScript
+// implementation lives in engine/ftraster.js with wrappers in ftclone/.
 //
-//   fixed.rs  the 26.6 / 16.16 integer helpers      (ftclone.mjs, top)
-//   ttf.rs    glyf/loca/cmap outlines, y-up units   (ttf.mjs)
-//   cff.rs    Type2 charstrings → cubic contours    (cff.mjs)
-//   grays.rs  the FreeType smooth rasterizer + the scale/render pipeline
+//   fixed.rs  26.6 and 16.16 fixed-point operations
+//   ttf.rs    TrueType outlines and character lookup
+//   cff.rs    Type 2 charstrings and cubic contours
+//   grays.rs  scaling and smooth rasterization
 //
-// **The JS is the oracle here, not a specification.** The JS clone is what was
-// certified against mupdf's own fillText; this port is certified against the
-// JS, over 3,000 seeded (font, em64x, em64y, pen, cp) tuples covering the TTF
-// composite path (float component transforms), fractional em64 and CFF.
-// `npm run rust:certify` is that gate, and it must print 0 diffs before any
-// number this engine reports means anything.
+// Use JavaScript as the reference because its output was checked against
+// MuPDF fillText. Keep raw outline points as f64 so composite transforms
+// round in the same way, including factors of readInt16 / 16384.
 //
-// Raw outline points are f64 for exactly that reason: composite component
-// transforms are float arithmetic in JS (readInt16/16384) and their rounding
-// has to match bit for bit.
+// Run npm run rust:certify and check for zero differences before using
+// the results. Its 3,000 seeded combinations cover composite TrueType
+// outlines, fractional em64 sizes and CFF.
 pub mod cff;
 pub mod fixed;
 pub mod grays;

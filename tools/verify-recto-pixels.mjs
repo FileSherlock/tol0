@@ -1,23 +1,16 @@
-// verify-recto-pixels.mjs — the MuPDF pixel view over a whole folder of PDFs.
+// Check the MuPDF pixel view for a folder of PDFs. Load each PDF through
+// Recto's file input. Cancel the automatic read, read up to --max-pages
+// pages and turn on the pixel view and Diff.
 //
-// For every PDF: upload it through Recto's real file input, read the first
-// --max-pages pages with the reader (the automatic whole-document read is
-// cancelled first — a 2,400-page document must not hold the run), switch the
-// MuPDF pixel view + Diff on, and collect the adapter's per-box verdicts. The
-// claim under test is the one the view exists for: every line the reader
-// certified byte-clean is re-rendered by engine/render.js at its measured
-// pens and differs from the page in ZERO pixels (to the reader's own standard
-// for the line: its y-phase, its tolerance rung, never under an object mask
-// or box halo). A clean line that differs is a bug in the forward laws (or
-// the adapter's pen/baseline bookkeeping) and fails the run. Lines certified at
-// a tolerance are counted apart, by whether they stand within it: none of them
-// is exact. They and lines with a □ are reported but never counted against
-// the renderer.
+// For each byte-clean line, draw the glyphs again at the measured positions
+// and baseline phase. Ignore pixels under object masks and box halos. Any
+// other pixel difference fails the run. Check both the renderer and the
+// adapter's pen and baseline data if this happens.
 //
-// A page whose read does not finish within --read-timeout seconds (an
-// unmodelled family sends the reader through the whole tolerance ladder) is
-// reported as SKIP: the app is reloaded and the run continues. A skip is
-// loud but it is not a pixel-view failure.
+// Count tolerant lines separately and report whether they fall within
+// their tolerance. Neither these lines nor lines with □ fail the renderer.
+// If a read exceeds --read-timeout seconds, report SKIP, reload the app
+// and continue. A skipped page has no result.
 //
 //   node tools/verify-recto-pixels.mjs [--dir <folder>] [--limit N]
 //        [--max-pages N] [--read-timeout S] [--recto <path>] [--chrome <exe>]

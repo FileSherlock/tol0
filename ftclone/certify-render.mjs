@@ -1,24 +1,15 @@
-// certify-render.mjs — prove engine/render.js draws what mupdf draws.
+// Run npm run certify:render to compare whole lines with MuPDF.
+// certify.mjs checks one glyph at a time. Here both renderers get the
+// same strings and floating-point pen positions. Compare the resulting
+// pixmaps byte by byte to test rounding and how overlapping glyphs blend.
 //
-// certify.mjs proves the rasterizer clone: one glyph, one pen, byte-exact.
-// This proves the two laws the FORWARD renderer adds on top of a certified
-// glyph set — the pen lattice (where a float pen lands) and repeated blending
-// (what overlapping glyphs do to each other) — by laying whole strings out at
-// float pens, handing the SAME float pens to mupdf's own Text/fillText, and
-// byte-comparing the pixmaps.
+// tools/fontgen.mjs builds temporary glyph sets from the bundled fonts
+// (Carlito TTF at em64 1024 and Nimbus Mono PS CFF at em64 791).
+// The test removes them afterwards. It needs no corpus or system fonts.
 //
-//   npm run certify:render
-//
-// Like certify.mjs it needs no corpus and no system font: the glyph sets are
-// generated on the fly by tools/fontgen.mjs from the two redistributable faces
-// in fonts/ (Carlito TTF at em64 1024, Nimbus Mono PS CFF at em64 791 — a
-// real corpus size), into a temp directory that is removed afterwards.
-//
-// Pens sweep every 1/64 px of one pixel in x (the ¼-px lattice and its tie
-// points, 8/64 etc.) and the y phases that matter (0, ¼, ½ − 1/64, ½, ½ + 1/64,
-// ¾), so the rounding rule at the boundaries is measured, not believed. A
-// third case draws glyphs on top of each other at 55 % of their advance to
-// force composite pixels through the blend law in drawing order.
+// Move x across a pixel in steps of 1/64 px to test quarter-pixel ties.
+// Test y at 0, ¼, ½ − 1/64, ½, ½ + 1/64 and ¾ px. To test drawing order,
+// use 55% of the normal advance so that adjacent glyphs overlap.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';

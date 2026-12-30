@@ -1,7 +1,7 @@
-// How a page's producer arrived at its pens (engine/producer-rule.js): the rules, the stretches of a line, a justified line's
-// own space, the page's vote, and a text tested as a hole in its line. Faces with numbers made up
-// for the cases; the rule's measured record on real pages is ../recto-eval's
-// (recreate.mjs).
+// Test how engine/producer-rule.js places letters, sets justified spaces and
+// chooses a page rule. Check proposed text in a gap in the line. These cases use
+// invented font metrics. See ../recto-eval/recreate.mjs for measurements on real
+// pages.
 //
 //   node --test test/producer-rule.test.mjs
 import assert from 'node:assert/strict';

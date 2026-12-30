@@ -1,8 +1,7 @@
-// ladder-bench.mjs — time Recto's ladder (engine/blindocr.js readPageAuto)
-// on one cached page, in Node, exactly as the app runs it: every set of the
-// bundle unless --sets names a list, colour pages through BlindOCR.whitenColored,
-// each pass timed. This is the bench a speed change is measured with; the
-// app itself has no clock.
+// Time each pass of BlindOCR.readPageAuto in Node on a cached page. Use every
+// bundled set unless --sets selects a subset. Process colour pages with
+// BlindOCR.whitenColored. Use these timings to compare changes to the fallback
+// reader.
 //
 //   node tools/ladder-bench.mjs --pdf X.pdf [--page N] [--sets a,b,c | --default]
 //        [--bundle path/to/glyphs.bin] [--json out.json]

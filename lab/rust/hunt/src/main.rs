@@ -1,5 +1,5 @@
-// hunt — the lab's fast engine. Four subcommands, and `selftest` is the one
-// that makes the other three mean anything.
+// Run selftest before using the lab's three search and collection commands. It
+// checks the Rust renderer against the saved JavaScript results.
 //
 //   hunt selftest [--fixtures lab/rust/fixtures/golden.bin]
 //   hunt sweep    --targets <hunt> --fonts a,b|all [--ems 700..1100] [--at 791]

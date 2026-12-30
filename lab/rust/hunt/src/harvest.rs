@@ -1,24 +1,15 @@
-// harvest — the CONNECTED-COMPONENT harvester: ingested pages → ground-truth
-// glyph windows, in the lab's one target format (PGM + index.json).
+// Collect glyph images from connected ink and save PGM files and
+// index.json in the lab's target format.
 //
 //   hunt harvest --doc EFTA01150379 --out h1
 //
-// ## Why this exists next to ../../harvest.mjs
+// For monospaced text, lab/harvest.mjs can fit a grid of equal cells.
+// That grid can split proportional letters. Here we group dark pixels
+// that touch along an edge or at a corner, without assuming a fixed
+// width or a particular renderer. Touching letters can form a single
+// component. Use width and neighbouring labels to filter those cases.
 //
-// `lab/harvest.mjs` fits a cell lattice per band and cuts one window per cell.
-// That is the right tool for a monospace producer and it is **useless on a
-// proportional face**: the lattice is fictional, so the windows are glyph
-// fragments cut at a pitch nothing actually uses, and matching against them
-// proves nothing. This harvester needs no lattice and no candidate renderer —
-// a glyph is a maximal 8-connected run of dark pixels — so it is the GENERAL
-// one, and the monospace harvester is the special case.
-//
-// What it gives up in exchange is the lattice harvester's proof that the cut
-// is right. A component cut is right by construction unless two glyphs touch,
-// which is exactly what the width filter and the neighbour-diversity rule
-// below are for.
-//
-// ## What makes a target trustworthy here
+// How to select a target
 //
 //   1. components: maximal 8-connected runs of px < INK, ≥3 px, smaller than
 //      maxw × maxh (a wider run is two glyphs whose antialias touched);

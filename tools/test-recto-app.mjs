@@ -1,24 +1,19 @@
-// test-recto-app.mjs — end-to-end smoke of the Recto ocr_tool plugin (the
-// synced engine running inside the Django PDF editor). Spawns the Django dev
-// server, opens the app headless, uploads a CERTIFIED document through the
-// real file input (fixtures/corpus/nimbus791/EFTA00751637.pdf — a gate entry,
-// 0 □, read with the entirely-free nimbus791 set) — deliberately NOT Recto's
-// bundled default, which is app-side and may be swapped for experiments — runs
-// Auto OCR on page 1 through the plugin's own entry point, and asserts that
-// byte-clean 'ocr' text boxes landed in the unified text box system — and
-// that the MuPDF pixel view reproduces every clean line's pixels exactly.
-// The pages must have been read by the font lookup: where glyphs/library.glz
-// does not load, the app falls back on the full ladder, which reads this
-// document as well and only takes longer, so nothing else would show it.
-// --broken-library is the other way: the file is kept from the page, the
-// ladder must read, and the console must say so.
+// After syncing the engine or editing Recto's adapter, test it in Chrome.
 //
 //   node tools/test-recto-app.mjs [--recto <path-to-Recto>] [--chrome <exe>] [--broken-library]
 //
-// Run after every `npm run sync:recto` (and after adapter edits in Recto).
-// This is the one place a headless browser is still required, which is why
-// puppeteer-core is a devDependency and not a dependency: the reader, the
-// rasterizer and the gate dropped Chrome entirely.
+// Start the server for the checkout's layout and load EFTA00751637.pdf
+// through the file input. This nimbus791 gate document has no failed
+// clusters and stays the same if Recto changes its startup PDF.
+//
+// Check the automatic layer choice, then run OCR on page 1 with the toolbar.
+// Check the OCR boxes and compare clean lines with the MuPDF pixel view.
+// Also verify lookup ran. The slower fallback can read this document too.
+// With --broken-library, block library.glz and expect the fallback and a
+// console warning instead.
+//
+// This check needs puppeteer-core. The reader, rasterizer and gate run
+// without Chrome.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';

@@ -1,14 +1,13 @@
-// slim.mjs — a page's read, small enough to keep a million of them, and
-// nothing lost. blind-read's JSON spends nine tenths of its bytes on
-// `glyphs: [[ch, pen], …]`; pens sit on the ¼-px lattice (LAWS §1) and rise
-// along a line, so the same information is
-//   g   the glyphs' characters, joined
-//   p   pen·4 as integers, each the difference from the one before
-//   c   { index: px } for the few glyphs clipped under a redaction box
-// A line that does not fit that mould (a pen off the lattice, a character
-// that is not one code point) keeps its `glyphs` untouched. expandPage gives
-// back exactly what pageResult made — same keys, same order, same numbers —
-// and test/bulk.test.js holds it to that.
+// Compress glyph positions without losing information. In blind-read JSON,
+// glyphs accounted for about 90% of the bytes. Use the grid in LAWS §1.
+//
+//   g   characters joined into a string
+//   p   differences between successive positions in quarter pixels
+//   c   { index: px } for glyphs clipped by a redaction
+//
+// Keep glyphs intact for lines with positions off the grid or characters
+// that span multiple code points. test/bulk.test.js checks that expandPage
+// restores pageResult's keys, order and values.
 export function slimLine(L) {
   if (!L.glyphs) return L;
   const { glyphs, ...rest } = L;

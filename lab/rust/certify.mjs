@@ -1,33 +1,18 @@
-// certify.mjs — the gate for lab/rust, and the bridge to its oracle.
+// Run npm run rust:build && npm run rust:certify from the project root.
+// The tests use synthetic pages and bundled fonts (fonts/LICENSES.md).
+// Use tools/gate.mjs separately to check the reader on real documents.
 //
-//   npm run rust:build && npm run rust:certify
+// 1. Compare lab/rust/ftclone with the JavaScript rasterizer in ftclone/.
+//    For 3,000 seeded combinations of font, x and y size, pen and character,
+//    every coverage byte and ink box for each blending rule must match.
+// 2. Compare hunt sweep with lab/sweep.mjs on two controls. Check the
+//    matches in order, each summary row and the stage A survivor counts.
+// 3. Test harvest on a page we drew ourselves. The harvester works from
+//    pixels alone. Each window it selects must match its source byte for
+//    byte. There is no equivalent JavaScript harvester.
 //
-// The Rust engine is a clone of a clone: `lab/rust/ftclone` reproduces
-// `ftclone/`, and `hunt sweep` reproduces `lab/sweep.mjs`. Neither claim is
-// worth anything unasserted, so this file asserts all four of them:
-//
-//   1. selftest — 3,000 seeded (font, em64x, em64y, pen, cp) tuples pushed
-//      through the JS FTClone; the Rust must reproduce every coverage byte
-//      AND every per-law ink bbox. 0 diffs or nothing below counts.
-//   2. control sweeps — two whole sweeps run by `lab/sweep.mjs`, compared
-//      hit for hit (order included), summary row for summary row, and on the
-//      stage-A survivor line.
-//   3. harvest — the connected-component harvester has no JS counterpart, so
-//      it is certified by a CLOSED LOOP instead: a page whose glyphs this
-//      repo rendered itself is harvested blind, and every window it promotes
-//      must come back byte-identical to the render it came from.
-//
-// **Everything here is synthetic and needs no corpus and no system font.**
-// The control targets and the harvest page are drawn by `ftclone/` through
-// faces this repo ships (`fonts/`, OFL/AFPL-free — see fonts/LICENSES.md), so
-// a fresh clone can run the whole gate. That is deliberate: the corpus gate in
-// `tools/gate.mjs` proves the reader against real documents, and this one
-// proves the engine against arithmetic. Neither substitutes for the other.
-//
-// The goldens under fixtures/ are COMMITTED, which is what makes this a
-// regression gate rather than a self-consistency check: if the JS oracle
-// itself changes behaviour, the goldens disagree and say so. Regenerate them
-// deliberately with --regen (~2 min, JS-bound), never to make a failure go away.
+// The committed fixtures also detect changes in the JavaScript reference.
+// Investigate differences before using --regen (about 2 minutes).
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

@@ -1,15 +1,7 @@
-// raster-cache.mjs — where page rasters live, and what they are called.
-//
-// ONE definition, imported by both halves, because the writer
-// (rasterize-mupdf.mjs) and the reader (blind-read.mjs) must agree on a path
-// derived from the document itself — if they drift, the reader silently
-// reports "not rasterized" for a document that was in fact cached.
-//
-// The cache is keyed by sha256(PDF bytes)[:16], so it is bound to the exact
-// document: swap a byte and you get a fresh directory rather than a stale
-// raster read as if it were the new file. Contents are gitignored — they are
-// derived from, and as licence-encumbered as, the source document.
-//
+// Use one cache path for rasterize-mupdf.mjs and blind-read.mjs.
+// The first 16 hex digits of the PDF's SHA-256 identify its directory.
+// Changing the file changes the key. Keep derived images out of Git.
+// The source document's licence also applies to them.
 // Record format (per page, gzipped): 'GRY1' u32-magic | u32 mode | u32 w |
 // u32 h, then
 //   mode 0 : no ink / no image on the page — no body

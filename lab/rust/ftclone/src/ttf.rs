@@ -1,7 +1,7 @@
-// ttf — port of ../../../ftclone/ttf.mjs: cmap(4) lookup + glyf outlines
-// (simple & composite) in font units, y-up. Raw TT points only — implicit
-// conic midpoints are computed by the RASTER side after 26.6 scaling,
-// exactly like ftclone.mjs.
+// Look up characters with cmap format 4 and read simple and composite glyf
+// outlines in font units, with y increasing upwards. Keep raw TrueType points.
+// The rasterizer inserts implicit curve midpoints after scaling to 26.6, as in
+// JavaScript.
 use crate::{err, FontError, RawPt};
 use std::collections::HashMap;
 

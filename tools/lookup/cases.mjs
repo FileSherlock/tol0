@@ -1,4 +1,5 @@
-// cases.mjs — the hard cases of the font lookup, fixed before it was tuned.
+// Keep the difficult lookup cases chosen before tuning so later runs test the
+// same inputs.
 //
 // Each case is a page and what a right read of it is. The drawn pages are set
 // in the free faces that ship with the repo (assets/fonts, PROVENANCE 'free'),

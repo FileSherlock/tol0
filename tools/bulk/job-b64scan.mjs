@@ -1,40 +1,28 @@
-// job-b64scan.mjs — which documents carry base64: the PDF's own text layer,
-// read for the wrapped bodies of attachments.
+// Find likely base64 blocks in the PDF's OCR layer. Printed email often
+// wraps attachments at 76 characters. Scanning that layer takes milliseconds
+// per page. It can confuse 0 with O or l with 1, so use tools/b64/ to read
+// the pixels before decoding an attachment.
 //
-// An e-mail printed to PDF often carries its attachments as base64 — a run of
-// 76-character lines under "Content-Transfer-Encoding: base64". Decoding one
-// needs a byte-exact read of every line (tools/b64/), which costs seconds a
-// page; FINDING them costs milliseconds, because every document here has an
-// invisible OCR text layer (OmniPage's, misread but present). That layer is
-// good enough to say where the base64 is, not what it says: it reads 0 as O
-// and l as 1, so nothing is decoded from it.
+// First remove spaces, quote marks (>), wrapping marks and common OCR
+// artifacts. Account for tags and prefixes such as VALUE=" and ;base64,.
+// Look for at least 40 characters, both letter cases and at least 97% of
+// characters in the base64 alphabet.
 //
-// A base64 line, in a misread layer: quote marks ('>') and spaces stripped,
-// at least 40 characters, ≥ 97 % of them in the base64 alphabet, upper AND
-// lower case, and the alphabet's entropy — a change of character class
-// (upper / lower / digit-or-symbol) at ≥ 45 % of positions. Random base64
-// changes class at 63 % (σ ≈ 6 % over 76 characters); a URL or a word,
-// mostly lower case, at 10–20 %, a file path or a CamelCase XML key at
-// 30–45 %. The layer's own habits come off first: a 'J' read as '.J' or '.I',
-// a printer's soft hyphen ('-', '—') at the end of a wrapped line, a marker
-// the base64 shares its line with (a tag, VALUE=", ;base64,).
+// Require a change between uppercase, lowercase and digits or symbols at
+// least 45% of the time. Random base64 averages 63% (standard deviation
+// about 6% over 76 characters). Words and URLs typically score 10–20%,
+// paths and mixed-case XML keys 30–45%.
 //
-// Lines count only in a RUN: three or more consecutive base64 lines on a page
-// (blank lines neutral), most of them one length (±2) — an attachment body is
-// wrapped at a fixed width, a stray hash or key is not. A body wrapped with
-// the printer's hyphen has no one width: the printer also breaks after a '/',
-// anywhere, so that test does not apply to it. Inside a run a line needs less
-// to count: what is left of a line before a marker, a short piece a soft
-// hyphen ends, a JPEG's fill (`KCgoKCgo…`) whose class hardly changes, all in
-// the alphabet, not long prose.
+// Look for three consecutive lines on a page, ignoring blank lines. Most
+// must agree in length within two characters. Skip the width test when a
+// printer adds hyphens because it can also wrap after any slash. Within
+// a run, allow short fragments and repetitive JPEG data such as KCgoKCgo.
+// Before the run check, 8 of 13 hits in 3,000 documents were XML, paths
+// or link lists.
 //
-// Measured on 3,000 fairly drawn documents before this rule: 13 flagged, 8 of
-// them XML, paths and link lists.
-//
-// A run has a KIND, from the lines around it (kindOfRun below): attachment,
-// message part, header value, form data, link text, other. The document's kind
-// is its most interesting run's: nothing of it is decoded, so a kind is a
-// reading of the misread layer, never a certificate.
+// kindOfRun uses surrounding text to suggest a type (attachment, message
+// part, header value, form data, link text or other). The highest-priority
+// run determines the document's type. Confirm it when decoding.
 //
 // One record per document; most have no base64, and their record is three
 // fields:

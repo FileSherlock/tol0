@@ -1,8 +1,6 @@
-// ftraster.test.js — engine/ftraster.js: a set rasterized ON DEMAND from font
-// bytes must be the set somebody generated in advance, record for record. The
-// bundle's sets came out of tools/fontgen.mjs (the certified clone, mupdf for
-// gids and advances); makeSet reads gids and advances from the font itself,
-// so equality here also proves its cmap and hmtx readers.
+// Compare glyphs built on demand with the sets from tools/fontgen.mjs, record by
+// record. fontgen uses MuPDF for glyph IDs and advances. makeSet reads them from
+// the font, so this also checks its cmap and hmtx readers.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

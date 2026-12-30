@@ -1,45 +1,38 @@
-// decode.mjs — from certified reads to files: every base64 body of every
-// document, decoded, typed, checked, archived with what is known about it.
+// Decode base64 bodies, check each file and archive the results with
+// their source pages and any uncertainty about the bytes.
 //
 //   node tools/b64/decode.mjs --run <read run dir> [--run <dir> …] [--alt <dir>] [--pdf <dir> …]
 //                             [--plan <plan.json> …] --out <archive dir> [--only EFTA…,EFTA…]
 //
-// --pdf: where the source PDFs are (<dir>/<id>.pdf or <dir>/*/<id>.pdf); --plan:
-// a read plan, which names each document's path. With them, wide glyphs and
-// lost characters are first read again exactly on the page itself
-// (glyphcheck.mjs); without, only the checksums settle them.
+// Use --pdf for PDFs in <dir>/<id>.pdf or <dir>/*/<id>.pdf. A --plan
+// file can also supply paths. With the PDF, glyphcheck.mjs tests wide and
+// missing characters against the pixels. Otherwise only checksums can
+// resolve them.
 //
 // <archive>/<EFTA id>/<NN>-<name>   one file per body; the name the MIME
 //                                   headers declared, else <id>-<NN>.<ext>
 // <archive>/manifest.json           everything below, per file
 // <archive>/index.tsv               the same, one row per file
 //
-// Per file: the source document and pages, the declared type and name, what
-// the bytes are (sniff.mjs), size, sha256, the format's own check, and the
-// damage — char ranges of the body that were not read (an unread band, an
-// unexplained cluster) as the byte ranges they touch. status (blocks.mjs
-// verdict):
-//   exact       every character certified — read at tolerance 0, or put back
-//               on proof (read again exactly on the page: glyphcheck.mjs; one
-//               candidate passing a checksum: repair.mjs) — and the file is
-//               known to be whole: its format's reader accepts it, or both
-//               ends of the body are proven
-//   incomplete  every line certified, yet the body itself is cut short — a
-//               reader refuses it, it holds less than its declared size, it is
-//               a fragment, its last group is not whole
-//   unproven    every character certified, and nothing says whether that is
-//               the whole file: no reader for it, an end nothing marks
-//   damaged     some characters were not read; their bytes are wrong and are
-//               listed, everything else is exact
-// Listed and not written, because they are not files:
-//   header-value  a short base64 value of a mail header (DKIM, Exchange)
-//   form-data     a web form's hidden field (VIEWSTATE, EVENTVALIDATION)
-// A file holding more base64 (an image in an element of an XML form, a data:
-// URI in an HTML mail) gives files of its own, `parent` naming the file and
-// `inner` its place, typed and judged by the same rules.
-// When several run directories read the same page, the page with the fewest
-// unread characters wins, so a re-read with another pool only ever improves
-// what an earlier run left.
+// Record the declared name and type, detected type, size, SHA-256 and
+// format check. Convert unread character ranges to affected byte ranges.
+// blocks.mjs assigns one of these results.
+//
+//   exact       All characters pass and the file appears complete. A format
+//               reader accepts it or the evidence establishes both ends.
+//   incomplete  The characters pass but the reader rejects the file, the
+//               size falls short, the body is a fragment or its final
+//               group is incomplete.
+//   unproven    The characters pass but completeness is unknown.
+//   damaged     Some characters remain unread. See the listed byte ranges.
+//
+// A character can pass at tolerance 0, on an exact reread or as the only
+// checksum match (repair.mjs). List header-value and form-data entries
+// without writing files. Check embedded files by the same rules. Use
+// parent and inner to locate each one inside its container.
+//
+// When runs overlap, keep the version of each page with the fewest
+// unread characters.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

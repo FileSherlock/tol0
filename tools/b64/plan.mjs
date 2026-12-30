@@ -1,20 +1,17 @@
-// plan.mjs — from a scan to a read plan: which pool reads each flagged document.
+// Choose a glyph pool for each document the base64 scan flagged.
 //
 //   node tools/b64/plan.mjs --scan <scan run> [--scan …] --out <plan dir>
 //        [--known <read run> …] [--kinds attachment,message part,…] [--pools a,b,…]
 //        [--workers N] [--min-free-gb 10] [--no-probe]
 //
-// The scan says where base64 is; it cannot say which pool reads it. So each
-// flagged document's best page (most base64 lines) is read under the
-// tolerance-0 pools, fast ones first, until one certifies the base64 lines the
-// scan saw there (80 %; failing that, the best pool at 60 % or more: a file with
-// its damage listed is better than none). A document no pool reads stays
-// listed, with the best any pool managed, and is not read.
+// Try the page with the most base64 lines, starting with the faster
+// tolerance-0 pools. Stop when a pool certifies 80% of the expected lines.
+// Otherwise choose the best pool if it reaches 60%. Record lower scores
+// but leave those documents out of the read.
 //
-// R1: a page of 816×1073 has been read by no pool, exact or tolerant, in weeks
-// of trying (lab/families.mjs). A document whose base64 pages are all 816×1073
-// is marked R1 and not probed; a document with some such pages has them left
-// out of its plan. --known: documents a read run already holds are not read again.
+// No tested pool could read the 816 × 1073 px R1 pages (lab/families.mjs).
+// Exclude those pages. Mark a document R1 and skip the probe if all its
+// base64 pages have that size. Use --known to skip documents already read.
 //
 // <plan dir>/plan.json      for tools/b64/read.mjs --plan
 // <plan dir>/report.tsv     every flagged document: status (read | no pool | R1 |

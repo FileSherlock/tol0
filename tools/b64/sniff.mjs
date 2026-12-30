@@ -1,5 +1,5 @@
-// sniff.mjs — what a decoded body IS, from its bytes (never from the name
-// the e-mail declares), and whether it holds together as that kind of file.
+// Identify the file type from the decoded bytes and check whether the file meets
+// that format's requirements. A name in a mail header can be misleading.
 //
 // sniff(bytes) → { ext, mime, label, encrypted? }   — magic numbers, then text kinds
 // check(path, kind) → { ok, tool, note } — the format's own reader, run on

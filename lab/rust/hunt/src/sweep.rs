@@ -1,5 +1,6 @@
-// sweep — the fast half of ../../sweep.mjs: stage A dims prefilter + stage B
-// exact phase sweep over every (face, em64, pen, law), with `--wobble`.
+// Run the two stages of lab/sweep.mjs in Rust. Filter by dimensions, then check
+// exact matches across faces, sizes, pen positions and blending rules. With
+// --wobble, a limited number of pixels may differ by one level.
 //
 // **This is a clone of a JS tool, and the JS is the oracle.** Hit list,
 // summary and stage-A survivor line are compared position by position against

@@ -1,5 +1,6 @@
-// sweep.mjs — when no known family matches: try every (face, em64, pen phase,
-// blend law) and report what reproduces the targets byte-exactly.
+// If no known family matches, try each combination of typeface, size (em64), pen
+// phase and blending rule. Report the combinations that reproduce every target
+// byte exactly.
 //
 //   node lab/sweep.mjs --targets <hunt>                       # the family faces
 //   node lab/sweep.mjs --targets <hunt> --fonts all           # every face on the machine
@@ -7,19 +8,14 @@
 //   node lab/sweep.mjs --targets <hunt> --at 786              # skip stage A
 //   knobs: --report out.json  --min-dim 0.75  --screen 6  --wobble [N]
 //
-// ## Two stages, because the full grid is 64×64 pens × 4 distinct laws per glyph
+// Stage A narrows the search. Render common characters at two pen
+// positions. Look for ink boxes within 1 px of the target dimensions.
+// Use this to rank candidates (../docs/METHOD.md rule 8).
 //
-// **Stage A — the dimensions prefilter.** For a handful of high-observation
-// characters, render at two pens and demand the ink bbox be within ±1 px of
-// some target of that character. Cheap, and it collapses em64 700..1100 to a
-// few survivors. It RANKS; it never decides (../docs/METHOD.md rule 8).
-//
-// **Stage B — the exact sweep.** On each survivor, walk the whole 64×64 pen
-// lattice. Every render is cropped at the LAW'S OWN ink threshold and hashed
-// against every target of that character under all four distinct laws at once. It runs
-// on a screen of the most-observed characters first, and only opens up to the
-// full alphabet for a configuration that already scored — a wrong config
-// scores zero on the common letters and is abandoned in milliseconds.
+// Stage B checks all 64 × 64 pen positions for each remaining candidate.
+// Crop at each of the four blending rules' ink thresholds and compare
+// hashes with targets for the same character. Try the most common letters
+// first. Only a configuration that scores a hit gets a full alphabet test.
 //
 // ## What a hit means, and what it does not
 //

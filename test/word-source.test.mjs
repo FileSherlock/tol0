@@ -1,7 +1,7 @@
-// The way back from a page to the Word document behind it. The fixture holds
-// two generated documents (made-up words) and where the PDFs Word 365 saved
-// of them have every letter; recto-eval makes it (tools/word-source-fixture.mjs)
-// and measures the same on many more (probes/word/SOURCE.md).
+// Test Word source reconstruction using two generated documents with invented
+// words. Compare letter positions against Word 365 PDF exports. See
+// tools/word-source-fixture.mjs and probes/word/SOURCE.md in recto-eval for the
+// fixture and further measurements.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

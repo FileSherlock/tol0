@@ -1,8 +1,7 @@
-// jpeg.mjs — a strict baseline-JPEG entropy decoder that says WHERE a file
-// stops making sense. Pixels are not reconstructed; every MCU's Huffman codes
-// are walked, and the first impossibility is reported with its byte offset:
-// a bit pattern no table holds, a coefficient run past 63, a restart marker
-// out of turn or missing, a marker before the last MCU, data after it.
+// Locate the first invalid byte in a baseline JPEG. Walk the Huffman codes in
+// each minimum coded unit (MCU) without drawing pixels. Report an unknown code, a
+// run past coefficient 63, a missing or misplaced restart marker, an early marker
+// or extra data after the final MCU.
 //
 // JPEG carries no checksum, so this is the next best oracle for a decoded
 // body read with less than certainty: a wrong base64 character flips 6 bits of

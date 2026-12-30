@@ -1,4 +1,5 @@
-// read.mjs — the certified read of the documents that carry base64, page-parallel.
+// Read the pages in a base64 plan in parallel and record which lines pass the
+// certification checks.
 //
 //   node tools/b64/read.mjs --plan <plan.json> --out <run dir> [--workers N] [--chunk 6]
 //

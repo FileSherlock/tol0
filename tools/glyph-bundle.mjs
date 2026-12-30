@@ -1,8 +1,6 @@
-// glyph-bundle.mjs — node reader for assets/glyphs/glyphs.bin, THE glyph
-// dictionary: every fontgen set in one binary file (raw gray + true-alpha
-// planes, no JSON/base64 at load). Built and byte-certified against the
-// committed .npz rasters by export-glyphs.mjs; the browser engine
-// (src/blindocr.js parseBundle) reads the identical layout via DataView.
+// Read assets/glyphs/glyphs.bin in Node. export-glyphs.mjs packs the local .npz
+// rasters into gray and alpha planes. In the browser, parseBundleDir in
+// engine/blindocr.js reads the same bytes using DataView.
 //
 // Layout (little-endian):
 //   'GBF1' u32-nSets

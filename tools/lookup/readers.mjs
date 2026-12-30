@@ -1,10 +1,10 @@
-// readers.mjs — the v1 readers a lookup read is held against, each as it runs
-// today. Every one opens the page anew and returns { lines, ms, sets, pass? }.
-//   all    every set on this machine, one by one, tolerance 0, the page's own
-//          palette: the unrestricted reader
-//   pool   the certified family pool that is known to read the page
-//   app    the automatic reader as the browser app runs it (app roster, full ladder)
-//   bulk   the automatic reader as the bulk runner runs it (bulk roster, byte-exact rungs)
+// Compare lookup with four v1 readers. Each opens a fresh copy of the
+// page and returns { lines, ms, sets, pass? }.
+//
+//   all   Try each local set separately at tolerance 0 with the page palette.
+//   pool  Use the family pool known to read the page.
+//   app   Try the app's font list and all fallback passes.
+//   bulk  Use the bulk font list and only the exact passes.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

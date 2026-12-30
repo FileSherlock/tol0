@@ -1,9 +1,7 @@
-// cff — port of ../../../ftclone/cff.mjs: minimal CFF/Type2 outline extractor.
-// Interprets Type2 charstrings (hints skipped, masks consumed) into contours
-// of lines + CUBIC beziers in charstring units. The f64 accumulation order
-// matches the JS interpreter statement-for-statement. gid comes from the
-// caller (mupdf's encodeCharacter on the same bytes, embedded in fixtures /
-// gidmaps.json).
+// Decode CFF Type 2 charstrings into lines and cubic Bézier curves in charstring
+// units. Skip hints and consume mask bytes. Use the same f64 operation order as
+// the JavaScript interpreter. The caller supplies gid from MuPDF encodeCharacter
+// on the same font bytes (see fixtures/gidmaps.json).
 use crate::{err, CffContour, CffSeg, FontError};
 use std::collections::HashMap;
 

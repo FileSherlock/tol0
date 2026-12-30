@@ -1,4 +1,4 @@
-// lookup-baseline.mjs — the v1 readers on the measured pages, written down.
+// Save the v1 readers' results on the evaluation pages for later comparisons.
 //
 //   node tools/lookup-baseline.mjs                      read, write docs/lookup/baseline.json
 //   node tools/lookup-baseline.mjs --checks <dir>       …and record the logs of the repo's own checks

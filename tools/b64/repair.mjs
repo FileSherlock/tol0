@@ -1,33 +1,19 @@
-// repair.mjs — the characters a read could not certify, put back by the
-// file's own checksums. No I/O; decode.mjs calls it on a damaged body.
+// Try replacements for missing base64 characters and glyphs whose
+// advances imply a wider character. blocks.mjs records FILL positions
+// and width constraints. decode.mjs handles file I/O.
 //
-// A damaged range is a run of base64 characters whose glyphs no set
-// explained (blocks.mjs puts FILL there and records where). Inside a
-// checksummed stream such a range is not lost: of the 64 characters that
-// could stand at one position, the one that makes the stream verify is the
-// sender's — a wrong one passes a 32-bit check with probability 2⁻³², and a
-// repair is accepted only when exactly ONE candidate passes. That is a
-// certificate of the same strength as the read's own (an exact pixel match
-// cannot false-positive either), so a repaired byte counts as read.
+// Accept a checksum repair only when exactly one candidate verifies.
+// This tests the candidates tried. It cannot rule out every collision.
+//   PDF   Inflate FlateDecode streams and check Adler-32. A CCITT G4
+//         stream has no checksum. Its row widths, row count and end
+//         markers supply structural checks only.
+//   ZIP   Check member sizes and CRC-32, including Office archives.
+//   PNG   Check the CRC-32 of each chunk's type and data.
 //
-// The same goes for a WIDE glyph (blocks.mjs wideGlyphs): a character the
-// read certified although its pen step proves a wider glyph stood there. Its
-// candidates are the few characters of that width, and the checksum picks.
-//
-// The checks, by container:
-//   PDF   a FlateDecode stream is a zlib stream: inflate + Adler-32;
-//         a CCITT G4 image (scanned pages) has no checksum but no slack
-//         either: every row must decode to the page width against the row
-//         above, all `Rows` of them, then the end-of-block code, then the
-//         end of the stream (ccitt.mjs) — a structural check, weaker than a
-//         CRC, so it too stands only when ONE combination passes
-//   ZIP   (and every Office file: docx, xlsx, pptx, pptm…) a member's data
-//         inflates (method 8) to its declared size with its declared CRC-32
-//   PNG   every chunk carries a CRC-32 of its type and data
-// A range outside every verifiable stream, or several ranges in one stream
-// whose combinations are too many to try, stays damaged — listed, not
-// guessed. (A wide glyph outside every stream gets the commonest verified
-// substitute for its character, if this body has one, and stays listed.)
+// Keep damage listed when a range has no verifiable stream or the
+// search is too large. A wide glyph outside a stream may take the most
+// common verified substitute for that character in the body. Keep it
+// listed too.
 import { constants, crc32, inflateRawSync, inflateSync } from 'node:zlib';
 import { g4 } from './ccitt.mjs';
 const SYNC = { finishFlush: constants.Z_SYNC_FLUSH };

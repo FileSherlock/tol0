@@ -1,30 +1,21 @@
-// identify.mjs — the zero-priors first move of a hunt: try EVERY answer this
-// project already has (families.mjs) against harvested targets, through the
-// certified ftclone.
+// Use ftclone to compare harvested targets with known producer families.
 //
 //   node lab/identify.mjs --targets courier
 //   node lab/identify.mjs --targets <hunt> --scan times.ttf [--ems 448..1280]
 //
-// Mode 1 (default) — every renderable family, ~1 s each. Ends in a verdict:
-//   "VERDICT: <family>"        the producer is known; go read the document
-//   "no known family matches"  with the fingerprint and the next probes
+// By default, try each renderable family in families.mjs (about 1 s each).
+// A verdict names a match. If none matches, check the fingerprint and the
+// suggested probes. If the face looks right, use --scan to count exact
+// matches at each size. Look for a single peak with no hits within ±30
+// em64 units. A broad peak suggests trying another face.
 //
-// Mode 2 (`--scan <face>`) — the follow-up when no family matches but the FACE
-// looks right: sweep em64 over a range and report exact counts per size. A
-// real config is SHARP — one spike and nothing within ±30 of it. A broad hump
-// is not a weak signal, it is the wrong face.
+// Align the ink boxes and check their dimensions using the threshold for
+// that blending rule. A fixed threshold can include faint edge pixels
+// (250–254) and add 1–2 px to the width. Compare every byte in the target
+// window, including white margins. Reject extra ink along the border.
 //
-// ## The exact test, and why it is this strict
-//
-// A candidate matches a target when, aligned on their ink bboxes:
-//   - the bbox DIMENSIONS agree (measured at the law's own ink threshold, not
-//     at a constant — a faint 250..254 fringe otherwise makes every glyph
-//     measure 1–2 px too wide and get rejected before its bytes are compared);
-//   - every byte of the FULL target window agrees, white margins included;
-//   - no stray candidate ink hugs the window border.
-//
-// Exactness cannot false-positive, which is the whole reason this is worth
-// running blind (../docs/METHOD.md rule 8: cheap screens rank, this decides).
+// Use quick comparisons to rank candidates and the full render to check
+// them (../docs/METHOD.md rule 8). Faces with identical pixels can tie.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { FTClone } from '../ftclone/ftclone.mjs';
 import { FAMILIES, LAWS, covMin, SCAN_DEFAULT, face } from './families.mjs';

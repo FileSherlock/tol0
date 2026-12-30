@@ -1,4 +1,4 @@
-// recto-layout.mjs — where things live in a Recto checkout, and how to serve it.
+// Locate Recto's plugin files and choose the server command for that checkout.
 //
 // Recto exists in two layouts, and the tools here work with either:
 //   static   the client-side site: web/plugins/ocr_tool/{engine,glyphs,cache}/,

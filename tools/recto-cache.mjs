@@ -1,6 +1,6 @@
-// recto-cache.mjs — regenerate Recto's precomputed OCR cache for its startup
-// document (ocr_tool/cache/<sha256>.json), which Recto commits so visitors get
-// the boxes without running the engine.
+// Rebuild the saved OCR result for Recto's startup document
+// (ocr_tool/cache/<sha256>.json). Recto commits this file so visitors can see the
+// text boxes without running OCR.
 //
 // Django layout: the adapter writes that file itself at the end of a full
 // automatic read of the startup document in DEBUG mode; this just opens the app

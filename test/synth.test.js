@@ -1,12 +1,8 @@
-// synth.test.js — the synthetic examples (synth/): pages mupdf drew in the
-// free faces, with every answer computed as they were drawn. Each is read as
-// the gate reads a document — its embedded image decoded (rasterize-mupdf
-// pageRecord), its pool's sets at its pool's tolerance, page after page with
-// the cross-page carry — and must give its transcript row for row with no □;
-// and every mark on it must come out of detectObjects and barShapes as its
-// spec says: a bar a box at the bar's own pixels that barShapes calls a bar,
-// a logo or a plate or a band a box that it calls no bar, for the reason
-// given; and no box anywhere else may be called a bar.
+// Decode each synthetic page's embedded image. Use the same pool, tolerance and
+// cross-page state as the gate. Require the expected text on every row with no □.
+// Check that detectObjects finds each mark and barShapes identifies only the
+// specified bars at the correct pixels. Check the reason for rejecting each logo,
+// plate or band.
 //
 // The sets are taken from their committed .npz (assets/fonts/), not from the
 // per-machine bundle, so this runs on a fresh clone: npm install, npm test.

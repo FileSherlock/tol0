@@ -1,14 +1,11 @@
-// ---------------------------------------------------------------------------
-// fontgen.mjs — glyph raster generator (JS successor of the retired Python
-// tools/fontgen/fontgen.py, tag `python-era`). Renders every char of a font
-// at all requested subpixel pen phases and writes one assets/fonts/*.npz in
-// the exact layout export-glyphs.mjs consumes (meta/adv/g_*/o_* npy entries).
+// Draw each character at the requested pen phases. Write one file in
+// assets/fonts/ with the meta, adv, g_* and o_* NPY entries that
+// export-glyphs.mjs expects. The former Python tool is in tag python-era.
 //
-// The rasterizer is ftclone/ftclone.mjs — the certified pure-JS port of the
-// mupdf-1.28 glyph pipeline (FT 26.6 unhinted + ftgrays FT_INT64 + FZ_BLEND
-// over white), byte-certified 0-diff against mupdf-wasm fillText for both TTF
-// and CFF paths (run `npm run certify:ftclone` to re-certify). Unlike
-// fillText it can place pens on any 1/64 px, so all phases are first-class.
+// ftclone/ftclone.mjs reproduces the MuPDF 1.28 pipeline in JavaScript
+// (unhinted FreeType 26.6, ftgrays FT_INT64 and FZ_BLEND over white).
+// It can place the pen at any multiple of 1/64 px. Run npm run
+// certify:ftclone to compare TTF and CFF glyphs with MuPDF WASM fillText.
 //
 // mupdf (the wasm npm package) is used ONLY for character→gid mapping and
 // design-unit advances — never to rasterize. The pixels come from FTClone.

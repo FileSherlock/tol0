@@ -1,5 +1,5 @@
-// job-pages.mjs — the certified read of a few pages of one document, for the
-// base64 pipeline (tools/b64/read.mjs forks it through tools/bulk/pool.mjs).
+// Read selected pages of one document for the base64 decoder. tools/b64/read.mjs
+// starts this job through tools/bulk/pool.mjs.
 //
 // The bulk read job takes a document at a time, which is right for a corpus
 // of one-page e-mails and wrong for an attachment printed over 2,427 pages:

@@ -1,6 +1,5 @@
-// pages.mjs — the pages the lookup is measured on, and how a page of any of
-// them is loaded. One list, so that the v1 baseline, the tests and the
-// comparison report all speak of the same pages.
+// Load the same evaluation pages for the v1 baseline, tests and comparison
+// report.
 //
 // `pool` names the certified family pool (tools/glyph-registry.mjs POOLS) that
 // is known to read the page; a page without one is held to the all-sets read

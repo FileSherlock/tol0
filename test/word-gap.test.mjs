@@ -1,4 +1,5 @@
-// What a hidden text leaves its line, by itself (engine/word-gap.mjs).
+// Test how much space the surrounding line leaves for missing text
+// (engine/word-gap.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { plainHolds, unknown, widthsOf } from '../engine/word-gap.mjs';

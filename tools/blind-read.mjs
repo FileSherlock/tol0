@@ -1,70 +1,25 @@
-// blind-read.mjs — self-calibrating byte-exact reader: NO layout constants.
-// The scanning physics (ink bands, baseline pin, left→right composite-aware
-// scan, non-text object detection, space calibration) live in ONE shared
-// place, ../engine/ocr-engine.js — the same DOM-free core the browser/Recto app
-// (engine/blindocr.js) runs. This file owns only what's CLI-specific: raster
-// acquisition from the GRY1 cache (readGray/cachePages), the glyph bundle
-// loader (tools/glyph-bundle.mjs, a Node Buffer reader — the app's parallel
-// reader in blindocr.js uses DataView; two I/O front ends for one binary
-// format, not the matcher), CLI arg parsing, truth-diffing, and text/JSON
-// output.
+// Read one cached PDF or page raster. read-core.mjs handles decoding,
+// sets and output rows. ocr-engine.js finds bands, estimates baselines
+// and spaces and compares glyphs with the ink.
 //
-// Where the main app assumes the corpus grid (rows 40+18·r, baseline +11,
-// startX 45, measureText spacing), the engine measures everything from the
-// page:
-//
-//   1. ink bands       : maximal runs of inked rows, split on blank rows;
-//   2. baseline pin    : per band, try candidate baselines (integer AND ½-px
-//                        y-phase) and keep the one whose leftmost glyphs
-//                        byte-match;
-//   3. left→right scan : at the leftmost unexplained ink column, try every
-//                        (glyph, ¼-px x-phase) whose first ink column lands
-//                        there; predicted = blend(explained-canvas, coverage)
-//                        via the proven law dst=(dst·(256−e))>>8, e=cov+(cov>>7);
-//                        byte-exact on the glyph's ink (pixels the NEXT glyph
-//                        may darken are held pending and settled when it is
-//                        blended in). Accept the candidate explaining the most
-//                        ink; pens come out on the ¼-px lattice for free;
-//   4. spaces          : measured pen gaps vs advances — space width is
-//                        self-calibrated from the gap histogram, narrow styled
-//                        spaces become measurements instead of model errors.
-//
-// Multiple glyph sets may be given; the reader auto-picks per band (font
-// detection). Sets come from the committed fontgen rasters (assets/fonts/*.npz,
-// zero corpus pixels), exported by export-glyphs.mjs.
-//
-//   node tools/blind-read.mjs --pdf fixtures/corpus/v3.pdf --page 2
-//   node tools/blind-read.mjs --pdf fixtures/corpus/v3.pdf --all --truth fixtures/corpus/v3.txt
-//   node tools/blind-read.mjs --raster <page.gray.gz> --glyphs times16,arial16
+//   node tools/rasterize-mupdf.mjs --pdf X.pdf
 //   node tools/blind-read.mjs --pdf X.pdf --all --pool nimbusrom
+//   node tools/blind-read.mjs --pdf X.pdf --page 2 --truth X.txt --json page.json
+//   node tools/blind-read.mjs --raster <page.gray.gz> --glyphs times16,arial16
 //
-// Colour pages (mode 4 rasters, u8 RGB) go through ONE implementation of the
-// colour law, Engine.colourInk (docs/LAWS.md §9): coloured text becomes the
-// black-ink coverage it was drawn as, through the page's own pens, and reads
-// with the sets the reader has; what no pen explains is whitened. Coloured
-// ink that stays unread is counted apart in the summary ("of which N
-// coloured ink") so a document's neutral-text □ stays comparable.
+// --pdf uses the cached embedded image so rendering cannot change the
+// original pixels. --pool loads a family recipe from glyph-registry.mjs.
+// Later flags override it. --truth checks results after recognition.
+// For RGB pages Engine.colourInk recovers coverage (LAWS §9). The summary
+// counts unread coloured clusters separately.
 //
-// A --pdf must already be in the raster cache (fixtures/raster-cache/, keyed by
-// the PDF's sha256): `node tools/rasterize-mupdf.mjs --pdf X.pdf` fills it.
-// The reader never renders a page itself — it reads the producer's own
-// embedded page image, because rendering would invent pixels.
+// --shadow permits matches with no open ink (LAWS §8). These were wrong
+// more often than right on real bars. The third glyph field counts
+// covered pixels. barEvidence records visible pixels and the unproven
+// flag by zero-based glyph index. The transcript retains the character.
 //
-// `--pool <name>` takes a certified family recipe (glyphs + tol + palette/
-// quant) straight from the ONE registry, tools/glyph-registry.mjs POOLS —
-// the same source gate.mjs reads, so a pool can never drift from its
-// certified command. Explicit flags after it still win.
-//
-// `--shadow` reads glyphs from their shadow alone under a redaction box's
-// edge (docs/LAWS.md §8) — off by default, measured wrong more often than
-// right on real boxes; the JSON marks such glyphs with a 3rd tuple element
-// (pixels the box destroyed) and `shadow` reads carry no open ink at all.
-// A line's barEvidence gives the open pixel count and unproven flag by
-// zero-based glyph index. The plain transcript keeps the character.
-//
-// Debug envs (see ../engine/ocr-engine.js scanLine): BR_DEBUG=1 (fail pixels),
-// BR_LINE=<baseline> (accept trace), BR_PIX=<col> (per-pixel rejection detail),
-// BR_PROF=1 (probe count and time per sweep, per page).
+// Debug scanLine with BR_DEBUG=1 for failures, BR_LINE=<baseline> for
+// matches, BR_PIX=<col> for rejected pixels or BR_PROF=1 for timings.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { POOLS } from './glyph-registry.mjs';

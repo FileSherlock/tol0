@@ -1,5 +1,5 @@
-// read.mjs — the lookup reader (engine/lookup.js) on a page of pages.mjs, beside
-// the v1 readers of readers.mjs and with the same kind of answer.
+// Read an evaluation page from pages.mjs with engine/lookup.js. Return the same
+// result format as the v1 readers in readers.mjs.
 import { createRequire } from 'node:module';
 import { readBundle } from '../glyph-bundle.mjs';
 import { loadIndex, memoryIndex } from '../lookup-index.mjs';

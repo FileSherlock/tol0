@@ -1,4 +1,4 @@
-// export-set-fonts.mjs — every glyph set's FACE, as one generated table.
+// Generate a table that maps each glyph set to its typeface.
 //
 // The registry's PROVENANCE records which font file each set was rendered
 // from; Recto needs the human side of that fact — family name, bold, italic —

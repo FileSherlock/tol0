@@ -1,14 +1,9 @@
-// ---------------------------------------------------------------------------
-// render.test.js — the forward renderer (engine/render.js) on synthetic sets,
-// and the round trip that makes it the reader's own certificate: a page
-// rendered here reads back clean with the input transcript at the input pens.
+// Run node test/render.test.js to check engine/render.js. Read a synthetic
+// page back and compare its text and pen positions with the input.
 //
-//     node test/render.test.js
-//
-// Corpus-free and asset-free like engine.test.js; glyph records mirror the
-// shape tools/glyph-bundle.mjs materializeSet produces. The real-mupdf
-// certification of the lattice + blend forward laws is ftclone/certify-render.mjs.
-// ---------------------------------------------------------------------------
+// The synthetic records follow tools/glyph-bundle.mjs materializeSet.
+// Use ftclone/certify-render.mjs to check pen rounding and blending against
+// MuPDF with real glyph sets.
 const test = require('node:test');
 const assert = require('node:assert');
 const R = require('../engine/render.js');

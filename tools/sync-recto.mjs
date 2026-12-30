@@ -1,42 +1,22 @@
-// sync-recto.mjs — push the certified engine into the Recto PDF editor's
-// ocr_tool plugin. This repo stays the ONLY place the engine is developed
-// (edit -> gate -> sync); Recto's copies are verbatim and never hand-edited
-// there. That direction is the whole point: Recto runs the same bytes the
-// gate certified, so a read in the browser is the read the gate proved.
+// Copy the tested engine and glyph library to Recto. Edit them in tol0.
+//   node tools/sync-recto.mjs                 Update ../Recto.
+//   node tools/sync-recto.mjs --recto <path>  Choose another checkout.
+//   node tools/sync-recto.mjs --check         Report differences only (exit 1).
+//   node tools/sync-recto.mjs --allow-partial Accept missing sets.
 //
-//   node tools/sync-recto.mjs             # sync (default Recto: ../Recto)
-//   node tools/sync-recto.mjs --check     # report stale files, write nothing (exit 1 if stale)
-//   node tools/sync-recto.mjs --recto <path-to-Recto>
-//   node tools/sync-recto.mjs --allow-partial   # sync a bundle that is missing sets
+// Check the inputs before writing. A fresh clone has only 24 of the
+// 127 registered sets. The gate uses named pools, so passing it does
+// not guarantee a complete dictionary. A partial sync can remove fonts
+// that Recto could previously read.
 //
-// What syncs (the ocr_tool plugin: web/plugins/ocr_tool/ in the static Recto,
-// ocr_tool/static/ocr_tool/ in the Django one — tools/recto-layout.mjs):
-//   engine/{core,ocr,ocr-engine,blindocr,lookup,library,readlookup,render,set-fonts,hypothesis,ftraster,producer-rule}.js -> <plugin>/engine/
-//   static Recto also gets the portable Word modules, in text_tool/engine/ and word_source/engine/
-//   assets/glyphs/glyphs.bin (THE dictionary) -> <plugin>/glyphs/
-//     (+ index.json listing it — Recto's adapter passes the listed files to
-//      BlindOCR.loadSets; a bare .bin entry loads every set in the bundle)
-//   the same bundle with its lookup index, packed as one file (engine/library.js)
-//     -> <plugin>/glyphs/library.glz. This is what the app reads with; glyphs.bin
-//     is what it falls back on. The index comes from assets/glyphs/lookup/, and
-//     one that is not of this glyphs.bin refuses the sync: the lookup would
-//     search for pictures the bundle does not have, and quietly find less.
-//     The file is opened again and compared before it is written. --check
-//     compares what is IN it: gzip's bytes may differ between Node versions.
-// Cache-busters: the static Recto's build stamps every script with its content
-// hash, so nothing is rewritten there; in the Django layout the engine
-// versions in ocr_tool/tool.py are rewritten to a content hash.
+// The lookup index must match glyphs.bin even with --allow-partial.
+// Reopen the packed library and compare its contents before copying.
+// Compare uncompressed data because gzip output varies by Node version.
 //
-// THE PARTIAL-BUNDLE GUARD is this repo's addition, and it is not pedantry.
-// glyphs.bin bundles whatever .npz you happen to have locally (most faces are
-// not redistributable — see docs/FONTS.md), so a fresh clone builds a bundle
-// with 13 of 77 sets. Pushing that into Recto would silently replace the app's
-// dictionary with a smaller one: no error, no crash, just a reader that
-// quietly stops recognizing faces it used to read. The gate would not catch it
-// — it reads through named pools, not the whole bundle. So an incomplete
-// bundle refuses to sync, in the same voice the gate uses for a skipped
-// document: loudly, naming what is missing, and never as a pass. The guards
-// stand before the first file is written, so a refused sync changes nothing.
+// recto-layout.mjs selects the static or Django plugin directory.
+// Copy ENGINE_FILES, library.glz and the fallback glyphs.bin with its
+// index.json listing. Static sites also receive WORD modules for installed
+// plugins. Their build hashes assets. Only Django needs tool.py updated.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

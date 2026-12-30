@@ -1,4 +1,5 @@
-// clip-bench.mjs — how often is a glyph read from under a redaction box RIGHT?
+// Measure how often the reader identifies a character correctly when a redaction
+// hides part of it.
 //
 // The edge model (docs/LAWS.md §8) lets the reader transcribe a glyph that a
 // black box mostly destroyed, from the column or two it leaks on the open

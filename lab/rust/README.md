@@ -1,11 +1,8 @@
-# lab/rust — the fast engine
+# Run the font search in Rust
 
-The lab's exhaustive sweep is hours of JavaScript. This is the same search in
-Rust, **certified against that JavaScript as its oracle**, and it is the
-difference between a refutation costing an afternoon and costing a minute.
-
-Refutation is most of what a hunt does, so that difference is the whole case
-for this directory.
+Use the Rust implementation for exhaustive searches. Build it with
+Cargo, then compare its results with the JavaScript implementation.
+The two control searches below ran 40–45 times faster in Rust.
 
 ```bash
 npm run rust:build            # cargo build --release (needs a Rust toolchain)
@@ -101,7 +98,7 @@ crates describing one file (`ftclone.mjs`), and `sweeplib`/`huntio`/`laws`/
   briefs) did not come across. `--ckpt` is what actually earned its keep: one
   fsynced JSONL line per finished config, so a killed sweep loses at most one.
 - **The GPU did not come across**, and that is decided rather than deferred —
-  see *Deliberately not here* in [../README.md](../README.md).
+  see [the lab guide](../README.md#deliberately-not-here).
 
 ## Two things measured here that changed the lab
 

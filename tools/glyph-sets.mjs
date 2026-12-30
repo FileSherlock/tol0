@@ -1,28 +1,11 @@
-// ---------------------------------------------------------------------------
-// glyph-sets.mjs — what glyph sets you have, what you don't, and why.
+// Inspect the archives listed in glyph-registry.mjs.
+//   node tools/glyph-sets.mjs           Count local sets by source.
+//   node tools/glyph-sets.mjs --plan    Show how to obtain missing sets.
+//   node tools/glyph-sets.mjs --verify  Regenerate and check the free sets.
 //
-//   node tools/glyph-sets.mjs            # status: present / missing, by class
-//   node tools/glyph-sets.mjs --plan     # the exact fontgen command per missing set
-//   node tools/glyph-sets.mjs --verify   # regenerate every SHIPPED set from
-//                                        #   fonts/ and byte-compare the payload
-//
-// A .npz is a set of rasterized glyph bitmaps OF A FACE, so it inherits that
-// face's licence. Only the 'free' class is committed here; the rest you
-// regenerate from your own fonts. tools/glyph-registry.mjs PROVENANCE holds the
-// recipe for each, extracted from the .npz metas themselves.
-//
-// --verify is the honest half of that claim. "Regenerate it yourself and you
-// get the same bytes" is worth nothing unasserted, so this re-renders each
-// shipped set through fontgen and compares the BUNDLE PAYLOAD — the bytes the
-// engine actually reads. (Whole-file .npz comparison would fail on meta alone:
-// meta records the font path it was generated from.)
-//
-// It covers the 'free' class only, and that is not merely a licence
-// consequence: every free set is `phasesY: '0'`, and only those reproduce.
-// The 26 legacy '0,0.5' sets provably do not — see PROVENANCE in
-// glyph-registry.mjs for what that costs (measured: no transcript, 1 px of
-// reported baseline). --plan flags them inline.
-// ---------------------------------------------------------------------------
+// Only free sets ship here. Compare bundle payloads because archive
+// metadata contains local font paths. See docs/FONTS.md for build
+// requirements and the legacy half-pixel differences.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

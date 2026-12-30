@@ -1,27 +1,22 @@
-// read-report.mjs — a bulk read run (bulk.mjs read), as the project's score
-// and its to-do list.
+// Summarize a bulk read, even while the job is running.
 //
 //   node tools/bulk/read-report.mjs <read run dir> [--inventory <inventory run dir>] [--json out.json]
 //
-// The score: how many DOCUMENTS are right at tolerance 0 — every line of every
-// page read with nothing unexplained — then pages, then lines. A page is
-//   clean     every band read, no unexplained cluster (□), at a tolerance-0 rung
-//   tolerant  the same, but the rung that managed it allowed ±1 or more per
-//             pixel (--ladder all): read, NOT right at tolerance 0
-//   partial   some lines clean, some not
-//   unread    ink on it and no set read any of it
-//   empty     no bands at all          vector  no embedded image
-//   skipped   the inventory said it is not rendered text (scan, small, blank…)
-//             and the read did not try (bulk.mjs read --inventory)
-// A document is RIGHT when it has a clean page and every other page is clean,
-// empty or a skipped blank — a document with a scanned page in it is not.
-// The to-do list: which sets did the reading, where the time went (the
-// slowest documents are engine work, not set work), and — with the inventory
-// of the same corpus — which WRITERS and LINE HEIGHTS hold the lines nobody
-// reads yet: each such group is a glyph set to hunt, and its size is what the
-// hunt is worth.
+// A document counts towards right if it has at least one clean page and
+// every other page is clean, empty or a skipped blank. For strictRight,
+// clean pages must also pass the residual ink check.
 //
-// Streams the parts; safe on a run that is still going.
+//   clean      all bands read at tolerance 0 with no failed clusters
+//   tolerant   all bands read without failures at a positive tolerance
+//   partial    at least one band read, with failures or unread bands
+//   unread     unread bands only
+//   empty      no read or unread bands recorded
+//   vector     no embedded image
+//   skipped    inventory class excluded from the read
+//
+// Use the report to check glyph sets and time spent. Add --inventory for
+// the same corpus to group unread lines by producer and line height.
+// Large groups suggest which fonts and sizes to investigate first.
 import { createReadStream, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
@@ -44,7 +39,7 @@ const bump = (m, k, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
 const top = (m, n = 12) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 const pct = (a, b) => (b ? (100 * a / b).toFixed(1) + ' %' : '–');
 
-/** a page status 'clean' whose lines leave no ink over either: certified, not only free of □ (records since 2026-12-27 say) */
+/** A clean page passes if no line reports residual ink. Records since 2026-12-27 include this field. */
 export const certified = P => pageStatus(P) === 'clean' && P.lines.every(L => !L.residual);
 
 export function pageStatus(P) {

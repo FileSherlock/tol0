@@ -1,7 +1,7 @@
-// Optional 96 dpi Word PDF profile for render.js. Model a transparency
-// group on white. A linear glyph's alpha array stores the raw white
-// background byte. Accumulate opacity in the group, then composite once
-// onto the page. No change to the ordinary reader or its tolerance.
+// For the optional 96 dpi Word profile, blend the glyphs as a transparency group
+// on white. For linear glyphs, alpha holds the raw byte on white. Accumulate
+// opacity in the group and composite it onto the page once. The default reader
+// and tolerance stay the same.
 export function over(opacity, raw) {
   const effective = 255 - raw;
   return (255 * effective + opacity * (256 - effective)) >> 8;

@@ -1,11 +1,7 @@
-// job-inventory.mjs — what every page of a corpus IS, before anyone reads it.
-//
-// A year of reading is steered by this table: which pages are rendered and
-// which are scans (tolerance 0 only ever reads the first kind), which pages
-// are the same pixels under another name (an e-mail chain repeats its tail in
-// every reply), which producer wrote a document, how tall its lines are. It
-// costs milliseconds a page — no glyph set is loaded — so it is run over
-// everything, once, and re-run when a column is added.
+// Record page properties before recognition. Use the inventory to
+// separate scans from rendered pages, find duplicate images across files
+// and group pages by producer and line height. The job loads no glyphs.
+// Run it once for the corpus and repeat when adding a column.
 //
 // One record per document:
 //   { name, bytes, sha (sha256[:16] of the file — the raster cache's key),

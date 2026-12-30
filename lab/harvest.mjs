@@ -1,57 +1,29 @@
-// harvest.mjs — mine ground-truth glyph rasters out of ingested pages.
+// Collect repeated glyph images from monospaced text.
 //
 //   node lab/harvest.mjs --doc EFTA00751637 --out courier
 //   node lab/harvest.mjs --doc <DOC> --dry
-//   knobs: --min-obs 3  --max-var 8  --adv <px>  (--adv PINS the lattice)
+//   Options include --min-obs 3, --max-var 8 and --adv <px> (fix the advance).
 //
-// Output is `lab/targets/<out>/<id>.pgm` + `index.json`, which is the one
-// target format in this lab: identify.mjs and sweep.mjs both read it.
+// identify.mjs and sweep.mjs read lab/targets/<out>/<id>.pgm and index.json.
+// For proportional fonts, use the mbank and fontgen workflow in lab/README.md.
+// Cutting proportional text into equal cells can produce repeatable fragments.
 //
-// ## What makes a target trustworthy
+// 1. Mask long rules so they cannot join adjacent text lines. Split the
+//    remaining ink into bands at blank rows.
+// 2. Estimate cell spacing by autocorrelation. Vary advance and phase to put
+//    the boundaries in the gaps between letters. Count and skip bands where
+//    the best fit is unclear, such as headings in proportional type.
+// 3. Trim each cell to its ink rows with a white guard row. Count cells
+//    whose ink crosses a boundary as boundary-clipped and discard them.
+//    A wide letter can lose columns and fail every size check. Keep ink
+//    that just touches the edge. Discarding it would have lost 61 of 126
+//    windows on EFTA00751637.
+// 4. Keep identical windows seen at least --min-obs times with at least
+//    two different neighbours on each side. This helps exclude a slice
+//    of the next character that repeats with a particular neighbour.
 //
-// Nothing here trusts a renderer, a font metric, or the overlay's geometry:
-//
-//   1. mask frame objects (long vertical/horizontal rules) so they cannot join
-//      two text lines into one band;
-//   2. split the page into ink bands on blank rows;
-//   3. **fit the cell lattice per band from INK ALONE** — autocorrelation for
-//      a seed period, then a 2-D sweep for the (advance, phase) whose sampled
-//      columns sit in the ink valleys. A wrong advance drifts off the cell
-//      boundaries within half a line, so the cost function has a sharp
-//      minimum; bands with no sharp minimum (proportional headers, rules) are
-//      skipped and counted. The overlay contributes NO geometry.
-//   4. cut one window per cell, trimmed to its own ink rows + 1 white guard row;
-//   5. cluster byte-identical windows, and PROMOTE one only when it was seen
-//      ≥ --min-obs times with ≥2 distinct LEFT and ≥2 distinct RIGHT neighbour
-//      labels. **That diversity requirement is the proof the cut is right**: a
-//      window cut at the wrong offset includes a slice of its neighbour, so it
-//      differs per neighbour and can never reach byte-identity across two.
-//
-// ## Two limits worth knowing before you trust the output
-//
-// **Monospace only.** The lattice fit assumes abutting equal-width cells. On a
-// proportional face it still emits byte-identical clusters, but they are glyph
-// FRAGMENTS cut at a fictional pitch, and matching against them proves nothing.
-// For a proportional face, go straight to the mbank → fontgen → read route in
-// lab/README.md.
-//
-// **Cells clip wide glyphs, and that is silent.** A cell window is exactly one
-// advance wide, so a glyph whose ink runs past its cell loses columns. Such a
-// window still clusters byte-identically and still looks fine on screen — it
-// just has the wrong DIMENSIONS, so it fails every dims-gated sweep for a
-// reason that has nothing to do with the face. Cells whose ink run crosses a
-// boundary are therefore dropped here and counted as `boundary-clipped`.
-//
-// The test is "an ink run crosses the boundary", not "ink touches the border":
-// a glyph that exactly fills its cell is perfectly good ground truth. On
-// EFTA00751637 the difference is 61 of 126 windows — a border-touch rule would
-// have thrown away half the usable targets.
-//
-// ## Labels are claims
-//
-// `ch` comes from the producer's own OCR overlay. A systematic confusion (O/0,
-// l/I) can survive even unanimity — so if a renderer matches a target labelled
-// 'O' with its '0', believe the pixels and fix the label.
+// Measure geometry from the pixels. The OCR layer supplies only a proposed
+// label (ch). Even unanimous labels can confuse O and 0 or l and I.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { readPgm, writePgm, INK } from './pgm.mjs';
 

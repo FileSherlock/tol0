@@ -1,7 +1,6 @@
-// library.test.mjs — glyphs.bin and its lookup index as one file (engine/library.js),
-// BlindOCR.loadSets of an opened bundle, and what tools/sync-recto.mjs does with the file.
-// The free sets of the repo are enough for all of it, so a fresh clone runs them;
-// the whole bundle of this machine is packed too where it is there.
+// Test packing glyphs.bin and its index, loading the result with
+// BlindOCR.loadSets and syncing it to Recto. The bundled free sets suffice. Also
+// pack the full local bundle when available.
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';

@@ -1,15 +1,12 @@
-// verify-redactions.mjs — the candidate-name verdicts over a folder of PDFs,
-// through Recto (sibling of verify-recto-pixels.mjs).
+// Check candidate verdicts across a folder of PDFs in Recto. Open each
+// document with the file input and limit the automatic read to --max-pages.
+// The refiner places the bars. The matcher checks candidates through
+// ocr_tool/hypothesis-view.js and tol0's engine/hypothesis.js.
 //
-// For every PDF: upload it through Recto's real file input, let the auto
-// read run for --max-pages pages (the rest is cancelled), let the refiner
-// place the bars and the matcher score every candidate through the
-// hypothesis seam (ocr_tool/hypothesis-view.js over tol0 engine/hypothesis.js),
-// then log, per detected bar with a candidate list: the list size, the
-// tolerance in force, and the verdict counts — consistent / contradicted /
-// no-evidence — plus the reason when the seam returned null. The report is
-// the feature's value in numbers: how many bars end unique, tied, or without
-// evidence.
+// For each bar with candidates, record the list size, tolerance and counts
+// of consistent, contradicted and no-evidence results. If the check returns
+// null, record why. Distinguish a single consistent result from a single
+// candidate for which there is no evidence.
 //
 // The reference page is asserted (guide/plugins/redaction-refiner/
 // pixel-evidence-plan.md §4): on efta00018586 the item-2 bar (the one with

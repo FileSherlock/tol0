@@ -1,66 +1,34 @@
-// pool.mjs — one job over many documents, on every core, for as long as it takes.
+// Reuse worker processes across documents. Loading 22 sets separately
+// for each document cost 1.3 s per start in September 2026. A process
+// also releases its WebAssembly heap on exit.
 //
-// blind-read.mjs is one document in one process: it pays the process start and
-// the glyph sets again for every document (1.3 s with the app's 22 sets,
-// measured 2026-09 — a quarter of a pass over a corpus whose median document is
-// one page) and uses one core of sixteen. The pool forks N PERSISTENT workers
-// (worker.mjs): each loads its job once — sets, tables, wasm — and then takes
-// documents until the list is empty.
+// Only the coordinator writes results (sink.mjs). On resume, skip names
+// the caller reports as done. After a timeout or crash, record the active
+// document and requeue work that had not started. If poisoned(error)
+// signals an exhausted heap, replace the worker immediately and retry
+// the affected document once. Otherwise one worker can fail thousands
+// of later documents.
 //
-// What a year-long run needs, and why each is here:
-//   processes, not threads   a worker that stops answering is KILLED and
-//                            replaced. The reader has met pages it does not
-//                            come back from (a garbage palette LUT, EFTA00039421);
-//                            a thread stuck in a loop can be terminated too, but
-//                            a process also gives its wasm heap back.
-//   a timeout per document   the document a worker was ON when it timed out or
-//                            died is recorded as such and never retried by this
-//                            run; what it had only been handed goes back in the
-//                            queue.
-//   recycling                a worker is replaced after `recycleAfter`
-//                            documents, so a slow leak cannot grow for a week.
-//   one writer               workers return results over IPC; only the
-//                            coordinator touches the output (sink.mjs), so
-//                            a line is never torn and the index never lies.
-//   resume                   the caller passes the names already done; they are
-//                            skipped. Kill the run whenever you like.
-//   poisoned workers         a job may export poisoned(error): "this process is
-//                            spent" — mupdf's wasm heap exhausted, say, after
-//                            which EVERY document fails in milliseconds and one
-//                            worker can burn through thousands (2026-09: 1,400
-//                            of the first 17,000). Such a worker is retired at
-//                            once, and the document it failed gets ONE more try
-//                            on a fresh one; failing there too, it is an error.
-//   a machine someone uses   workers run at `nice` (default 10: the desktop
-//                            always wins the CPU), are replaced when their
-//                            resident memory passes `maxRssMB` (default 1000),
-//                            and nothing new is handed out while the system
-//                            has less than `minFreeMB` available (default 4096)
-//                            — a leak must never again reach the OOM killer,
-//                            which does not kill the leak, it kills the session.
-//                            Workers exit when the coordinator does.
-//   huge documents           mupdf copies a file whole into its wasm heap, and a
-//                            wasm heap grows but never shrinks: a 100 MB PDF
-//                            costs ~600 MB that the process keeps, and a few of
-//                            them in one worker fragment the heap to its 2 GB
-//                            end. An item marked `big` is read ONE at a time,
-//                            alone in its worker, and that worker is replaced
-//                            afterwards — its memory goes back to the system.
-//   one version per run      `guard` lists the files a run stands on with their
-//                            hashes. Workers are forked all through a run
-//                            (recycling, crashes) and import what is on disk
-//                            THEN — edit a job mid-run and half the results come
-//                            from other code. A worker whose files do not match
-//                            refuses to start, and the run stops, loudly.
+// Keep the memory limits and the low-memory pause. If a leak exhausts
+// system memory, the kernel can kill the user's desktop session.
+//
+// Replace workers after `recycleAfter` documents or above `maxRssMB`
+// (default 1000). Pause new work below `minFreeMB` (default 4096).
+// Process large files one at a time and retire the worker afterwards
+// because a 100 MB PDF can leave 600 MB allocated. Workers run at
+// `nice` 10 by default and exit with the coordinator.
+//
+// Check guard hashes whenever a worker starts. A recycled worker loads
+// the current files. Stop on a mismatch to avoid mixing versions.
 //
 // runPool({ jobPath, config, items, workers, prefetch, recycleAfter, timeoutMs,
 //           guard, onResult, onProgress, stderrFd }) → totals
-//   guard       [{ path, sha }] — sha256 hex prefixes; see "one version per run"
-//   items       [{ name, path, ... }] — `name` is the identity (resume key)
-//   timeoutMs   number | item => number
-//   onResult    ({ item, status: 'ok'|'error'|'timeout'|'crash', ms, result?, error? }) — sync
-// A job module exports  init(config) → anything  and  run(item, config) → result
-// (JSON-serializable). See job-inventory.mjs and job-read.mjs.
+//   guard       [{ path, sha }] with SHA-256 prefixes
+//   items       [{ name, path, ... }] keyed by name
+//   timeoutMs   number or item => number
+//   onResult    synchronous callback receiving { item, status, ms, result?, error? }
+//               status is ok, error, timeout or crash
+// Jobs export init(config) and run(item, config). Results must serialize to JSON.
 import { fork } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { availableParallelism, setPriority } from 'node:os';

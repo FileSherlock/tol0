@@ -1,6 +1,6 @@
-// Optional Word kerning check. The measured profile is regular Times New
-// Roman, 12 pt, 96 dpi, single run, natural spaces. Pair adjustments are
-// supplied by the caller's font in ems. There is no text-layer dependency.
+// Check Word kerning against measurements for one run of regular 12 pt Times New
+// Roman at 96 dpi with natural spaces. The caller supplies pair adjustments in
+// ems from the font. This check works without a text layer.
 import { layoutUnits, pdfPens, plainLine } from './word-layout.mjs';
 
 export function kernedLine(text, metrics, kernEm, mode = 15) {

@@ -1,6 +1,5 @@
-// fixed — the fixed-point primitives of ../../../ftclone/ftclone.mjs, reproduced with
-// JS-double semantics (NOT FreeType's C semantics: ftclone is what is
-// byte-certified against mupdf-wasm, so its f64 arithmetic is the law).
+// Match the JavaScript rasterizer's fixed-point operations. Keep its f64 rounding
+// because the reference tests compare its bytes with MuPDF WASM.
 
 pub const ONE_PIXEL: i32 = 256;
 

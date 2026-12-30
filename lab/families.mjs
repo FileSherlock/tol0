@@ -1,16 +1,9 @@
-// families.mjs — THE registry of proven producer families, as data. Everything
-// this project has byte-certified about how a document raster gets made lives
-// here in machine-readable form, so `identify.mjs` can try every known answer
-// automatically and a new hunt starts warm instead of from a blank page.
+// identify.mjs tests harvested pixels against the producer families here.
+// Add a family once you can reproduce its pixels byte for byte. Cite the
+// document that demonstrates the match so others can repeat the test.
 //
-// **Each entry cites the DOCUMENT that proves it, not a prose file.** The old
-// repo's `record` fields pointed at seven FINDINGS-*.md; those went stale, and
-// the document pixels never do. If you doubt an entry, re-read its document —
-// that is the authority, and re-reading it is one command.
-//
-// Add a family the moment it is byte-proven. The constants here are COPIES for
-// machine use ([METHOD rule 1](../docs/METHOD.md)); the pixels remain the
-// authority.
+// If the constants here disagree with the document, check the pixels
+// again (../docs/METHOD.md rule 1).
 //
 // ## Two kinds of entry
 //

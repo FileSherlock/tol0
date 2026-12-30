@@ -1,7 +1,6 @@
-// lookup-cases.test.mjs — the hard cases of the font lookup (tools/lookup/
-// cases.mjs) are what they claim to be: the v1 reader, given the right fonts,
-// reads each of them whole. test/lookup.test.mjs then holds the lookup, which
-// is NOT told the fonts, to the same answers.
+// Check that the v1 reader can read each case in tools/lookup/cases.mjs with the
+// correct fonts. test/lookup.test.mjs then expects the same results without
+// telling lookup which fonts to use.
 import test from 'node:test';
 import assert from 'node:assert';
 import Engine from '../engine/ocr-engine.js';

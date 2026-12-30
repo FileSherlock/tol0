@@ -1,5 +1,5 @@
-// selftest.mjs — the lab's own gate: run a whole hunt, blind, on a document
-// whose answer the main gate already proved, and demand the lab rediscover it.
+// Run the lab on a document with a known result from the main gate. Withhold that
+// result until the lab has identified the producer, then compare them.
 //
 //   npm run lab:selftest
 //

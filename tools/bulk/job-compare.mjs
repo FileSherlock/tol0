@@ -1,22 +1,19 @@
-// job-compare.mjs — the font lookup (engine/lookup.js) against a finished bulk
-// read (`bulk.mjs read --ladder tol0`), page by page. Nothing here is a result
-// to keep: the answer is how the two differ, and what each cost. The read is
-// made once and compared with as often as the lookup changes.
+// Compare font lookup with a saved bulk.mjs read --ladder tol0 run.
+// Reuse the same baseline to measure the effect and cost of each change.
 //
-//   v1    the record of that read (item.v1), its CPU time a page included
-//   lk    the lookup over the first tier
-//   xl    config.sizes: the lookup with its second tier (tools/lookup-sizes.mjs),
-//         held against `lk`: what more sizes gain, and what they cost
-//   eq    the lookup held to the fonts v1 was given (`without` = the rest), so
-//         that a gain of `lk` which `eq` does not have came from MORE FONTS and
-//         one that `eq` has came from the LOOKUP
-//   parts config.parts: the lookup again with one of its parts switched off
-//         (PARTS), counts and time only: what each part is worth
-//   all   config.recallS > 0: the bands `lk` left open, on the first such page
-//         of a document, read by the plain reader with every font of the index,
-//         a few at a time, for at most that many CPU seconds (looked at between
-//         them, `cut` where it ended the work). What it reads clean is what the
-//         lookup MISSED; what it leaves is a font this library lacks.
+//   `v1`     saved result (`item.v1`) with CPU time per page
+//   `lk`     first tier of the lookup index
+//   `xl`     add the second tier (`config.sizes`) to measure the gain over `lk`
+//   `eq`     use only the fonts given to `v1`. Pass the rest in `without`.
+//   `parts`  disable one part at a time and record counts and time
+//
+// Compare `eq` with `v1` to isolate the effect of lookup. Compare `lk`
+// with `eq` to measure what the extra fonts contribute.
+//
+// With `config.recallS > 0`, `all` checks the first page in each document
+// where `lk` left bands unread. Try the index fonts in batches with the
+// plain reader. A clean read here shows a lookup miss. Check CPU time
+// between batches. The `cut` flag means the search ran out of time.
 //
 // Two counts of a read, for v1 and the lookup alike:
 //   clean, whole, right     no □ AND no ink left over: the engine's own `clean`,

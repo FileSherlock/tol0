@@ -1,6 +1,6 @@
-// ccitt.mjs — a strict CCITT Group 4 (T.6) decoder used as an oracle: does
-// this stream decode to exactly `rows` rows of exactly `cols` pixels and stop
-// at its end-of-facsimile-block? Pixels are tracked as change positions only.
+// Check a CCITT Group 4 (T.6) stream. Require exactly `rows` rows of `cols`
+// pixels and an end-of-facsimile-block marker. Track only the positions where
+// pixel values change.
 //
 // G4 carries no checksum, but it is unforgiving: every row is coded against
 // the row above, every run must land inside the row, every row must end at

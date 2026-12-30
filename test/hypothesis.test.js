@@ -1,15 +1,11 @@
-// ---------------------------------------------------------------------------
-// hypothesis.test.js — engine/hypothesis.js on synthetic pages: a candidate
-// string drawn where a hidden name sits, the bar composited over it bar-last
-// through the law, and the page outside the bar's body judging it.
+// Run node test/hypothesis.test.js to test engine/hypothesis.js on
+// synthetic pages. Draw the proposed text, draw the bar last and compare
+// the pixels outside its solid body.
 //
-//     node test/hypothesis.test.js
-//
-// Two named cases from guide/plugins/redaction-refiner/pixel-evidence-plan.md:
-// the A/Æ tie (a bar that hides the difference leaves both consistent — the
-// premise of the plan, asserted) and the LAWS §8 page (an A under a 187 edge,
-// the truth consistent and a decoy of equal advance contradicted).
-// ---------------------------------------------------------------------------
+// If a bar hides the difference between A and Æ, both must remain possible.
+// For an A under an edge of gray value 187 (LAWS §8), the pixels should
+// rule out a different letter of equal advance. See Recto's
+// guide/plugins/redaction-refiner/pixel-evidence-plan.md.
 const test = require('node:test');
 const assert = require('node:assert');
 const E = require('../engine/ocr-engine.js');

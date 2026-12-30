@@ -1,31 +1,12 @@
-// certify.mjs — prove FTClone reproduces mupdf's fillText byte-for-byte.
+// Run npm run certify:ftclone after changing the rasterizer or parsers.
+// Compare Carlito TrueType with MuPDF fillText using the same bytes.
+// Compare Nimbus Mono PS CFF with MuPDF's built-in Courier. Both tests
+// use the supplied fonts (fonts/LICENSES.md) without a private corpus.
 //
-// Nothing in this repo means anything if this prints diffs: every read is a
-// claim that a re-rendered glyph equals the page's pixels, and this is the
-// only thing that certifies the re-renderer. Run it before believing any
-// result, and after any change to ftclone.mjs / ttf.mjs / cff.mjs.
-//
-//   npm run certify:ftclone
-//
-// Two independent pipelines are certified, because they share almost no code
-// below the outline:
-//   TTF — clone(Carlito-Regular.ttf) vs fillText(mupdf.Font from the same bytes)
-//   CFF — clone(NimbusMonoPS-Regular.cff) vs fillText(mupdf's BUILTIN 'Courier'),
-//         which IS URW Nimbus Mono PS — so this also certifies that the file in
-//         fonts/ is the same font mupdf embeds.
-//
-// Both fonts are redistributable (Carlito = SIL OFL, Nimbus = URW/AFPL with the
-// font exception) — see fonts/LICENSES.md. The cert deliberately depends on NO
-// corpus pixels and NO system font: it must run on a clean clone.
-//
-// Pen phases: fillText cannot place a pen anywhere. x snaps to 1/4 px (4
-// representable phases, the certified set); y is not subpixel-quantized at all
-// and rounds to the nearest integer. That asymmetry is not assumed here — it is
-// re-measured on every run by probeLattice() below and printed, so the day
-// mupdf changes it, this says so. fy64=32 is therefore a REPORTED row excluded
-// from the pass criterion: it is expected to differ. See docs/LAWS.md §1.
-// FTClone itself has no such limit — it places pens on any 1/64, which is the
-// whole reason it exists.
+// probeLattice measures the grid each run. MuPDF rounds x to ¼ px
+// and y to a whole pixel. FTClone supports 1/64 px on either axis.
+// Report fy64=32 separately because the half-pixel y images should
+// differ. See docs/LAWS.md §1.
 import { readFileSync } from 'node:fs';
 import { FTClone } from './ftclone.mjs';
 import * as mupdf from 'mupdf';

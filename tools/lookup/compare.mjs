@@ -1,5 +1,5 @@
-// compare.mjs — two reads of one page, line against line. Used by the baseline
-// capture, the tests, the comparison report and the bulk comparison job.
+// Compare two reads of the same page line by line. Use the same comparison for
+// baseline results, tests, reports and bulk jobs.
 import { createHash } from 'node:crypto';
 import { spacing, withSpaces } from '../read-core.mjs';
 

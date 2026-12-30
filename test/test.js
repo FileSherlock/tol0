@@ -1,14 +1,5 @@
-// ---------------------------------------------------------------------------
-// test.js — headless smoke tests for the DOM-free core (core.js).
-//
-// Dependency-free: only Node's built-in node:test + node:assert. No npm
-// install, no PDF, no browser, no assets. Run with:
-//
-//     node test.js          (or:  node --test)
-//
-// It exits non-zero if anything fails. (The template-matching pixel-math
-// tests left with the legacy grid/template path, removed 2026-07-13.)
-// ---------------------------------------------------------------------------
+// Run node test/test.js from the repository root to check engine/core.js.
+// The tests need only Node's built-in test and assert modules.
 const test = require('node:test');
 const assert = require('node:assert');
 const core = require('../engine/core.js');

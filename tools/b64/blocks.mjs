@@ -1,28 +1,16 @@
-// blocks.mjs — base64 bodies in a document's certified read: found, decoded,
-// typed, named. No I/O: decode.mjs feeds it lines and writes what it returns.
+// Find base64 bodies in reading order. decode.mjs handles file I/O.
+// Keep offsets stable. Mark clusters in fails and bands marked unread
+// as damage. Reserve their space so later bytes stay aligned. A missing
+// character affects its three-byte group.
 //
-// The input is the reader's own lines in reading order (tools/b64/read.mjs →
-// expandPage), so every line carries its certificate: `fails` lists the ink
-// clusters no glyph explained (their x), `unread` marks a band no set read at
-// all. A body line with fails, or an unread band inside a body, is DAMAGE,
-// and the decoder keeps the bytes in place around it rather than dropping it:
-// a lost line shifts nothing after it, a lost character costs its 3-byte
-// group only. What is damaged is recorded, char range by char range.
+// Strip quote prefixes and accept equal-width lines (usually 76 for
+// MIME or 72 for vCard photos) plus a shorter final line. Blank lines
+// and page breaks do not interrupt a body. Stop at prose, a MIME boundary,
+// padding, a short final line or a closing marker.
 //
-// A body is a run of base64 lines of one width W (76 for MIME; vCard photos
-// 72), quote marks ('>') stripped; it may end in one shorter line, and padding
-// ('=') ends it. Blank lines are neutral, so are page breaks: a body runs on
-// across pages. What ends it: prose or a MIME boundary, a short line followed
-// by anything, padding, a closing marker.
-//
-// What a line is to a body is pieceOf's business: its base64 may share the
-// line with a MARKER that opens or closes the body (an armor line, an XML tag,
-// an HTML attribute), it may end in a printer's soft hyphen, and it may hold a
-// printer's spaces, but a line of prose with digits and slashes is not base64
-// because its words happen to join up into the alphabet.
-//
-// The MIME headers above a body give it a declared type and name: the nearest
-// Content-Type / name= / filename= in the lines since the previous body.
+// pieceOf handles inline markers, XML, HTML, soft hyphens and spaces.
+// Check for prose before joining words. Use the nearest Content-Type,
+// name= or filename= since the previous body for MIME metadata.
 
 const QUOTE = /^\s*(?:>\s*)+/;
 export const strip = s => (s || '').replace(QUOTE, '').replace(/\s+/g, '');

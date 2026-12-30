@@ -1,86 +1,75 @@
-// bulk.mjs — a job over a corpus: every core, persistent workers, resumable.
+// Run a resumable job on PDFs. Use a separate output directory per job.
+// Repeat the same command to resume. done.tsv also includes failures,
+// timeouts and crashes, so resuming skips those documents too.
 //
-//   node tools/bulk.mjs inventory --in <dir> --out <run dir>
-//   node tools/bulk.mjs read      --in <dir> --out <run dir> --roster app --ladder tol0
-//   node tools/bulk.mjs read      --in <dir> --out <run dir> --roster bulk --ladder tol0   (or wide)
-//   node tools/bulk.mjs read      --in <dir> --out <run dir> --reader site
-//   node tools/bulk.mjs read      --in <dir> --out <run dir> --pool nimbus791
-//   node tools/bulk.mjs read      --list names.txt --out <run dir> --glyphs cour13,times16+timesbd16
-//   node tools/bulk.mjs b64scan   --in <dir> --out <run dir>
-//   node tools/bulk.mjs compare   --in <dir> [--against <read run dir>] --out <run dir> [--recall S] [--sizes [wide]]
-//   node tools/bulk.mjs status    --out <run dir>
+//   node tools/bulk.mjs inventory --in <dir> --out <run>
+//   node tools/bulk.mjs read --in <dir> --out <run> --roster app --ladder tol0
+//   node tools/bulk.mjs read --in <dir> --out <run> --reader site
+//   node tools/bulk.mjs read --in <dir> --out <run> --pool nimbus791
+//   node tools/bulk.mjs read --list names.txt --out <run> --glyphs cour13,times16+timesbd16
+//   node tools/bulk.mjs b64scan --in <dir> --out <run>
+//   node tools/bulk.mjs compare --in <dir> [--against <read run>] --out <run>
+//   node tools/bulk.mjs status --out <run>
 //
-// inventory  what every page IS — image size, colour, how white, how many text
-//            bands, the same pixels elsewhere, the PDF's producer and text
-//            layer (tools/bulk/job-inventory.mjs). No glyph set is loaded:
-//            milliseconds a page. Run it over everything first; it says where
-//            a read is worth its seconds.
-// b64scan    which documents carry base64 attachment bodies, from the PDF's own
-//            (misread) text layer: no image is decoded, milliseconds a page
-//            (tools/bulk/job-b64scan.mjs; what is found is decoded by tools/b64/)
-// read       the certified read (tools/bulk/job-read.mjs — blind-read.mjs's
-//            read on the same core, read-core.mjs), its results kept slim and
-//            lossless (tools/bulk/slim.mjs).
-//            --ladder tol0 | all   the app's escalating read instead of one
-//            flat pass: palette and mixed-font rungs, byte-exact only (tol0) or
-//            on to the tolerant rungs (all) — tools/bulk/job-read.mjs.
-//            --reader site   the read a visitor of the site gets (site-read.mjs):
-//            the font lookup, then a tolerance for what stays open. Each line
-//            has its own `tol`; tot.strict counts the exact ones. It has the
-//            whole library, so it goes with no --roster, --pool, --glyphs,
-//            --ladder, --tol, --quant, --palette or --shadow.
-//            --inventory <inventory run dir>   read only what is rendered text:
-//            pages the inventory classes as scan, small, blank or vector are
-//            skipped (and recorded as skipped), a document with no rendered
-//            page is not opened at all.
-//            --page-budget S   CPU seconds a page may take under --ladder (default
-//            120; 0 = none): it keeps the best rung that finished. Under --reader
-//            site the default is none, as on the site, and a page over it keeps nothing.
+// Choose a job
+//   inventory  Measure image size, colours, blank space, bands, duplicates,
+//              producer and text layer without loading glyphs.
+//   b64scan    Search the text layer for attachments. Decode with tools/b64/.
+//   read       Use the same reader as blind-read.mjs. See bulk/slim.mjs
+//              for the compact output.
+//   compare    Measure lookup time and changed lines against a saved
+//              read --ladder tol0 run. Without --against run lookup alone
+//              on rendered text from the inventory. Use lookup-report.mjs
+//              to summarize.
 //
-// compare    the font lookup (engine/lookup.js) on the documents of a finished
-//            `read --ladder tol0` run: counts, times and changed lines
-//            (tools/bulk/job-compare.mjs; tools/lookup-report.mjs adds it up).
-//            --recall S   on one page per document, what the lookup left open is
-//            read again with every font there is, for at most S CPU seconds
-//            --parts   the lookup again with each of its parts switched off
-//            --lines   keep the lines themselves, for tools/lookup/runs-diff.mjs
-//            --sizes [wide]   the lookup again with its second tier
-//            (tools/lookup-sizes.mjs), held against the lookup without it
-//            Without --against there is no saved read to compare with: only the
-//            lookup runs, on the pages an --inventory calls rendered text.
+// Reading options
+//   --roster app|bulk|wide    Select the available sets.
+//   --ladder tol0|all         Try palette and mixed-font passes. Only all
+//                             continues to positive tolerances.
+//   --reader site             Use the whole library and retry unresolved
+//                             rows. Check tol per line and tot.strict.
+//                             Omit --roster, --pool, --glyphs, --ladder,
+//                             --tol, --quant, --palette and --shadow.
+//   --inventory <run>         Record scans, small, blank and vector pages
+//                             as skipped. Skip files with no rendered text.
+//   --page-budget S           CPU seconds per page, 0 for unlimited. The
+//                             ladder keeps the best completed pass (default
+//                             120 s). Site mode defaults to unlimited and
+//                             discards results for over-budget pages.
 //
-// Which documents:  --in <dir> [--recursive] | --list <file of paths>, then
-//   --sample N [--seed S]   N of them, drawn reproducibly (a benchmark is the
-//                           same documents every time) and read in the order
-//                           drawn, so a run stopped half way is still a fair
-//                           sample — report on it whenever you like
-//   --except <run dir>,…    …leaving out what these runs have looked at: a sample
-//                           drawn to choose something is not one to test it on
-//   --limit N               the first N
-//   --shard i/n             every n-th from the i-th (i = 1…n): one corpus
-//                           over several machines, no coordination needed
-// How:  --workers N (default: every logical CPU)   --timeout <s per document>
-//   (default: inventory 120; read 120 + 45 per estimated page)
-//   --recycle N   replace a worker after N documents (default 2000)
-// On a machine someone is using (defaults chosen after a leak in sixteen
-// workers took a desktop session down, 2026-09-20):
-//   --nice N          workers' CPU priority (default 10: the desktop wins)
-//   --max-rss-mb N    a worker larger than this is replaced (default 1000)
-//   --big-mb N        a file larger than this is read one at a time, in a worker
-//                     that is replaced afterwards (default 16) — see pool.mjs
-//   --cap-gb N        the whole run — coordinator and workers — lives in a
-//                     systemd scope the KERNEL holds to N GB (default: half the
-//                     machine's RAM; 0 = no scope). Past it, the kernel kills a
-//                     worker of THIS run, which the pool replaces; it can no
-//                     longer be the desktop that pays. Skipped, with a remark,
-//                     where there is no systemd user session.
-//   --min-free-gb N   hand out nothing new while the system has less than this
-//                     available (default 4); the run waits, it does not die
+// Comparison options
+//   --recall S        Retry unresolved rows with all fonts on one page per
+//                     document, up to S CPU seconds.
+//   --parts           Disable each lookup component in turn.
+//   --lines           Save lines for tools/lookup/runs-diff.mjs.
+//   --sizes [wide]    Compare lookup with and without the second tier.
 //
-// A run directory is resumable: start the same command again and every name in
-// its done.tsv is skipped — finished, failed, timed out or crashed alike. Kill
-// it whenever you like. Layout and guarantees: tools/bulk/sink.mjs; the pool
-// itself: tools/bulk/pool.mjs.
+// Inputs and limits
+//   --in <dir> [--recursive] or --list <file of paths>
+//   --sample N [--seed S]   Sample in reproducible random order.
+//   --except <run>,…        Exclude documents in earlier runs.
+//   --limit N               Take the first N.
+//   --shard i/n             Take every nth item starting at i (1 to n).
+//   --workers N             Default to one per logical CPU.
+//   --timeout S             Seconds per document. Inventory defaults to
+//                           120, read to 120 plus 45 per estimated page.
+//   --recycle N             Replace a worker after N documents (2000).
+//   --nice N                Worker priority (10).
+//   --max-rss-mb N          Replace workers over this size (1000).
+//   --big-mb N              Read larger files one at a time (16).
+//   --cap-gb N              Limit the whole run to N GB, including the
+//                           coordinator and all workers. The default is
+//                           half of RAM, rounded down to whole GB with
+//                           a minimum of 2. Set 0 to disable the cap.
+//   --min-free-gb N         Pause new jobs below this amount (4).
+//
+// Keep the cap on. A leak in 16 workers once cost the user a desktop
+// session. On Linux, if the run hits its systemd limit, the kernel
+// can stop a process in the run to free memory. The pool replaces a
+// worker that dies. Without a systemd user scope the runner warns
+// and continues with only the pool limits.
+//
+// See bulk/pool.mjs for worker recovery and bulk/sink.mjs for output.
 import { closeSync, existsSync, openSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';

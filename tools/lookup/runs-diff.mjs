@@ -1,8 +1,6 @@
-// runs-diff.mjs — two `bulk.mjs compare --lines` runs over the same documents,
-// before a change and after it: the score, and every certified line that is
-// gone or has other letters. The score is the one of docs/lookup/NEXT.md:
-// documents and lines certified, for all documents and for those whose main
-// font (the one the lookup has most evidence for) is times16.
+// Compare two `bulk.mjs compare --lines` runs on the same documents. List lost or
+// changed certified lines. Count certified documents and lines both overall and
+// where times16 has the most font evidence (docs/lookup/NEXT.md).
 //
 //   node tools/lookup/runs-diff.mjs <run before> <run after> [--show 40] [--font times16]
 //

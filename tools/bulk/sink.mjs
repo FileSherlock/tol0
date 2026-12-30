@@ -1,4 +1,4 @@
-// sink.mjs — where a bulk run's results go, written by the coordinator alone.
+// Only the coordinator writes the results of a bulk run.
 //
 //   <out>/run.json          every start of this run: job, config, versions, counts
 //   <out>/part-0000.jsonl   one JSON record per finished document, in finishing

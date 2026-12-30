@@ -1,10 +1,7 @@
-// b64.test.js — attachments printed as base64 (tools/b64/): the CCITT G4
-// decoder against an independent encoder, the body finder's pen evidence (a
-// wide glyph, a lost character's gap), the repair that lets a file's own
-// checks choose among candidates — zlib in a PDF stream, the CRC-32 of a
-// stored ZIP member (solved by elimination), a G4 page — and what a line is
-// to a body: markers, a printer's soft hyphens and spaces, prose; what a body
-// may be called. Everything here is synthetic: no corpus text in the repo.
+// Use synthetic data to test printed base64 attachments. Check Group 4 decoding
+// against an independent encoder. Test body boundaries, soft hyphens, spacing,
+// names and gaps that indicate wide or missing characters. Cover zlib data in
+// PDFs, CRC-32 for stored ZIP members and Group 4 pages.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

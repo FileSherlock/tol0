@@ -1,38 +1,15 @@
-// rasterize-mupdf.mjs — fill the reader's raster cache. This is the ONLY
-// rasterizer in this repo; the previous one also had a headless-Chrome +
-// pdf.js path, and cut 1 dropped it (see DROPPING CHROME below).
+// Cache the largest embedded page image using MuPDF Image.toPixmap.
+// Rendering the page again could change the pixels used for certification.
+// Report pages with no image as vector and leave them uncached.
 //
-// mupdf decodes the page's embedded image DIRECTLY (Image.toPixmap = raw
-// decode of the stored stream) rather than rendering the page. That
-// distinction is the whole point: rendering would invent pixels the producer
-// never emitted, and this toolkit certifies against the producer's own bytes.
-// It is also the more robust path — pdf.js throws InvalidPDFException on a
-// real slice of the eDiscovery corpus (broken xref subsections that mupdf
-// repairs and reads happily), so those documents could not be cached at all.
+//   node tools/rasterize-mupdf.mjs --pdf x.pdf   # add --force to replace
+//   cacheDoc(pdfPath, opts) → { key, numPages, written, cached, vector }
 //
-//   node tools/rasterize-mupdf.mjs --pdf fixtures/corpus/v3.pdf
-//   node tools/rasterize-mupdf.mjs --pdf x.pdf --force        # re-write cache
-//
-// Also importable: cacheDoc(pdfPath, opts) runs the same pipeline in-process
-// and returns { key, numPages, written, cached, vector } — vector > 0 means
-// some pages carry no embedded image, which this tool cannot serve.
-//
-// Writes fixtures/raster-cache/<sha256[:16]>/page-NNNN.gray.gz + meta.json;
-// the record format lives in tools/raster-cache.mjs. Written here:
-//   mode 1 = u8 gray (1-component images — the corpus/courier/nimbus families)
-//   mode 4 = u8 R,G,B per pixel (any multi-component image with colour in it)
-//            — the reader needs the CHANNELS to read coloured text as the
-//            coverage it is (docs/LAWS.md §9); modes 2 and 3 (sums, sums +
-//            spread) are still read from old caches but no longer written
-//
-// DROPPING CHROME WAS MEASURED, NOT ASSUMED. All 7 gate documents were
-// re-rasterized through this path and their transcripts byte-compared against
-// fixtures/gate-ref/, which was recorded from the old Chrome caches — see
-// fixtures/gate-ref/README.md for what moved and what did not.
-//
-// A page whose content is VECTOR text (no embedded image) is left uncached and
-// reported: rendering it would invent pixels, which is exactly what byte-exact
-// certification forbids. Such a document is simply out of scope here.
+// Store page-NNNN.gray.gz and meta.json in fixtures/raster-cache/<sha256[:16]>/.
+// Use mode 1 for gray and mode 4 for RGB so the reader can recover coloured
+// ink (LAWS §9). Modes 2 and 3 remain readable for older caches.
+// See raster-cache.mjs for the format and fixtures/gate-ref/README.md
+// for the comparison with the earlier Chrome caches.
 import * as mupdf from 'mupdf';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';

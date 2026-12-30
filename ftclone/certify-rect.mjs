@@ -1,7 +1,7 @@
-// certify-rect.mjs — engine/ftraster.js rectCoverage against mupdf's own
-// fillPath, byte for byte. An underline or a strikethrough is a filled
-// rectangle in the PDF (`re f`), which mupdf antialiases on a 17 × 15
-// sub-sample grid — not the glyph pipeline — so it is certified on its own.
+// Compare rectCoverage in engine/ftraster.js with MuPDF fillPath byte for byte.
+// PDF underlines and strikethroughs use filled rectangles (`re f`). Test them
+// separately because MuPDF smooths their edges on a 17 × 15 grid and uses a
+// different process for glyphs.
 //
 //   npm run certify:rect
 import * as mupdf from 'mupdf';

@@ -1,71 +1,85 @@
-# lab — what produced these pixels?
+# Identify the font and rendering rules
 
-The reader can only certify a document whose **(face, size, pen lattice, blend
-law)** it already knows. This half of the repo finds that tuple, from pixels
-alone, and hands it back as an entry in [families.mjs](families.mjs).
+Use the lab when the reader cannot reproduce a document's pixels.
+Identify the typeface, size, possible pen positions and blending rule.
+Record the result in [families.mjs](families.mjs). See [the measured
+rules](../docs/LAWS.md) and [how to check a result](../docs/METHOD.md).
 
-Eight files, and every one of them is on the critical path of a hunt. The
-previous repo had thirty-one tools here; the twenty-three that are gone were
-either one-off probes for hunts that are closed, or second implementations of
-something already listed below. What was learned from them is in
-[../docs/LAWS.md](../docs/LAWS.md) and [../docs/METHOD.md](../docs/METHOD.md),
-which is where a fact belongs once it has stopped being code.
+## Search from quick checks to exhaustive tests
 
-## A hunt, in the order you should actually try things
+Run commands from the repository root. Replace `mystery.pdf` and the
+example font names with your inputs. Start with a quick search and
+verify promising results against the page pixels. An exhaustive
+JavaScript search can take hours.
+
+### 1. Find likely fonts
+
+Build `lab/m-bank.json` before the first scan. Rebuild it when your
+local fonts change.
 
 ```bash
-node lab/mbank.mjs scan mystery.pdf          # 1. ~100 ms — face and size, cold
-node lab/ingest.mjs mystery.pdf              # 2. the producer's own page rasters
-node lab/harvest.mjs --doc mystery --out h1  #    ground-truth glyph windows
-node lab/identify.mjs --targets h1           # 3. try every answer we already have
-node lab/identify.mjs --targets h1 --scan tahoma.ttf     # 4. right face, unknown size
-node lab/sweep.mjs --targets h1 --fonts all              # 5. the exhaustive net
-node lab/palettesweep.mjs --pdf mystery.pdf --targets h1 --fonts NimbusRoman-Regular.cff   # 5b. the same, THROUGH the page's palette
+node lab/mbank.mjs build
+node lab/mbank.mjs scan mystery.pdf
 ```
 
-**Stop as soon as something answers.** Step 1 alone has closed hunts — the
-Tahoma family, the largest tol-0 population in the corpus, was found by the m
-bank and proven the same day. Steps 2–5 cost progressively more, and step 5
-costs hours.
+The scan compares four pixels across a lowercase `m` with local
+templates. In the measured run it took about 100 ms per document.
+Several fonts can have the same `m`. If the result suggests a face and
+size, try generating that set and reading the document.
 
-**On a palettized page — 62 % of this corpus — steps 1, 3, 4 and 5 are blind.**
-They compare `law(coverage)` to the page, and the page holds `Q(law(coverage))`
-(LAWS §4). Every one of them said "no `m` matches" to a 69-page memo that was
-a known family at a new size; `palettesweep.mjs` applies each target page's
-own Q before comparing and found it. When the law is unknown as well, pin face
-and size first with a law-free fit (METHOD rule 9), then come for the law.
+### 2. Collect character images
 
-Two of those steps have a fast twin in **[rust/](rust/)**, which is the same
-search certified against this JavaScript: `hunt sweep` is step 5 at 40–45×, and
-`hunt harvest` is the **connected-component** harvester, which needs no
-lattice and so works where `harvest.mjs` cannot. One `npm run rust:build` and
-step 5 stops being an afternoon.
+```bash
+node lab/ingest.mjs mystery.pdf
+node lab/harvest.mjs --doc mystery --out h1
+```
 
-Once you have an answer, it leaves the lab: add the entry to `families.mjs`,
-build the glyph set with `tools/fontgen.mjs`, add a pool to
-`tools/glyph-registry.mjs`, and let `npm run gate` hold it still. **The lab
-does not read documents; the reader does.**
+`ingest.mjs` extracts the page image and OCR layer. Use `harvest.mjs`
+only for **monospaced text**. For proportional text, try the [Rust
+tool](rust/) `hunt harvest`. It groups connected pixels without assuming
+equal character widths. Both tools produce PGM files and `index.json`.
 
-## The nine, and the engine
+### 3. Test the candidates
 
-| | |
-|---|---|
-| [mbank.mjs](mbank.mjs) | 4 px of one `m` names a face — the prefilter that starts a hunt |
-| [ingest.mjs](ingest.mjs) | PDF → the producer's own page raster + its OCR overlay |
-| [harvest.mjs](harvest.mjs) | pages → byte-identical glyph windows you can call ground truth |
-| [identify.mjs](identify.mjs) | targets → every proven family, then an em64 scan of one face |
-| [sweep.mjs](sweep.mjs) | targets → every (face, em64, pen, law), when nothing known fits |
-| [palettesweep.mjs](palettesweep.mjs) | the same, through each target page's palette — the only exact sweep that can see a palettized page |
-| [families.mjs](families.mjs) | the answers so far, as data — and the blend laws (six names, four distinct maps) |
-| [pgm.mjs](pgm.mjs) | the pixel container, and one definition of ink |
-| [selftest.mjs](selftest.mjs) | `npm run lab:selftest` — the whole loop, on a known answer |
-| [rust/](rust/) | optional: the sweep at 40–45×, the anisotropic probe, the component harvester — with its own gate |
+Try the families in [families.mjs](families.mjs) first. If you suspect
+a particular typeface, vary its size with `--scan`. To test all available
+faces, sizes, pen positions and blending rules, use `sweep.mjs`.
 
-## What holds it honest
+```bash
+node lab/identify.mjs --targets h1
+node lab/identify.mjs --targets h1 --scan tahoma.ttf
+node lab/sweep.mjs --targets h1 --fonts all
+```
 
-`npm run lab:selftest` runs a complete hunt on `EFTA00751637` — a gate document
-whose family the reader already proved — and checks that the lab rediscovers it
-without being told:
+**If the page uses a palette**, try the following search. In this corpus,
+62% of pages used a palette. Comparing a rendered gray directly with a
+palette entry can miss even a known font. The palette search applies
+the page's mapping `Q` before comparing bytes, as described in
+[LAWS §4](../docs/LAWS.md#4-producer-post-laws).
+
+```bash
+node lab/palettesweep.mjs --pdf mystery.pdf --targets h1 --fonts NimbusRoman-Regular.cff
+```
+
+If the blending rule is also unknown, fit the face and size first
+([METHOD rule 9](../docs/METHOD.md)). The [Rust search](rust/) ran
+40–45 times faster than JavaScript on the two control sweeps. Run
+`npm run rust:build` and `npm run rust:certify` before using it.
+
+### 4. Record a verified result
+
+Add the family to [families.mjs](families.mjs) and cite the document
+that establishes the match. Build the set with `tools/fontgen.mjs`,
+register the pool in `tools/glyph-registry.mjs` and run `npm run gate`.
+Use the reader to check the transcript.
+
+## Check the lab against a known document
+
+`npm run lab:selftest` tries to identify `EFTA00751637` without using
+the expected result during the search. The corpus is private. The test
+skips if the document is missing. A skip gives no result.
+
+The following output shows what to check.
 
 ```
 PASS  harvest advance fitted from ink alone — 7.418 px (expected 7.418)
@@ -76,61 +90,28 @@ PASS  m-bank: EFTA00751637 — lab:NimbusMonoPS-Regular@791
 PASS  m-bank refuses the post-law family at tol 0
 ```
 
-The third line is the one that matters. Exactness cannot false-positive, so
-every *other* family must score flat zero — a single stray hit would mean the
-exact test has a hole in it and every verdict this lab has ever given is
-suspect. The last line is its mirror: `nimbusrom`'s producer applies a post-law,
-so the bank must **refuse** it at tolerance 0 rather than guess.
+Check that no other family scored on this example. Investigate any
+unexpected match before accepting the result. For `nimbusrom`, the
+producer changes the pixels after blending. The bank should find no
+match at tolerance 0.
 
-The corpus is not distributed, so on a fresh clone the selftest skips. It says
-so, and **skipping is not a pass**.
+## Check these common sources of error
 
-## Three things that are easy to get wrong here
-
-**The overlay is evidence, not truth.** `words.json` is the producer's own OCR.
-It misreads, and its per-character advances are stretched to fit the ink, so
-only word *starts* mean anything. Every geometric number downstream is fitted
-from pixels — the band advance above was measured at 7.418 px on a document
-whose own manifest claimed 6.001.
-
-**Harvest is monospace-only, and it clips.** The cell lattice assumes abutting
-equal-width cells; on a proportional face it emits byte-identical *fragments*
-that prove nothing. And a glyph whose ink runs past its cell loses columns
-silently — those windows are detected and dropped (13,210 of 24,502 cells on
-the selftest document), because a clipped window has the wrong dimensions and
-fails a dims-gated sweep for a reason that has nothing to do with the face.
-For a proportional face, use route 1: mbank → `fontgen` → read.
-
-**A miss is a statement about your roster.** `sweep.mjs` prints what it
-enumerated when it finds nothing, and `identify.mjs` counts the families it
-could not even try, because a face that is not installed is not a face that is
-refuted ([METHOD rule 3](../docs/METHOD.md)).
+| Problem | What to check |
+|---|---|
+| OCR labels disagree with the image | The producer may stretch character positions to fit the ink. Use only word starts as anchors and measure the rest from pixels. The test document's manifest reported 6.001 px for an advance that measured 7.418 px. |
+| A glyph has the wrong dimensions | A wide letter can cross a cell boundary. The monospaced harvester discarded 13,210 of 24,502 cells in the test document to avoid clipped images. |
+| No family matches | Check which faces were installed. `identify.mjs` counts families it could not try and `sweep.mjs` reports the search range. See [METHOD rule 3](../docs/METHOD.md). |
 
 ## Deliberately not here
 
-- **A GPU matcher.** A CUDA template matcher existed and was fast — 5 ms/page,
-  75–98% of characters, **no certificate**. It is the wrong trade for this
-  repo: what it accelerates is approximate matching, and the product here is
-  exactness. Where speed genuinely is the wall — the exhaustive sweep, which is
-  hours in JavaScript — the answer is [rust/](rust/), which is 40–45× on the CPU
-  *and* certified against this JS as its oracle. Measured against the prefilter
-  it is not even clearly ahead: `mbank scan --profile` over these 17 fixtures
-  spends 20% reading and inflating, 32% finding components and 48% matching, so
-  a GPU could attack under half the work, and only after a CPU-side inflate had
-  already fed it. `--jobs=8` is the cheap version of that win and it is one flag.
-- **A second harvester *here*.** The old repo had four (monospace,
-  connected-component, model-guided, hand-transcribed) writing two different
-  target formats. There is one format now — PGM + `index.json` — and
-  everything reads it, including `hunt harvest`, which is the
-  connected-component one and lives in [rust/](rust/) because that is where its
-  speed is. Two harvesters, one format, and neither is a second implementation
-  of the other: `harvest.mjs` cuts a fitted monospace lattice, `hunt harvest`
-  cuts connected ink and needs no lattice at all.
-- **A hunt ledger.** Atomic claim directories and resumable multi-session
-  briefs are real machinery, and they exist to make *long* runs survivable. The
-  only long run here is the exhaustive sweep, and what actually earned its keep
-  is `hunt sweep --ckpt`: one fsynced line per finished config, so a killed
-  sweep loses at most one.
-- **Findings documents.** Seven of them, and they went stale. A proven family
-  is now a row in `families.mjs` citing the *document* that proves it, because
-  the document does not go stale and re-reading it is one command.
+- The former CUDA matcher recognized 75–98% of characters at 5 ms per
+  page but gave no exact certificate. In a profile of 17 examples,
+  `mbank scan` spent 20% of its time reading and decompressing, 32%
+  finding components and 48% matching. Use `--jobs=8` to try several
+  documents in parallel.
+- Use `hunt sweep --ckpt` to resume long runs. It saves a line after
+  each configuration so an interruption costs at most one configuration.
+- Keep one definition of ink in [pgm.mjs](pgm.mjs) and a single target
+  format for both harvesters. Keep verified settings in `families.mjs`
+  so the next search can use them.

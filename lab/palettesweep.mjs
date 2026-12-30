@@ -1,4 +1,4 @@
-// palettesweep.mjs — the exact sweep, through the page's palette.
+// Test each candidate after applying the page palette to its pixels.
 //
 // A palettized page (LAWS §4 — 62 % of this corpus) writes Q(law(coverage)):
 // Q is the page's own nearest-gray map, read off its /Indexed palette. An

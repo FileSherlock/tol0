@@ -1,10 +1,7 @@
-// worker.mjs — one persistent worker of the pool (pool.mjs forks it; it is
-// never run by hand). Loads the job module named on its command line, starts
-// it ONCE with the run's config, then answers one document at a time, in the
-// order they arrive. A document that throws is an answer ({ok: false}), not a
-// death: only a hang or a hard crash costs the process, and the pool sees to
-// that — unless the job says the process itself is spent (poisoned), in which
-// case it says so and goes.
+// pool.mjs starts this worker with a job module on the command line. Load and
+// configure the module once, then process documents in order. Report a document
+// exception as { ok: false } and continue. Exit if the job marks the worker as
+// poisoned. The pool handles hangs and crashes.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

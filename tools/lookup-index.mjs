@@ -1,4 +1,4 @@
-// lookup-index.mjs — build and load the persistent index of engine/lookup.js.
+// Build or load the on-disk index for engine/lookup.js.
 //
 //   node tools/lookup-index.mjs            build what is missing or stale
 //   node tools/lookup-index.mjs --check    rebuild in memory, compare; exit 1 if it differs

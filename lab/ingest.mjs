@@ -1,30 +1,21 @@
-// ingest.mjs — put a mystery document into the lab, one folder per document:
-//
-//   lab/pages/<DOC>/page-0001.pgm         the producer's own page raster (P5)
-//   lab/pages/<DOC>/page-0001.words.json  the hidden OCR overlay, as CLAIMS
-//   lab/pages/<DOC>/meta.json             source pdf, sha256, dims, placement
+// Extract a PDF into lab/pages/<DOC>/ for analysis.
 //
 //   node lab/ingest.mjs path/to/DOC.pdf
 //   node lab/ingest.mjs <pdf> --pages 1,3-5
 //   node lab/ingest.mjs <pdf> --doc MYID
 //
-// The page image is NOT rendered: the largest image XObject's samples are
-// decoded directly, so the PGM is the producer's own raster byte for byte.
-// That is ../docs/LAWS.md §7, and it is the reason anything downstream can
-// claim to be exact.
+//   page-0001.pgm         original page image (P5)
+//   page-0001.words.json  words from the hidden OCR layer
+//   meta.json             source PDF, SHA-256, dimensions and placement
 //
-// This duplicates ~15 lines of tools/rasterize-mupdf.mjs (find the biggest
-// image, toPixmap) on purpose. The two diverge immediately after: the reader's
-// cache keeps the channel spread and gzips a GRY1 record, the lab wants a flat
-// gray PGM you can open. Twelve duplicated lines is cheaper than a root ↔ lab
-// import, which is the coupling this repo's layout exists to prevent.
+// Decode the largest image XObject directly. Rendering the page again
+// could change the pixels (../docs/LAWS.md §7). Keep this step local so
+// the lab stays independent of tools/rasterize-mupdf.mjs. The reader
+// needs a compressed GRY1 record. The lab needs a gray image you can view.
 //
-// ## The overlay is evidence, not truth
-//
-// `words.json` is the PRODUCER'S OWN OCR. It misreads (O/0, l/I, whole base64
-// walls), and its per-character advances are Tz-stretched to fit the ink, so
-// only word STARTS are anchors worth anything. Everything geometric downstream
-// is derived from pixels; the overlay only attaches label claims.
+// Use the OCR layer only to suggest labels. It can confuse O with 0 or l
+// with I and misread whole base64 blocks. Tz stretches advances to fit
+// the ink, so use only word starts as anchors. Measure geometry in pixels.
 import * as mupdf from 'mupdf';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';

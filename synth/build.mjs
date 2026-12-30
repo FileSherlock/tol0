@@ -1,42 +1,30 @@
-// synth/build.mjs — example PDFs whose every answer is known, drawn the way
-// the corpus was drawn.
+// Build sample PDFs and their expected results from synth/specs/<name>.json.
+// See synth/README.md for the format.
 //
 //   node synth/build.mjs                  # every spec in synth/specs/ → synth/out/
 //   node synth/build.mjs email shapes     # only these
 //   node synth/build.mjs --check          # rebuild in memory; exit 1 if synth/out/ differs
 //
-// The gate's documents are real government PDFs, never committed, so a fresh
-// clone reads none of them (tools/gate.mjs). These pages come at that from
-// the other side: everything on them is known because this file put it
-// there. A spec (synth/specs/<name>.json — the format is in synth/README.md)
-// says what a page carries: lines of text in a face and size, redaction bars
-// over words, and the dark things that are no bars — a logo, a plate of
-// white lettering, a thick rule, a band along the page's edge. This file
-// draws them with mupdf onto a 96-dpi gray pixmap, in the order given — the
-// text through fillText at float pens, as a producer's text run reaches it,
-// the shapes as filled paths, a bar after the text it hides (LAWS §8) — and
-// embeds that pixmap as the page's only image: the shape of every corpus
-// document, so the reader takes it exactly as it takes those
-// (rasterize-mupdf decodes the image; nothing is rendered, LAWS §7).
+// Draw the items in order with MuPDF on a 96 dpi gray pixmap. Use fillText
+// at floating-point positions for text and filled paths for shapes. Draw
+// each bar after the text it hides (LAWS §8). Embed the result as the only
+// page image so the reader can decode it directly (LAWS §7).
 //
-// Text is read only in a free face at a size a committed glyph set has
-// (fonts/, PROVENANCE src 'free', no linear law, black ink): mupdf's
-// fillText is what those sets were certified against (ftclone/
-// certify-render.mjs, Nimbus Mono PS at em64 791), so the reader must read
-// such a page byte-exactly, and a page that does not is a reader bug, not a
-// fixture to re-record. Anything else — white lettering, a logo's initials —
-// is drawn and kept out of the transcript.
+// Include black text in the transcript only for bundled free faces at
+// sizes with committed sets and ordinary blending. Check these sets against
+// MuPDF with ftclone/certify-render.mjs. Investigate any reading errors
+// before changing the fixtures. Logos, white lettering and other shapes
+// test whether the reader can distinguish them from bars.
 //
-// The answer is computed, never typed: a glyph whose ink lies wholly under a
-// bar is hidden, and each line's shown glyphs — at the ¼-px pens mupdf put
-// them on, with their set's advances — go through the reader's own
-// withSpaces with the page's Engine.spaceCalib, so a bar between two words
-// is the one space the reader writes there and a table's gaps are the spaces
-// it will count. A spec whose answer would be a guess is refused rather than
-// built — a character its set lacks, a bar that covers part of a glyph's
-// ink, a dark mark that touches ink the transcript counts on, ink off the page.
+// Omit glyphs whose ink falls entirely under a bar. Feed the visible
+// glyphs, their quarter-pixel positions and set advances to withSpaces
+// with the page's Engine.spaceCalib. This counts table gaps and leaves
+// one space between words across a bar.
 //
-// Outputs — committed: no corpus pixel, only the free faces in fonts/:
+// Reject ambiguous examples. A glyph may be missing from its set, partly
+// covered by a bar, touched by a dark shape or cut off by the page.
+//
+// Commit these outputs. They contain no pixels from private documents.
 //   synth/out/<name>.pdf          one embedded 8-bit gray image per page
 //   synth/out/<name>.truth.txt    the transcript the reader must write, row for row
 //   synth/out/<name>.answer.json  how to read it, and where every line, bar and

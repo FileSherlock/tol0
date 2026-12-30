@@ -1,4 +1,4 @@
-// ftclone.mjs — faithful JS port of the EXACT glyph pipeline inside mupdf
+// ftclone.mjs — file wrapper for the glyph pipeline used by MuPDF
 // 1.28 wasm (FreeType 2.13 smooth rasterizer, FT_INT64 build):
 //
 //   outline funits --(x32 exact, ppem 1024)--> 26.6
@@ -11,7 +11,7 @@
 //
 // All parameters are INTEGERS in 26.6 units: em64x = trunc(emx*64) etc.
 // This bypasses fz_subpixel_adjust — pens can sit on ANY 1/64 position,
-// which fillText cannot do (it snaps x to 1/4 and y to 1/2).
+// which fillText cannot do (it rounds x to ¼ px and y to whole pixels, LAWS §1).
 //
 // The code itself lives in engine/ftraster.js (bytes in, no node:fs) so the
 // browser runs exactly what is certified here; this file is the path-taking

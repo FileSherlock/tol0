@@ -1,4 +1,5 @@
-// mbank.mjs — 4 px of one letter names a face.
+// Estimate the typeface and size (em64) from a lowercase m in a PDF.
+// Use this before collecting individual glyphs for a full search.
 //
 //   node lab/mbank.mjs build                 -> lab/m-bank.json (the bank)
 //   node lab/mbank.mjs scan <pdf|dir>...     -> face + em64 per document
@@ -6,52 +7,33 @@
 //   knobs: --cut=4x11 --tol1 --stop=12 --maxpages=4 --jobs=N --corpus
 //          --out=f.jsonl (resumable) --stride=N --limit=N --debug --profile
 //
-// ## Why this is the first move of a hunt, not the last
+// The scan took about 110 ms per document. It compares a slice of the m
+// with templates drawn from local fonts. Several faces can draw exactly
+// the same m, so the result can name a group of faces.
 //
-// Everything else in the lab needs targets, and getting targets needs a
-// document you already believe is worth the trouble. This needs neither: it
-// takes a PDF cold and answers "which face, at which em64" in about 110 ms, by
-// finding a lowercase `m` on the page and looking its picture up in a bank of
-// every `m` this machine can draw.
+// Why use a 4 × 11 px window?
 //
-// **The measurement that makes it work.** A 4-px-wide, baseline-anchored slice
-// of an `m` carries **99.6% of everything the whole letter knows** about which
-// face drew it: over 38,732 templates from 421 faces, a 4x11 window names
-// exactly one face 76.7% of the time, against a 77.0% ceiling for the entire
-// 8x13 letter. Widening the window past 4 px buys 0.3 points. What it cannot
-// separate is not a cut problem — it is faces whose `m` is literally the same
-// picture (version clones, duplicate files), and naming that CLASS is the
-// honest answer, so that is what a verdict says.
+// Across 38,732 templates from 421 faces, the window identified a single
+// face in 76.7% of cases. The whole 8 × 13 px letter did so in 77.0%.
+// Run analyze to repeat the comparison (../docs/METHOD.md rule 1).
 //
-// `analyze` re-measures the whole curve from the bank on demand, so the 4x11
-// constant never has to be taken on trust (../docs/METHOD.md rule 1).
+// Centre the window on the ink box, over the middle stem. For a letter
+// 12–14 px wide this leaves at least 4 px on each side, so the sample
+// avoids traces of neighbouring letters. Use the component bounds to
+// place the same window on the page.
 //
-// ## THE STANDARD CUT — measured, not assumed
+// Include the integer baseline row at the bottom. Calibri's m reaches
+// that row and would otherwise drop out of the bank. Keep the blank rows
+// at the top. They encode x-height and improved identification by 4.8
+// percentage points for a window 2 px wide.
 //
-//   y: baseline-anchored. The window's bottom row IS the integer baseline row
-//      — NOT baseline-1: Calibri's `m` overshoots the baseline by one row, and
-//      stopping above it clips Calibri out of the bank entirely. The window is
-//      H rows tall ending there, so the blank rows at the top encode the
-//      x-height, which is signal an ink-box crop throws away (+4.8 points at
-//      2 px wide).
-//   x: centred on the ink box, which for an `m` is by construction centred on
-//      its middle stem.
+// How to read nExact/nHit
 //
-// Both anchors are computable from a page component's bounding box alone,
-// which is what makes the same cut usable on the page side. The window is 4 px
-// from either edge of a 12-14 px letter, so a touching neighbour's antialias
-// fringe cannot reach it.
-//
-// ## The exact-match fraction is a second, free measurement
-//
-// A page `m` that matches a synthetic render BYTE-EXACTLY proves two things at
-// once: the document is digitally rendered (not a scan), and the producer
-// applied no post-law to those bytes — so it is readable at tolerance 0 today.
-// A document that only matches at tol 1 belongs to a post-law family (linear,
-// palette, conic wobble). `nExact/nHit` in the output is that grading.
-// (Distinct-gray-level count was tried as a palette detector and REFUTED:
-// palette pages here carry 191-250 distinct grays, indistinguishable from a
-// plain-blend page.)
+// This fraction counts exact matches among the hits. Exact hits suggest
+// trying tolerance 0. If matches need tolerance 1, check for differences
+// in blending, palette or curve rendering. Counting distinct grays did
+// not detect palette pages. They had 191–250 values, much like pages
+// with ordinary blending.
 //
 // Every raster comes from ../ftclone, the certified mupdf-1.28 glyph pipeline,
 // at pen phases x = 0..3 quarters and y = 0 — the only producer-certified y

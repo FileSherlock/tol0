@@ -1,4 +1,4 @@
-// lookup-sizes.test.mjs — the lookup's second tier: stock faces at many sizes.
+// Test the second tier of font lookup with common faces at multiple sizes.
 //
 // The sets are drawn from licensed fonts of this machine and are not in git, so
 // most of this is skipped by name on a clone without them. What the tier does —

@@ -1,27 +1,15 @@
-// inventory-report.mjs — an inventory run (bulk.mjs inventory), read as the
-// questions a year of reading keeps asking:
-//   how much is there, and how much of it can tolerance 0 ever read
-//     (a RENDERED page — exact white paper — against a scan of one)
-//   how much is the same pixels again (read once, credited everywhere)
-//   who wrote it (header + marker + text-layer fonts: a writer's signature
-//     where, as here, no PDF has an Info dictionary)
-//   what it looks like (image size, colour, palette, how tall a line is)
+// Summarize a bulk inventory. Use the page classes in classify.mjs to
+// estimate how many pages might support an exact read. Count duplicate
+// images and group pages by size, colour, palette and line height.
+// Check the PDF header, marker and text-layer fonts for clues to the
+// producer when a document lacks an Info dictionary.
 //
 //   node tools/bulk/inventory-report.mjs <run dir> [--json out.json] [--pages pages.tsv]
 //
-// Streams the parts (a corpus-sized run does not fit in a string); safe on a
-// run that is still going — a torn last line is skipped. --pages writes one
-// row per page (name, n, class, px, img, mode, cs, white, levels, colour,
-// bands, bandH, tl) for whatever comes next: clustering, picking a sample,
-// joining against a read run's done.tsv.
-//
-// Classes, from the pixels alone (classify.mjs):
-//   rendered   the commonest level is exact white and covers ≥ 60 % of the page
-//   blank      rendered, and nothing on it: every pixel is white
-//   scan       anything else with an image: paper that is not 255, or a photo
-//   small      the largest image is under 600 px wide — a thumbnail or a logo,
-//              not a page
-//   vector     no embedded image (out of scope: rendering would invent pixels)
+// Read one line at a time and skip incomplete records. This also works
+// during a run. Use --pages to sample pages or join them to done.tsv.
+// The columns are name, n, class, px, img, mode, cs, white, levels, colour,
+// bands, bandH and tl.
 import { createReadStream, createWriteStream, readdirSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';

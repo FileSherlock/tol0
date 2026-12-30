@@ -159,9 +159,9 @@ test('old printer justification puts the remainder first, then compresses from t
   assert.notDeepEqual(direct.lines[0].pens, reference.lines[0].pens);
 });
 
-// Positions read from Word 365's own exports of probe texts (the hyphen
-// line, a row of one letter, Courier New, Calibri's i and l, justified
-// paragraphs over two lines). Sixteen paragraphs the model lays exactly.
+// Compare positions with Word 365 PDF exports. The 16 paragraphs cover hyphens,
+// repeated letters, Courier New, Calibri i and l, and justified text spanning two
+// lines.
 test('the Word mode puts every letter where Word saved it', () => {
   const { paragraphs } = JSON.parse(readFileSync(new URL('./word-save-lines.json', import.meta.url), 'utf8'));
   let pens = 0;

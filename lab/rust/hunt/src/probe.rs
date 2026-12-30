@@ -1,6 +1,6 @@
-// probe — the ANISOTROPIC exact search: (font, em64x, em64y, phase, law)
-// against harvested targets, with rayon over em64x and a checkpoint per
-// (font, em64y) row.
+// Vary horizontal and vertical size independently. Check each combination of
+// font, em64x, em64y, phase and blending rule against the targets. Use Rayon to
+// try em64x values in parallel. Save a checkpoint after each (font, em64y) row.
 //
 // This is the one search `lab/identify.mjs` and `lab/sweep.mjs` cannot do:
 // both assume a square matrix (em64x == em64y), and a producer that scales x

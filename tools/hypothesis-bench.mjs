@@ -1,18 +1,17 @@
-// hypothesis-bench.mjs — does engine/hypothesis.js keep the truth and drop
-// the decoys?
+// Paint black bars over known words on a page the gate certifies.
+// Check whether the visible pixels support the original words and
+// rule out alternatives.
 //
-// On a page the gate certifies (every glyph's identity and pen KNOWN), pick
-// one word per line, paint a black box over it bar-last through the law —
-// an edge column of alpha E on each side, the body black between — leaving
-// `open` columns of the word's own ink on the open page at both ends, and
-// run testHypothesis over a list = the truth + every other word on the page
-// whose advance ties it within ¼ px (the §0 width equation). The line's own
-// terms come from the certified read: its set, baseline, y-phase, band,
-// the neighbour words' pens, and the line's space (the median of its other
-// gaps, the page's calibrated space when it has fewer than two).
+// Pick one word per eligible line. Paint the black bar last. Its
+// sides leave gray level `Ev` on white paper and `open` columns of ink
+// exposed at each end. Test the word against other words from the
+// page whose advances differ from its own by at most ¼ px.
+// Use the certified set, baseline, y-phase, band and neighbouring pens.
+// Use the median of the line's other gaps for a space. With fewer
+// than two gaps, use the page's calibrated space.
 //
 //   node tools/hypothesis-bench.mjs --pdf fixtures/corpus/nimbus791/EFTA00751637.pdf --page 1 --pool nimbus791
-//        [--edges 196,165,119,74,52] [--open 0,1,2] [--seed 7] [--verbose]
+//        [--edges 196,165,119,74,52] [--open 0,1,2] [--rows tight] [--seed 7] [--verbose]
 //
 // Per setting: truth consistent (must be all), truth contradicted (the gate:
 // must be 0), decoys contradicted (what the feature is worth), ties (decoys
@@ -42,7 +41,7 @@ for (let i = 2; i < process.argv.length; i++) {
   else if (a === '--debug') o.debug = +next();      // dump the window of the target on this baseline
   else if (a === '--rows') o.rows = next();
   else if (a === '--no-rows') o.judgeRows = false;   // the bar's own top/bottom rows do not judge
-  else if (a === '--min-ink') o.minInk = +next();     // the tester's evidence floor          // padded (a row past the band each way) | tight (the band's own first and last rows are the edge rows)
+  else if (a === '--min-ink') o.minInk = +next();     // minimum matching ink pixels
   else throw new Error(`unknown arg ${a}`);
 }
 if (!o.pdf || !o.glyphs) { console.error('need --pdf and --pool/--glyphs'); process.exit(2); }
@@ -108,10 +107,8 @@ for (const L of lines) {
   }
   gaps.sort((a, b) => a - b);
   const spaceLine = gaps.length >= 2 ? (gaps.length % 2 ? gaps[gaps.length >> 1] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2) : spaceAdv;
-  // the bar's rows: one row past the band each way — a real bar covers its
-  // text with a margin; at a tight pitch neighbouring bars then touch on a
-  // row, which is what the tester's "black under an edge is destroyed"
-  // rule is for
+  // Default padding adds one row on each side. Neighbouring bars can then
+  // touch, hiding the edge. Use --rows tight for unpadded bars (LAWS §8).
   const y0 = o.rows === 'tight' ? L.top : L.top - 1, y1 = o.rows === 'tight' ? L.bot : L.bot + 1;
   targets.push({ L, w, y0, y1, inkL: Math.floor(first.pen) + rf.dx + rf.inkLeft, inkR: Math.floor(last.pen) + rl.dx + inkRight(rl),
     penLeft: prev.pen + prev.adv, penRight: next.pen, spaceLine,

@@ -1,4 +1,5 @@
-// lookup-sizes.mjs — the lookup's second tier: stock faces at whole rows of sizes.
+// Build the second tier of the lookup index by generating common faces at
+// additional sizes.
 //
 //   node tools/lookup-sizes.mjs [--fonts <dir>]    build the sets from your own fonts, and their index
 //   node tools/lookup-sizes.mjs --check            build them again in memory, compare; exit 1 if they differ

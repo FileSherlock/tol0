@@ -1,11 +1,7 @@
-// read-core.mjs — what every front end of the reader shares: a raster record
-// becomes the page the engine takes, glyph sets are materialized from the
-// bundle, a page's palette is read out of its PDF, and a page's read becomes
-// the JSON and the transcript rows. blind-read.mjs (one document, one process)
-// and the bulk runner (tools/bulk/ — persistent workers over a corpus) both
-// stand on it, so a bulk read IS the certified read: same decoding, same
-// sets, same rows. The scanning physics stay where they were,
-// ../engine/ocr-engine.js.
+// Share the same page input and results across blind-read.mjs and bulk
+// workers. Decode raster records, load sets and PDF palettes, then format
+// the reader's results as JSON and transcript rows. Keep pixel matching in
+// engine/ocr-engine.js.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { materializeSet } from './glyph-bundle.mjs';

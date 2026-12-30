@@ -1,5 +1,5 @@
-// lookup-report.mjs — what the font lookup (engine/lookup.js) gains, costs and
-// misses against the reader as it is, in numbers.
+// Compare font lookup with the baseline reader. Count gains and missed lines and
+// report the cost of each search.
 //
 //   node tools/lookup-report.mjs                        the measured pages, in ONE process (run it on a quiet machine)
 //   node tools/lookup-report.mjs --bulk <run dir>       add up a `bulk.mjs compare` run as well

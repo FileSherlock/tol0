@@ -1,39 +1,26 @@
-// job-read.mjs — the certified read, document after document in one process.
+// Read several documents per worker. Share the decoding and recognition
+// steps in ../read-core.mjs with blind-read.mjs. Load glyph sets once and
+// pass each pageRecord directly to pageFromRecord. On this corpus the
+// raster cache would take 60 GB to save about 8 ms per page.
 //
-// Exactly blind-read.mjs's read (both stand on ../read-core.mjs: same record
-// decoding, same sets, same rows), minus everything a corpus cannot afford:
-// the glyph sets are materialized ONCE per worker instead of once per
-// document, and a page goes from the PDF's embedded image straight to the
-// reader (rasterize-mupdf pageRecord → read-core pageFromRecord) — the raster
-// cache would be 60 GB for this corpus and saves 8 ms a page.
+// config.ladder selects readPageAuto. Try plain text, the PDF's /Indexed
+// palette, same-size font combinations and both together. Skip palette
+// steps if the page has none. Stop at the first complete read and try that
+// step first on the next page. 'tol0' requires exact matches. 'all' can
+// also try ±1, ±2 and ±10. See p[i].pass ("tol|palette|union").
 //
-// config.ladder — the app's escalating read (engine/blindocr.js readPageAuto)
-// instead of one flat pass: plain, palette, same-size mixed-font pools (a bold
-// label and a regular value on ONE line — every e-mail header), both; the
-// first rung that reads the page whole wins, and a document's pages try their
-// predecessor's rung first. 'tol0' stops there: what no byte-exact rung reads
-// stays unread, which is this project's to-do list. 'all' goes on to ±1, ±2,
-// ±10 as the app does — such a page is READ, it is not right at tolerance 0,
-// and its record says so (p[i].pass = "tol|palette|union"). The palette rungs
-// get the page's own /Indexed palette from the PDF, and are skipped on a page
-// that has none.
-// config.reader = 'site' — the read a visitor of the site gets (../site-read.mjs):
-// the page as its canvas gives it, the font lookup over the whole library, and
-// a tolerance only for what stays open. Nothing of the pool, the ladder or the
-// palette options applies. Every line says itself how it was read (`tol`,
-// `quant`, `union`): on one page some can be exact and some not, so `pass`,
-// "tol|palette|union" as above, is the weakest of them and no line's
-// certificate. A page over its budget is left as { budget: true, lines: [] }.
-// item.skip = { pageNumber: class } — pages the inventory says are not rendered
-// text (scan, small, blank, vector: tools/bulk/classify.mjs). They are not
-// read; the record keeps { pno, skipped: class } so nothing is silently missing.
-// config.pageBudgetS — a page is given this much CPU time (ladder only; the
-// engine yields between bands, which is where the clock is looked at). Past it
-// the page keeps the best rung that finished, or nothing, and says
-// { budget: true }: a handful of pages cost minutes each and read nothing
-// (2 bands, 40 s). CPU time, not wall time: on a wall clock the same page read
-// whole on a quiet machine and a rung short on a busy one, and a second run
-// sharing the cores looked like an engine regression.
+// config.reader = 'site' uses the site canvas and the entire font library
+// (../site-read.mjs). It retries unresolved lines with a tolerance. Pool,
+// ladder and palette options do not apply. Check each line's tol, quant
+// and union. The page's pass describes the weakest result on that page.
+// A page over the site budget has { budget: true, lines: [] }.
+//
+// item.skip maps page numbers to inventory classes. Preserve each skipped
+// page as { pno, skipped: class } so the report can account for it.
+//
+// For the ladder, check config.pageBudgetS between bands. Use CPU time so
+// other jobs on the machine cannot shorten a read. On timeout set budget
+// to true and keep the best completed step, if any.
 // config: { reader, glyphs: [set | a+b union, …], ladder, pageBudgetS, tol, quant, palette, shadow, matchcols, union }
 // One record per document:
 //   { name, sha, pages, tot: { lines, clean, strict, tolerant?, unread, glyphs, fails, frags, colour, unproven },

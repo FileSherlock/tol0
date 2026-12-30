@@ -1,21 +1,16 @@
-// glyphcheck.mjs — a second, exact look at one glyph of a certified line.
+// Check ambiguous characters against the original pixels at tolerance 0.
 //
-// A WIDE glyph (blocks.mjs wideGlyphs) was read as a character whose pen step
-// is too narrow for it: the read matched a pixel SUBSET ('I') of a wider
-// glyph ('L') and left the rest of it (a light foot) unexplained. Here every
-// candidate is placed at the read pen, at the pen's phase, and must explain
-// the page EXACTLY — tolerance 0, the read's own standard — over everything
-// from its pen to the next glyph's box: its raster inside its box, white
-// outside it. Pixels a neighbour's raster inks are left out (the blend of two
-// overlapping glyphs is the reader's business, not this check's), and so are
-// the pixels beside a neighbour's ink: there the two glyphs' antialiasing
-// meet. Where an 'I' and an 'L' differ — the foot, out to the right — is
-// tested in full.
+// A wide gap can mean that the reader matched only part of a glyph, such
+// as the stem of an L read as I. Try each candidate at the recorded pen
+// and phase. From there to the next glyph's box, require the candidate's
+// pixels inside its own box and white elsewhere.
 //
-// A LOST character (an unexplained cluster, blocks.mjs mend) gets the same
-// test at each pen its left neighbour's advances allow: no glyph matched
-// there in the read, and one candidate may match exactly when the blend at
-// its edges is set aside.
+// Exclude pixels under or immediately beside a neighbour's ink, where
+// smoothing can combine the two glyphs. Still test the foot of the L.
+//
+// For a missing character, repeat the check at every position allowed by
+// the preceding glyph's advances. Setting aside the blended edges can
+// reveal a match that the first read missed.
 //
 //   glyphCheck(pdfPath, sites) → [[candidates that match exactly], …] per site
 //   glyphCheckPages(pageOf, sites) — the same on page records from pageOf(pno)

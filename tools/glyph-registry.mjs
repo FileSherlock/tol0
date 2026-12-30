@@ -1,26 +1,14 @@
-// ---------------------------------------------------------------------------
-// glyph-registry.mjs — ONE source of truth for reader glyph sets, certified
-// family read commands (pools), and per-consumer rosters.
+// Register reader glyph sets and the settings used to test each family.
 //
-// Adding a new template set = ONE edit here:
-//   1. a SETS line (name → npz in assets/fonts/) — export-glyphs rebuilds
-//      glyphs.bin from this manifest (`node tools/export-glyphs.mjs`, then
-//      `--check`);
-//   2. if it belongs to a proven producer family, extend/add the POOLS entry
-//      (the certified --glyphs string + tol/palette flags — copy the exact
-//      command the family proof used);
-//   3. if batch-read should probe it, list the pool in BATCH_LADDER;
-//   4. if the browser app should load it by default, add it to APP_ROSTER
-//      AND to DEFAULT_SETS in engine/blindocr.js (the app is a browser file and
-//      cannot import this module — `npm test` fails if the two lists drift).
+// 1. Add the name and archive to SETS and the recipe to PROVENANCE.
+//    Rebuild with node tools/export-glyphs.mjs and repeat with --check.
+// 2. For a tested family, copy its exact glyphs, tolerance and palette
+//    options into POOLS. List batch probes in BATCH_LADDER.
+// 3. If changing the default roster, update APP_ROSTER and DEFAULT_SETS
+//    in engine/blindocr.js together. npm test checks that they agree.
 //
-// Consumers: tools/export-glyphs.mjs (SETS), tools/gate.mjs (POOLS),
-// tools/batch-read.mjs (POOLS + BATCH_LADDER), test/test.js (drift checks).
-// lab/ intentionally does NOT import this file — it stays self-contained with
-// its own families.mjs registry, and `npm test` asserts that boundary. When a
-// hunt closes, its config graduates into a fontgen set + a line here; the
-// recipe is in lab/README.md.
-// ---------------------------------------------------------------------------
+// Keep lab/families.mjs independent. The lab and tools cannot import
+// each other. See lab/README.md for converting a finding into a set.
 
 // name → npz manifest (bundle order; names are what --glyphs / loadSets use)
 export const SETS = [
@@ -355,57 +343,25 @@ export const BULK_WIDE_ROSTER = [...BULK_ROSTER, 'cour16', 'segoeui16',
   'timesi1194', 'verdana768', 'verdana832', 'cambriailin1024'];
 
 
-// ---------------------------------------------------------------------------
-// PROVENANCE — where each set's pixels come from, and whether this repo may
-// ship it. Extracted from every .npz's own meta (fontfile / size_px /
-// phases_y / pipeline), so it is a record of what was actually generated, not
-// a hand-written claim.
+// PROVENANCE records the font, size, phases and pipeline used for each
+// archive. Keep non-default chars lists verbatim. Changing the character
+// order changes the payload.
 //
-// A .npz is a set of rasterized glyph bitmaps OF A FACE. It therefore inherits
-// that face's licence — it is not merely "generated data" — which is why most
-// of these are NOT committed. `src` says what you have to do to get one:
+//   free     Committed. Run node tools/glyph-sets.mjs --verify.
+//   system   Supply a local font. See node tools/glyph-sets.mjs --plan.
+//   build    Requires a particular build or transform (docs/FONTS.md).
+//   corpus   Cut from document pixels. No font recipe exists.
 //
-//   'free'    the face is redistributable and ships in fonts/. The .npz is
-//             committed, and `glyph-sets.mjs verify` re-derives it from that
-//             face and byte-compares. Anyone can reproduce these.
-//   'system'  a stock system font (Windows). Not shipped. Regenerate from your
-//             own installed copy: `node tools/glyph-sets.mjs --plan`.
-//             READ `phasesY` BEFORE BELIEVING THAT — see below.
-//   'build'   a SPECIFIC font build that is not the current install — Calibri
-//             1.02 (the installed 6.2x has different drawings), a Win11 Cambria,
-//             a particular Times New Roman. Regenerable only if you have that
-//             exact file; the build is part of the proof, not a detail.
-//   'corpus'  cut from document page pixels, not rendered from a font at all.
-//             Cannot be shipped and cannot be regenerated without the source
-//             documents. These six are the only sets with no reproduction path.
+// Legacy phasesY '0,0.5' used a rounded y and shifted the image.
+// fontgen places the pen at the requested 1/64 px position. All seven
+// tested half phases differed. The 18 transcripts tested on 2026-07-26
+// still matched over 2.44 million glyphs. A 1 px baseline shift changed
+// 13 labels in two summaries. Do not regenerate a legacy set to pass
+// the gate. `fontgen` cannot reproduce its original `.npz` bytes.
 //
-// `chars` is present when the set was generated with a non-default character
-// list; regeneration must pass it verbatim or the bundle bytes differ.
-//
-// `phasesY` IS A REPRODUCIBILITY CLASS, not a detail (measured 2026-07-26,
-// step 4). Every `phasesY: '0'` set regenerates byte-identically. NO
-// `phasesY: '0,0.5'` set does, on any face: 7 of 7 tried differ, and the whole
-// difference is the ½-phase half — all 684 phy-0 rasters of times16 and all
-// 428 of cour13 match bit for bit, all 684/428 phy-1 rasters do not. That is
-// not a bug in fontgen: the corpus-era ½-y rasters were produced by a pipeline
-// that ROUNDED pen y to an integer and shifted the result (mupdf's own
-// behaviour — fillText y=28.5 ≡ y=29), whereas fontgen places a true 1/64 pen.
-// These sets are historical artifacts of a superseded renderer.
-//
-// What it costs is small and was measured on the gate rather than guessed: with
-// all 7 regenerated sets swapped in, all 18 gate transcripts stay BYTE-IDENTICAL
-// across 2.44 M glyphs — the only change is that lines pinned at a ½ phase
-// report their baseline 1 px lower, which moves 13 coordinate labels in two
-// summaries. So a regenerated set reads the same text; it is the .npz bytes and
-// the reported y that are not reproducible. Do not "fix" the gate by
-// regenerating one.
-//
-// OPEN, and deliberately not explained away: `timesilin16` also differs in 82
-// of its 428 phy-0 rasters (`timesbdlin16` in 11, `timeslin16` in 6) — bounding
-// boxes off by a pixel at particular x-phases, which no y-rounding story
-// accounts for. No gate document exercises those glyphs, so this is untested
-// ground, not cleared ground.
-// ---------------------------------------------------------------------------
+// Separate unresolved differences at integer y affect timesilin16
+// (82 of 428), timesbdlin16 (11) and timeslin16 (6). Their bounds
+// differ by 1 px at some x phases. The gate misses these cases.
 export const PROVENANCE = {
   // The 16 px Nimbus Sans fields truncate to 1023 horizontally and
   // 1024 vertically. A square matrix misses even the isolated digits.

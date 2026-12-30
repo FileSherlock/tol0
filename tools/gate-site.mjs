@@ -1,25 +1,15 @@
-// gate-site.mjs — the site's read of a gate document held against the certified one.
+// Compare the site's font lookup with the family pool. Write totals
+// and differing lines to <name>.site. Identical certified text already
+// appears in <name>.txt.
+//   LOST      Only the pool certified this line.
+//   CHANGED   The readers certified different letters at the same place.
+//   SPACES    Only the spacing differs.
+//   =         Only the site certified this line.
+//   ~1, ~2    The site needed this tolerance to complete the line.
+//   □         Ink remains unexplained or the line is unreadable.
 //
-// The gate's own read (blind-read.mjs, the family's glyph pool) is certified
-// against its transcript in fixtures/gate-ref/. What the site shows is another
-// read, by the font lookup (tools/site-read.mjs), and the owner's rule for it
-// is: no line the pool certifies may be lost, no letter of one may differ, and
-// nothing read at a tolerance may pass for exact. siteReport() writes that down
-// as one text, which is kept beside the transcripts as <name>.site:
-//
-//   the counts of both reads, then only what the site reads otherwise, by page
-//   LOST      certified by the pool, not certified by the site (what it has there follows)
-//   CHANGED   certified by both, with another letter at the same place
-//   SPACES    the same letters with other spaces
-//   =         certified by the site and not by the pool
-//   ~1 ~2     read whole at that tolerance: read, not certified
-//   □         open: a cluster nobody reads or ink left over; an empty text is a row without a letter
-//
-// Lines both certify alike are only counted: their text stands in <name>.txt.
-//
-// LOST, CHANGED and SPACES are red whatever the kept file says, unless
-// fixtures/gate-ref/site-known.json names the line with what was seen on the
-// page. A kept file can be recorded again without looking; a reason cannot.
+// Fail on LOST, CHANGED or SPACES even when recording references, unless
+// fixtures/gate-ref/site-known.json documents what the page shows.
 import { createHash } from 'node:crypto';
 import { rowOf } from './lookup/compare.mjs';
 import { markOf } from './site-read.mjs';
