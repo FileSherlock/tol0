@@ -3,6 +3,7 @@
 //   node tools/bulk.mjs inventory --in <dir> --out <run dir>
 //   node tools/bulk.mjs read      --in <dir> --out <run dir> --roster app --ladder tol0
 //   node tools/bulk.mjs read      --in <dir> --out <run dir> --roster bulk --ladder tol0   (or wide)
+//   node tools/bulk.mjs read      --in <dir> --out <run dir> --reader site
 //   node tools/bulk.mjs read      --in <dir> --out <run dir> --pool nimbus791
 //   node tools/bulk.mjs read      --list names.txt --out <run dir> --glyphs cour13,times16+timesbd16
 //   node tools/bulk.mjs b64scan   --in <dir> --out <run dir>
@@ -23,12 +24,18 @@
 //            --ladder tol0 | all   the app's escalating read instead of one
 //            flat pass: palette and mixed-font rungs, byte-exact only (tol0) or
 //            on to the tolerant rungs (all) — tools/bulk/job-read.mjs.
+//            --reader site   the read a visitor of the site gets (site-read.mjs):
+//            the font lookup, then a tolerance for what stays open. Each line
+//            has its own `tol`; tot.strict counts the exact ones. It has the
+//            whole library, so it goes with no --roster, --pool, --glyphs,
+//            --ladder, --tol, --quant, --palette or --shadow.
 //            --inventory <inventory run dir>   read only what is rendered text:
 //            pages the inventory classes as scan, small, blank or vector are
 //            skipped (and recorded as skipped), a document with no rendered
 //            page is not opened at all.
 //            --page-budget S   CPU seconds a page may take under --ladder (default
-//            120; 0 = none): it keeps the best rung that finished.
+//            120; 0 = none): it keeps the best rung that finished. Under --reader
+//            site the default is none, as on the site, and a page over it keeps nothing.
 //
 // compare    the font lookup (engine/lookup.js) on the documents of a finished
 //            `read --ladder tol0` run: counts, times and changed lines
@@ -95,7 +102,7 @@ const ROSTERS = { app: 'APP_ROSTER', bulk: 'BULK_ROSTER', wide: 'BULK_WIDE_ROSTE
 
 const [cmd, ...argv] = process.argv.slice(2);
 const o = { in: null, list: null, out: null, recursive: false, sample: 0, seed: 1, limit: 0, shard: null,
-  workers: availableParallelism(), timeout: 0, recycle: 2000, glyphs: null, tol: 0, nice: 10, maxRssMB: 1000, minFreeGB: 4, bigMB: 16, capGB: Math.max(2, Math.floor(totalmem() / 2 ** 31)) };
+  workers: availableParallelism(), timeout: 0, recycle: 2000, glyphs: null, nice: 10, maxRssMB: 1000, minFreeGB: 4, bigMB: 16, capGB: Math.max(2, Math.floor(totalmem() / 2 ** 31)) };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i], next = () => argv[++i];
   if (a === '--in') o.in = resolve(next());
@@ -119,6 +126,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--tol') o.tol = +next();
   else if (a === '--roster') { const r = next(); if (!ROSTERS[r]) die(`unknown roster ${r}; have: ${Object.keys(ROSTERS).join(', ')}`); o.roster = r; }
   else if (a === '--pool') o.pool = next();
+  else if (a === '--reader') { o.reader = next(); if (o.reader !== 'site') die('--reader site'); }
   else if (a === '--shadow') o.shadow = true;
   else if (a === '--quant') o.quant = true;
   else if (a === '--palette') o.palette = true;
@@ -135,6 +143,11 @@ for (let i = 0; i < argv.length; i++) {
 function die(msg) { console.error(msg); process.exit(2); }
 if (!['inventory', 'read', 'b64scan', 'compare', 'status'].includes(cmd)) die('usage: node tools/bulk.mjs inventory|read|b64scan|compare|status --out <run dir> [--in <dir> | --list <file>] …  (see the header)');
 if (!o.out) die('need --out <run dir>');
+if (o.reader) {
+  const own = ['roster', 'pool', 'glyphs', 'ladder', 'tol', 'quant', 'palette', 'shadow'].filter(k => o[k] != null);
+  if (cmd !== 'read') die('--reader goes with read');
+  if (own.length) die(`--reader site reads as the site does: it takes no ${own.map(k => '--' + k).join(', ')}`);
+}
 const reads = cmd === 'read' || cmd === 'compare';
 if (cmd === 'compare' && !o.against && !o.inventory) die('compare needs --against <run dir of a read --ladder tol0>, or --inventory <run dir> to run the lookup alone');
 
@@ -194,7 +207,9 @@ if (cmd === 'compare' && o.against) {
   if (was.config.ladder !== 'tol0') die(`${o.against} was not read with --ladder tol0`);
   config.glyphs = was.config.glyphs;
 }
-if (cmd === 'read') {
+if (cmd === 'read' && o.reader) { config.reader = o.reader; config.pageBudgetS = o.pageBudget ?? 0; }
+else if (cmd === 'read') {
+  o.tol ??= 0;
   const reg = await import('./glyph-registry.mjs');
   if (o.pool) {
     const pool = reg.POOLS[o.pool]; if (!pool) die(`unknown pool; have: ${Object.keys(reg.POOLS).join(' ')}`);
@@ -244,6 +259,9 @@ const bundle = join(REPO, 'assets', 'glyphs', 'glyphs.bin');
 const guard = [JOBS[cmd], join(HERE, 'bulk', 'worker.mjs'), join(HERE, 'rasterize-mupdf.mjs'),
   ...(cmd === 'compare' ? [JOBS.read, join(HERE, 'lookup', 'compare.mjs'), join(HERE, 'lookup-index.mjs'), join(REPO, 'engine', 'lookup.js'), join(REPO, 'assets', 'glyphs', 'lookup', 'manifest.json'),
     join(HERE, 'lookup-sizes.mjs'), ...(config.sizes ? [join(config.sizes, 'manifest.json'), join(config.sizes, 'sizes.bin')] : [])] : []),
+  // (job-read.mjs imports the site's reader whichever read is asked for)
+  ...(reads ? ['site-read.mjs', 'lookup-index.mjs', 'glyph-registry.mjs'].map(f => join(HERE, f)) : []), ...(reads ? ['lookup.js', 'library.js', 'readlookup.js'].map(f => join(REPO, 'engine', f)) : []),
+  ...(config.reader ? [join(REPO, 'assets', 'glyphs', 'lookup', 'manifest.json')] : []),
   ...(reads ? [join(HERE, 'read-core.mjs'), join(HERE, 'bulk', 'slim.mjs'), join(HERE, 'glyph-bundle.mjs'), join(REPO, 'engine', 'ocr-engine.js'), join(REPO, 'engine', 'blindocr.js'), bundle] : [])]
   .filter(existsSync).map(path => ({ path, sha: sha(path) }));
 sink.logRun({ job: cmd, started: new Date().toISOString(), host: hostname(), node: process.version, workers: o.workers,
@@ -253,6 +271,8 @@ sink.logRun({ job: cmd, started: new Date().toISOString(), host: hostname(), nod
   versions: { job: sha(JOBS[cmd]), engine: sha(join(REPO, 'engine', 'ocr-engine.js')), readCore: sha(join(HERE, 'read-core.mjs')), classify: sha(join(HERE, 'bulk', 'classify.mjs')),
     ...(cmd === 'compare' ? { lookup: sha(join(REPO, 'engine', 'lookup.js')), index: sha(join(REPO, 'assets', 'glyphs', 'lookup', 'manifest.json')), compare: sha(join(HERE, 'lookup', 'compare.mjs')), against: was?.versions,
       ...(config.sizes ? { sizes: sha(join(config.sizes, 'manifest.json')) } : {}) } : {}),
+    ...(config.reader ? { siteRead: sha(join(HERE, 'site-read.mjs')), blindocr: sha(join(REPO, 'engine', 'blindocr.js')), lookup: sha(join(REPO, 'engine', 'lookup.js')), library: sha(join(REPO, 'engine', 'library.js')),
+      readlookup: sha(join(REPO, 'engine', 'readlookup.js')), index: sha(join(REPO, 'assets', 'glyphs', 'lookup', 'manifest.json')) } : {}),
     ...(reads && existsSync(bundle) ? { bundle: sha(bundle) } : {}) } });
 
 console.error(`${cmd}: ${paths.length} documents${skipped ? `, ${skipped} already done` : ''}, ${items.length} to go · ${o.workers} workers → ${o.out}`);

@@ -310,12 +310,16 @@ export function pageResult(pno, lines, objects) {
     // Evidence is sparse and indexed by glyph, before spaces and ligatures.
     const barEvidence = [];
     const glyphs = L.glyphs.map((g, index) => {
-      if (g.clip == null) return [g.ch, g.pen];
+      if (g.clip == null) {                                  // (whole, but at a bar another letter fits as well: lookup.js)
+        if (g.unproven) { tot.unproven++; barEvidence.push({ index, unproven: true }); }
+        return [g.ch, g.pen];
+      }
       if (g.unproven) tot.unproven++;
       barEvidence.push({ index, visible: g.visible, unproven: g.unproven });
       return [g.ch, g.pen, g.clip];
     });
     jsonLines.push({ baseline: L.baseline, phy: L.phy, font: L.font,
+      ...(L.tol != null ? { tol: L.tol, quant: L.quant, union: L.union } : {}),      // how this line was read, where the reader says it (readlookup.js)
       text: sp.text, fails: L.fails.length,
       failCols: L.fails, boxes: L.boxes, oddGaps: sp.oddGaps,
       ...(L.frags?.length ? { boxFrags: L.frags } : {}),

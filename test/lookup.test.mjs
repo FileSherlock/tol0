@@ -189,7 +189,7 @@ test('a colour paler than a pen of the page may be is read on the second look, o
 
 // Twelve lines were certified without a sign in plain sight: the cleanup had taken it for dust or for the rest of a wiped
 // shape, before the letters round it came back (2026-12-29)
-const wide = (text, font = ROMAN) => { const L = [...loadSet(font).byPhy.values()].flat(), at = c => L.find(g => g.ch === c)?.adv ?? L.find(g => g.ch === 'n').adv / 2; return [...text].reduce((n, c) => n + at(c), 0); };
+const wide = (text, font = ROMAN) => { const L = [...freeSet(font).byPhy.values()].flat(), at = c => L.find(g => g.ch === c)?.adv ?? L.find(g => g.ch === 'n').adv / 2; return [...text].reduce((n, c) => n + at(c), 0); };
 test('a gray full stop that stands alone is ink of its row, not dust', async () => {
   // `. not yet in the numbers` (EFTA00837400): the darkest pixel of a dot in #888888 is 161, and dust begins at 160
   for (const step of [0, 3]) {
@@ -221,15 +221,15 @@ test('ink beside a line that no letter covers: found behind the last letter, bef
   // the count itself: a reading without the comma, the page's mask with and without the debris
   const c = inInk([{ text: 'Anyway, please', x: 30, y: 60 }]), r = await readFree(c), L = r.lines[0], less = { ...L, glyphs: L.glyphs.filter(g => g.ch !== ',') }, none = new Uint8Array(c.page.w * c.page.h), dust = none.slice();
   const comma = L.glyphs.find(g => g.ch === ',').pen | 0; for (let y = 52; y < 66; y++) dust.fill(1, y * c.page.w + comma, y * c.page.w + comma + 4);
-  const n = (all, mask) => Lookup.uncovered([theIndex()], c.page, less, all, mask);
-  assert.strictEqual(Lookup.uncovered([theIndex()], c.page, L, [L], none), 0);
+  const n = (all, mask) => Lookup.uncovered([freeIndex()], c.page, less, all, mask);
+  assert.strictEqual(Lookup.uncovered([freeIndex()], c.page, L, [L], none), 0);
   assert.strictEqual(n([less, { set: null, glyphs: [], top: 45, bot: 70, fails: [comma], failPix: new Map([[comma, [...dust.keys()].filter(i => dust[i]).map(i => i % c.page.w << 16 | i / c.page.w | 0)]]) }], none), 0, 'said already: another line has it as a □');
   assert.ok(n([less], none) >= 0.8, 'the comma counts'); assert.strictEqual(n([less, L], none), 0, 'an earlier reading in the list would hide it'); assert.strictEqual(n([less], dust), 0, 'and so would the debris in the mask');
   // against a bar: a strip one pixel thick is the rim of what it hides, and is noted; two pixels are a sign
   const edge = Math.ceil(L.glyphs.at(-1).pen + L.glyphs.at(-1).adv) + 6, bar = none.slice(); for (let y = 45; y < 65; y++) bar.fill(2, y * c.page.w + edge, y * c.page.w + edge + 40);
   for (const [thick, noted] of [[1, true], [2, false]]) {
     const gray = c.page.gray.slice(), rims = []; for (let y = 52; y < 58; y++) gray.fill(0, y * c.page.w + edge - thick, y * c.page.w + edge);
-    const sum = Lookup.uncovered([theIndex()], { ...c.page, gray, rgb: null }, L, [L], bar, rims);
+    const sum = Lookup.uncovered([freeIndex()], { ...c.page, gray, rgb: null }, L, [L], bar, rims);
     assert.deepStrictEqual([sum >= 0.8, rims], noted ? [false, [edge - 1]] : [true, []], `${thick} px`);
   }
 });
@@ -434,6 +434,10 @@ test('under a bar: a letter only the shortlist finds unique is not claimed', asy
   assert.strictEqual(report.refusedUnderBars, 1);
   assert.strictEqual(report.unprovenUnderBars, 0, 'a refusal is not also a retained warning');
   assert.strictEqual(records(lines).find(r => r.baseline === c.row).text.replace(/\s+/g, ' '), 'From: <office>');
+  // …and the line says where its ink shows, for whoever measures the bar
+  const [[from, to]] = lines.find(l => l.baseline === c.row).tips, open = x => [...Array(c.page.h).keys()].some(y => c.page.gray[y * c.page.w + x] < 245);
+  const K = told.lines.find(l => l.baseline === c.row).glyphs.find(g => g.clip);
+  assert.ok(to - from >= 1 && to - from <= 2 && from >= K.pen - 1 && to <= K.pen + K.adv + 1 && open(from), JSON.stringify([from, to, K.pen]));
 });
 
 // Hand-made pictures, two sets of one size. `Y` is `X` with other ink everywhere

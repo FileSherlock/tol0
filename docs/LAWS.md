@@ -373,6 +373,12 @@ underline: only a rule that touches a bar counts as its slice, and the `.` of
 listed as a rule as wide as both, are none: what sticks out by less than 16 px is
 no line. As a rule it hid the `"` of `" Mary ███"`.
 
+**A bar under the letters' feet excuses nothing above them** (2026-12-30). The bar of the next row can begin right under a row's
+baseline, and a comma or a full stop that runs into it was then taken for the rest of a hidden letter: `Matthew I  Menchel`,
+`New York  NY`, `August 18  2017`, certified (five lines in three documents of 140 with such a bar). A bar that begins at or under the
+baseline is no reason any more for two open pixels or more above it, and a rest that hangs on a bar between two letters of a certified line opens that line, if it
+reaches from above the baseline to within three rows of it. What lies wholly within 2 px of the bar still proves nothing.
+
 **A rule adds ink and takes none.** The rows of an underline are masked, and a masked
 cell was no evidence at all, so a `ç` could be read for a `c`: its hook lies on those
 rows. White paper there now refutes a glyph that needs dark ink.

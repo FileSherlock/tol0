@@ -3,8 +3,8 @@
 // fonts a page holds instead of every font the library has.
 //
 // Runs BESIDE the reader and changes nothing in it: readPageAuto (blindocr.js)
-// does not call this file. It is DOM-free and takes the raw glyph bundle, so
-// the browser app can use it as it stands once it is switched on.
+// does not call this file. readlookup.js does: the app's read of a page, with
+// this one first. DOM-free; it takes the raw glyph bundle (library.js).
 //
 //   1. INDEX (offline, tools/lookup-index.mjs). Every glyph picture of the
 //      library, identical pictures stored once with all their owners (set,
@@ -28,6 +28,7 @@
 //   7. ASK THE SECOND TIER about the rows still open: 2 to 6 again, on those
 //      rows, with an index of stock faces at many more sizes
 //      (tools/lookup-sizes.mjs). Only where the caller has one (opts.more).
+//      Then a row that lacks a sign or two is read with every font of its size that has one there (readWhole).
 //   8. LOOK AGAIN THROUGH OTHER PENS at what is open then: gray text, colour that
 //      was taken off, coloured text whose pen the palette hides (otherLook).
 //      1 to 7 once more, on a page that holds those rows only.
@@ -513,12 +514,15 @@
   /**
    * readPage(ix, page, opts) → { lines, objects, report }: the page read from a
    * shortlist, at tolerance 0. lines, objects are Engine.readPage's own; a line
-   * may carry `ambiguous` (see twins). The page object is not changed.
+   * may carry `ambiguous` (see twins). A letter in another pen than black has `ink`, '#rrggbb', a letter at
+   * a bar that could be another one `unproven`. The page object is not changed.
    * opts: { sets(name) → glyph set, quant, without, limits, unions: Map kept
    * between pages so that a pool is put together once, rungs: only these passes
    * (for measuring what each is worth), more() → the index of the second tier or
    * null, called when a row stays open or a letter stands at a bar, inks: false leaves
-   * the second look at the pens out }. For that look's own reads: propose, a loose scan
+   * the second look at the pens out, formFields: a pooled read may take a form's value a
+   * row or two off its label (Engine.readPage), progress(done, total): called between bands and before
+   * every pass; what it throws ends the read }. For the second look's own reads: propose, a loose scan
    * may propose (Engine.readPage), and alsoFonts, set names to try on what stays open.
    *
    * Only bands in which a nominated font has a glyph, and very short ones, are
@@ -554,7 +558,10 @@
     const passes = [], best = new Map(), from = new Map(), seen = bands.map(() => false);
     async function pass(kind, sets, which) {
       const t = now(), only = bands.filter((_, i) => which[i]);
-      const r = await Engine.readPage({ ...page, _det: { ...det, bands: only, part: true } }, sets, { tol: 0, quant, progress: opts.progress, propose: opts.propose });
+      // (the reader pauses every few bands; a page of fewer never comes to that, so a Stop is seen here)
+      if (opts.progress) { opts.progress(0, only.length); await new Promise(r => setTimeout(r, 0)); }
+      const formFields = !!opts.formFields && /pools|taller/.test(kind);
+      const r = await Engine.readPage({ ...page, _det: { ...det, bands: only, part: true } }, sets, { tol: 0, quant, progress: opts.progress, propose: opts.propose, formFields });
       const by = new Map(); for (const L of r.lines) { const i = bandOf(L); if (!by.has(i)) by.set(i, []); by.get(i).push(L); }
       passes.push({ kind, bands: only.length, ms: now() - t });
       return by;
@@ -790,6 +797,28 @@
       best.set(i, now); best.set(j, []); from.set(i, 'with its underscores');
     }
 
+    /**
+     * The last □ or two of a row: once more, with every font of its size that has a sign for the □ (fontsAt). The italic full
+     * stop of an upright line has 4 pixels of ink, too few to name a font by (EFTA00463249 p6), and of two versions of Times
+     * the one found by its letters lacks the `<` that the other has (EFTA00527055 p1). The app's ladder reads with all fonts of a size
+     * in one pool; that took up to 5 s for such a row. Taken only if the row is whole then.
+     */
+    async function readWhole() {
+      const all = tiers.flatMap(x => x.sets), sum = (R, f) => R.reduce((n, L) => n + f(L), 0);
+      for (let i = 0; i < bands.length; i++) {
+        const was = best.get(i) ?? [], marks = sum(was, L => (L.set ? L.fails.length : L.fragOnly ? 0 : 9));
+        if (!marks || marks > 2 || sum(was, L => L.glyphs.length) < 6 * marks) continue;
+        const asked = was.flatMap(L => (L.set ? L.fails.map(c => fontsAt(tiers, page, det.mask, found.accept, L, L.failPix?.get(c) ?? [], without)) : []));
+        if (!asked.every(names => names.size)) continue;             // no font has it
+        const names = new Set([...asked.flatMap(names => [...names]), ...was.flatMap(L => (L.set ? L.glyphs.map(g => g.src ?? L.font) : []))]);
+        const now = [...(await pass('last signs', [pooled(all.filter(n => names.has(n)))], bands.map((_, k) => k === i))).values()].flat();
+        if (!now.some(L => L.set) || now.some(open) || !keepsClean(was, now)) continue;
+        best.set(i, now); from.set(i, 'last signs');
+        for (const L of now) if (L.set) for (const g of L.glyphs) { const n = g.src ?? L.font; if (!fonts.some(f => f.set === n)) fonts.push({ set: n, index: all.indexOf(n), evidence: 0, hits: 1, rows: new Map([[i, 1]]), mark: true }); }
+      }
+    }
+    if (!opts.rungs) await readWhole();
+
     // Letters with ink under a redaction bar: one that another character could
     // be just as well is no reading. More than half hidden (`clip`), it was only
     // accepted for being the one character of a small pool that fits: it goes,
@@ -805,10 +834,17 @@
         const also = rivalsAtBar(library(), page, det.mask, found.accept, L, g, without);
         // Count thin evidence only on characters that survive this check.
         if (!also) { if (g.unproven) unproven++; continue; }
-        if (g.clip) gone.add(g); else { (L.ambiguous ??= []).push({ pen: g.pen, ch: g.ch, also }); unsure++; }
+        // (`unproven`, as the reader marks a letter of which next to nothing shows: nothing is measured from it)
+        if (g.clip) gone.add(g); else { (L.ambiguous ??= []).push({ pen: g.pen, ch: g.ch, also }); g.unproven = true; unsure++; }
       }
       if (!gone.size) continue;
       refused += gone.size;
+      // (`tips`: the columns [from, to) where it shows. The hidden text reaches out to there, so nothing beside the bar may be measured as if it ended at the black)
+      for (const g of gone) {
+        let from = page.w, to = 0;
+        inkOf(tiers, page.w, L, g, i => { if ((det.mask[i] && det.mask[i] !== 4) || page.gray[i] > 244) return; const x = i % page.w; from = Math.min(from, x); to = Math.max(to, x + 1); });
+        if (to) (L.tips ??= []).push([from, to]);
+      }
       L.glyphs = L.glyphs.filter(g => !gone.has(g)); L.frags = [...L.frags ?? [], ...[...gone].map(g => Math.floor(g.pen))];
       if (!L.glyphs.length && !L.fails.length && !L.residual) { L.fragOnly = true; L.set = null; }   // no letter left: the bar's residue, no line
     }
@@ -820,6 +856,7 @@
     // (…and where they stay two lines, what other lines on its baseline hold letter for letter is no line of its own)
     read = read.filter(L => !(L.set && L.clean && L.glyphs.length && L.glyphs.every(g => g.ch === '_') && L.glyphs.every(g => read.some(M => M !== L && M.set && M.baseline === L.baseline
       && M.glyphs.some(q => q.ch !== '_') && M.glyphs.some(q => q.ch === g.ch && Math.abs(q.pen - g.pen) < 0.5)))));
+    if (!page._det?.part) onceSaid(page, det.mask, read);
     const t6 = now();
     // (colour no pen explains is an open row too, and so is what the account of all ink leaves)
     const said = Engine.withWiped(read, Engine.wipedRows(page, det, read)), lines = page._det?.part ? said : Engine.withAccount(page, said, det.objects);
@@ -831,6 +868,9 @@
       if (L.set && mixed && !L.inks) markAmbiguous(L, mixed, quant);      // (a line of the second look has its marks from that read)
       if (open(L)) regions.push({ top: L.top, bot: L.bot, baseline: L.baseline ?? null, marks: L.fails.length,
         reason: L.set ? 'UNEXPLAINED_INK' : L.wiped ? 'UNKNOWN_COLOUR' : L.unsaid ? 'UNEXPLAINED_INK' : limited ? 'BUDGET_EXHAUSTED' : seen[bandOf(L)] ? 'NO_FONT_READS_IT' : 'UNKNOWN_FONT' });
+      // (the letters of a line of the second look have their pens from that read; black is no other pen)
+      if (!L.inks) nameInks(tiers, page, det.mask, L);
+      else if (!(L.inks = L.inks.filter(c => c !== '0,0,0')).length) delete L.inks;
     }
     const t7 = now(), cardOf = f => ({ set: f.set, evidence: f.evidence, hits: f.hits, rows: f.rows.size, ...(f.tier ? { tier: f.tier } : {}), ...(f.twins ? { twins: f.twins } : {}), ...(f.mark ? { mark: true } : {}) });
     return { lines, objects: det.objects, report: {
@@ -880,6 +920,30 @@
     if (p) pixels(ix, p[0], pen + ix.oDx[p[1]], L.baseline + ix.oDy[p[1]], w, f);
     return !!p;
   };
+  /**
+   * nameInks(tiers, page, mask, L): every letter of `L` that is not black gets its pen as `ink`, '#rrggbb'.
+   * A letter's pen is that of most of its dark pixels (a dash can have none: then of all) that no bar covers.
+   * Where the page does not say which pen a coloured pixel is of (one of more than 256 colours), the pen is the
+   * colour of a pixel the letter covers fully, and a letter too thin to have one is of its neighbour's pen.
+   */
+  function nameInks(tiers, page, mask, L) {
+    if (!L.set || !page.converted) return;
+    const NONE = 0, UNSAID = -1, { rgb, pens } = page, hex = C => '#' + C.map(v => v.toString(16).padStart(2, '0')).join('');
+    const unsaid = [];
+    for (const g of L.glyphs) {
+      const votes = new Map(); let full = -1;
+      for (const dark of [128, 255]) if (!votes.size) inkOf(tiers, page.w, L, g, (i, p) => {
+        if (p >= dark || mask[i] === 2) return;
+        const pen = page.converted[i] ? page.penAt?.[i] || UNSAID : NONE;
+        votes.set(pen, (votes.get(pen) ?? 0) + 1);
+        if (p === 0 && pen === UNSAID) full = i;
+      });
+      const pen = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? NONE;
+      if (pen === UNSAID) { if (full >= 0 && rgb) g.ink = hex([...rgb.subarray(3 * full, 3 * full + 3)]); unsaid.push(g); }
+      else if (pen !== NONE && pens[pen - 1].slice(0, 3).some(v => v > 0)) g.ink = hex(pens[pen - 1].slice(0, 3));
+    }
+    for (const list of [unsaid, [...unsaid].reverse()]) list.forEach((g, k) => { if (!g.ink && list[k - 1]?.ink) g.ink = list[k - 1].ink; });
+  }
   /**
    * uncovered(tiers, page, L, all, mask, rims) → NOTHING PASSED OVER: how much ink of the page's own colours lies on the rows of line
    * `L`, between its letters or up to 12 px beside them, on which no letter of the lines `all` lies, in pixels of the line's palest pen.
@@ -934,7 +998,7 @@
    * Not asked: other sizes, and two characters side by side.
    */
   function rivalsAtBar(ixs, page, mask, accept, L, g, without = null) {
-    const tiers = [].concat(ixs), { w, h } = page, row = rowOf(L.baseline, L.phy), name = g.src ?? L.font, home = tiers.find(x => x.sets.includes(name));
+    const tiers = [].concat(ixs), { w } = page, row = rowOf(L.baseline, L.phy), name = g.src ?? L.font, home = tiers.find(x => x.sets.includes(name));
     const hidden = (i, p) => mask[i] && (mask[i] !== 4 || !accept(i, p));
     let barred = false; const near = new Set(), own = new Set();
     if (!inkOf(tiers, w, L, g, i => { if (mask[i] === 2) barred = true; })) return g.clip ? [] : null;
@@ -943,23 +1007,83 @@
     inkOf(tiers, w, L, g, (i, p) => { if (!hidden(i, p) && !near.has(i) && accept(i, p)) own.add(i); });
     if (!own.size) return [];
     // every rival covers this pixel, the one of its own that is least like black or white
-    const at = [...own].reduce((a, i) => (Math.abs(page.gray[i] - 128) < Math.abs(page.gray[a] - 128) ? i : a)), ax = at % w, ay = (at - ax) / w;
+    const at = [...own].reduce((a, i) => (Math.abs(page.gray[i] - 128) < Math.abs(page.gray[a] - 128) ? i : a));
     const also = new Set(), me = g.ch.codePointAt(0), size = sizeKey(home.sizeOf[home.sets.indexOf(name)]);
+    picturesOver(tiers, page, accept, size, row, at, without, (ix, o) => ix.oCp[o] !== me && !also.has(String.fromCodePoint(ix.oCp[o])), (ix, r, o, x0, y0) => {
+      let n = 0;
+      const fits = pixels(ix, r, x0, y0, w, (i, v) => { if (hidden(i, v) || (near.has(i) && !own.has(i))) return true; if (!accept(i, v)) return false; if (own.has(i)) n++; return true; }) && n === own.size;
+      if (fits) also.add(String.fromCodePoint(ix.oCp[o]));
+      return fits;
+    });
+    return also.size ? [...also] : null;
+  }
+  // Every picture of one size that stands on `row` with ink of the page's own gray on pixel `at`, at every column it can:
+  // f(index, picture, owner, x0, y0); true ends the search with this picture. ask(index, owner): is it wanted at all?
+  function picturesOver(tiers, page, accept, size, row, at, without, ask, f) {
+    const { w, h } = page, ax = at % w, ay = (at - ax) / w;
     for (const ix of tiers) {
       const list = ofSize(ix, size), out = without && ix.sets.map(n => without.has(n));
       for (let k = 0; k < list.length; k += 2) {
         const r = list[k], o = list[k + 1], y0 = row + ix.oDy[o] - (ix.oPh[o] >> 2 ? 1 : 0), ry = ay - y0;
-        if (ry < 0 || ry >= ix.rH[r] || y0 < 0 || y0 + ix.rH[r] > h || ix.oCp[o] === me || (out && out[ix.oSet[o]])) continue;
-        const ch = String.fromCodePoint(ix.oCp[o]); if (also.has(ch)) continue;
+        if (ry < 0 || ry >= ix.rH[r] || y0 < 0 || y0 + ix.rH[r] > h || (out && out[ix.oSet[o]]) || !ask(ix, o)) continue;
         for (let c = 0; c < ix.rW[r]; c++) {
           const p = ix.buf[ix.rAt[r] + ry * ix.rW[r] + c], x0 = ax - c;
           if (p === 255 || x0 < 0 || x0 + ix.rW[r] > w || !accept(at, p)) continue;
-          let n = 0;
-          if (pixels(ix, r, x0, y0, w, (i, v) => { if (hidden(i, v) || (near.has(i) && !own.has(i))) return true; if (!accept(i, v)) return false; if (own.has(i)) n++; return true; }) && n === own.size) { also.add(ch); break; }
+          if (f(ix, r, o, x0, y0)) break;
         }
       }
     }
-    return also.size ? [...also] : null;
+  }
+
+  /**
+   * fontsAt(tiers, page, mask, accept, L, px, without) → the fonts (Set of names) of line `L`'s size that have a picture, standing on its row, with ink
+   * of its own on the ink `px` of a □ (x << 16 | y each, as `failPix` has them) and nothing against it: every pixel is the page's, or under
+   * a bar, or one where a letter of the line has ink too.
+   * Three pixels of the □ are asked, its first, its last and the one least like black or white: a row is only taken whole, so its signs
+   * cover them all. A pixel takes 20 ms, and a □ may have hundreds (22 s on EFTA00649311 p2, a drawing). More ink than a square of the
+   * letters' size is no sign.
+   */
+  function fontsAt(tiers, page, mask, accept, L, px, without = null) {
+    const { w } = page, own = [...new Set(px.map(k => (k & 0xffff) * w + (k >> 16)).filter(i => !mask[i] || mask[i] === 4))], home = tiers.find(x => x.sets.includes(L.font)), out = new Set(), near = new Set();
+    const em = home?.sizeOf[home.sets.indexOf(L.font)];
+    if (!home || !own.length || own.length > em ** 2) return out;
+    for (const g of L.glyphs) inkOf(tiers, w, L, g, i => { near.add(i); });
+    const free = (i, v) => near.has(i) || (mask[i] && (mask[i] !== 4 || !accept(i, v))) || accept(i, v), size = sizeKey(em);
+    const bare = own.filter(i => !near.has(i)), pick = f => (bare.length ? bare : own).reduce((a, i) => (f(i) < f(a) ? i : a));
+    for (const at of new Set([pick(i => i % w), pick(i => -(i % w)), pick(i => Math.abs(page.gray[i] - 128))])) picturesOver(tiers, page, accept, size, rowOf(L.baseline, L.phy), at, without, (ix, o) => !out.has(ix.sets[ix.oSet[o]]), (ix, r, o, x0, y0) => {
+      const fits = pixels(ix, r, x0, y0, w, (i, v) => free(i, v));
+      if (fits) out.add(ix.sets[ix.oSet[o]]);
+      return fits;
+    });
+    return out;
+  }
+
+  /**
+   * onceSaid(page, mask, lines): one piece of ink is one □, also where two reads of overlapping rows each made one of it. The reader
+   * sees to that within a read; the rows here come from several. A `1` between two rows of a table was a □ on the upper one,
+   * and its foot one more on `Description:` 150 px to the left (EFTA00575869 p1). The mark goes from line `L` only where the
+   * piece cannot be L's: it reaches higher than any letter of L's font, ends over L's baseline, stands more than 30 px from L's letters
+   * (another column's, as the account of all ink has it) and touches ink that another line has as its □. There it stays said.
+   */
+  function onceSaid(page, mask, lines) {
+    const { w, h, gray } = page, COLUMN = 30, inkOn = i => gray[i] < 255 && !(mask[i] && mask[i] !== 4);
+    for (const L of lines) {
+      if (!L.set || !L.fails.length || !L.glyphs.length || !L.failPix) continue;
+      const last = L.glyphs[L.glyphs.length - 1], from = L.glyphs[0].pen - COLUMN, to = last.pen + last.adv + COLUMN, high = L.baseline - L.set.maxAsc; let others = null;
+      const keep = L.fails.filter(c => {
+        const px = [...new Set((L.failPix.get(c) ?? []).map(k => (k & 0xffff) * w + (k >> 16)))]; if (!px.length || px.length > 400) return true;
+        const seen = new Set(px); let top = h, bot = 0, x0 = w, x1 = 0;
+        for (let k = 0; k < px.length; k++) {
+          const i = px[k], x = i % w, y = (i - x) / w; if (y < top) top = y; if (y > bot) bot = y; if (x < x0) x0 = x; if (x > x1) x1 = x;
+          if (px.length > 400) return true;             // no sign, a drawing
+          for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++) { const j = v * w + u; if (!seen.has(j) && inkOn(j)) { seen.add(j); px.push(j); } }
+        }
+        if (top >= high || bot >= L.baseline - 2 || (x1 >= from && x0 <= to)) return true;
+        others ??= new Set(lines.flatMap(M => (M !== L && M.set && M.failPix ? M.fails.flatMap(d => (M.failPix.get(d) ?? []).map(k => (k & 0xffff) * w + (k >> 16))) : [])));
+        return !px.some(i => others.has(i));
+      });
+      if (keep.length < L.fails.length) { L.fails = keep; L.clean = !keep.length && !L.residual; }
+    }
   }
 
   // ----------------------------------------------------------- ambiguity ----
@@ -997,7 +1121,7 @@
 
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-  const api = { PARAMS, LIMITS, chooseTiles, buildChunk, pack, unpack, joinChunks, project, grayLevels, scan, nominate, poolsOf, worthOf, readPage, rivalsAtBar, uncovered, notMet, rowOf };
+  const api = { PARAMS, LIMITS, chooseTiles, buildChunk, pack, unpack, joinChunks, project, grayLevels, scan, nominate, poolsOf, worthOf, readPage, rivalsAtBar, fontsAt, onceSaid, uncovered, notMet, rowOf };
   if (node) module.exports = api;
   else root.OCRLookup = api;
 })(typeof self !== 'undefined' ? self : this);

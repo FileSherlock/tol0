@@ -11,11 +11,18 @@
 //
 // What syncs (the ocr_tool plugin: web/plugins/ocr_tool/ in the static Recto,
 // ocr_tool/static/ocr_tool/ in the Django one — tools/recto-layout.mjs):
-//   engine/{core,ocr,ocr-engine,blindocr,render,set-fonts,hypothesis,ftraster,producer-rule}.js -> <plugin>/engine/
+//   engine/{core,ocr,ocr-engine,blindocr,lookup,library,readlookup,render,set-fonts,hypothesis,ftraster,producer-rule}.js -> <plugin>/engine/
 //   static Recto also gets the portable Word modules, in text_tool/engine/ and word_source/engine/
 //   assets/glyphs/glyphs.bin (THE dictionary) -> <plugin>/glyphs/
 //     (+ index.json listing it — Recto's adapter passes the listed files to
 //      BlindOCR.loadSets; a bare .bin entry loads every set in the bundle)
+//   the same bundle with its lookup index, packed as one file (engine/library.js)
+//     -> <plugin>/glyphs/library.glz. This is what the app reads with; glyphs.bin
+//     is what it falls back on. The index comes from assets/glyphs/lookup/, and
+//     one that is not of this glyphs.bin refuses the sync: the lookup would
+//     search for pictures the bundle does not have, and quietly find less.
+//     The file is opened again and compared before it is written. --check
+//     compares what is IN it: gzip's bytes may differ between Node versions.
 // Cache-busters: the static Recto's build stamps every script with its content
 // hash, so nothing is rewritten there; in the Django layout the engine
 // versions in ocr_tool/tool.py are rewritten to a content hash.
@@ -28,16 +35,21 @@
 // quietly stops recognizing faces it used to read. The gate would not catch it
 // — it reads through named pools, not the whole bundle. So an incomplete
 // bundle refuses to sync, in the same voice the gate uses for a skipped
-// document: loudly, naming what is missing, and never as a pass.
+// document: loudly, naming what is missing, and never as a pass. The guards
+// stand before the first file is written, so a refused sync changes nothing.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { SETS } from './glyph-registry.mjs';
 import { readBundle } from './glyph-bundle.mjs';
+import { INDEX_DIR, loadIndex, readManifest } from './lookup-index.mjs';
 import { rectoLayout } from './recto-layout.mjs';
 
+const Library = createRequire(import.meta.url)('../engine/library.js');
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const o = { check: false, allowPartial: false, recto: resolve(REPO, '..', 'Recto') };
@@ -56,7 +68,7 @@ if (!layout) {
 }
 console.log(`Recto (${layout.kind}) — ${layout.plugin}`);
 
-const ENGINE_FILES = ['core.js', 'ocr.js', 'ocr-engine.js', 'blindocr.js', 'render.js', 'set-fonts.js', 'hypothesis.js', 'ftraster.js', 'producer-rule.js'];
+const ENGINE_FILES = ['core.js', 'ocr.js', 'ocr-engine.js', 'blindocr.js', 'lookup.js', 'library.js', 'readlookup.js', 'render.js', 'set-fonts.js', 'hypothesis.js', 'ftraster.js', 'producer-rule.js'];
 const { engineDir, glyphDir } = layout;
 
 const hash8 = buf => createHash('sha256').update(buf).digest('hex').slice(0, 8);
@@ -69,6 +81,48 @@ function place(src, dst) {
   stale++;
   if (!o.check) { writeFileSync(dst, want); synced++; }
   return true;
+}
+
+// the guards, before anything is written
+const bundlePath = join(REPO, 'assets', 'glyphs', 'glyphs.bin');
+if (!existsSync(bundlePath)) {
+  console.error('no assets/glyphs/glyphs.bin — run: node tools/export-glyphs.mjs'); process.exit(2);
+}
+
+// The guard: the bundle must carry every set the registry names, or Recto ends
+// up with a quietly weaker dictionary than the one this repo certified.
+const inBundle = readBundle(bundlePath).dir;
+const absent = SETS.map(([n]) => n).filter(n => !inBundle.has(n));
+if (absent.length) {
+  console.error(`\n${absent.length} of ${SETS.length} glyph sets are missing from glyphs.bin:`);
+  console.error(`  ${absent.slice(0, 8).join(', ')}${absent.length > 8 ? `, +${absent.length - 8} more` : ''}`);
+  console.error('Recto loads every set in the bundle, so syncing this would shrink the');
+  console.error('app\'s dictionary without any error. Build the missing sets first:');
+  console.error('  node tools/glyph-sets.mjs --plan    (then: node tools/export-glyphs.mjs)');
+  if (!o.allowPartial) {
+    console.error('Refusing to sync. Override with --allow-partial if that is really what you want.');
+    process.exit(2);
+  }
+  console.error('--allow-partial given: syncing the partial bundle anyway.\n');
+}
+
+// The index must be of this very bundle; then the two are packed as one file.
+let index;
+try { index = loadIndex({ bundle: readBundle(bundlePath) }); } catch (e) { console.error(e.message); }
+if (!index) {
+  console.error('There is no lookup index that fits glyphs.bin and engine/lookup.js — run: node tools/lookup-index.mjs');
+  console.error('Refusing to sync: the app would read every page with the slow reader alone.');
+  process.exit(2);
+}
+const library = Buffer.from(await Library.pack(new Uint8Array(readFileSync(bundlePath)),
+  readManifest().tiers.find(t => t.tier === 1).chunks.map(c => ({ sets: c.sets, bytes: new Uint8Array(readFileSync(join(INDEX_DIR, c.file))) }))));
+
+// What the app will open is glyphs.bin byte for byte, and the index loadIndex gave.
+{
+  const got = await Library.open(new Uint8Array(library)), bytes = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+  const fits = bytes(got.bundle.buf).equals(readFileSync(bundlePath)) && got.index.sets.join() === index.sets.join() &&
+    Object.keys(index).filter(k => ArrayBuffer.isView(index[k])).every(k => bytes(got.index[k]).equals(bytes(index[k])));
+  if (!fits) { console.error('The packed library does not give back glyphs.bin and its index. Refusing to sync: see engine/library.js'); process.exit(2); }
 }
 
 // The portable Word modules. Added text must also work in a static build with
@@ -99,43 +153,32 @@ for (const f of ENGINE_FILES) {
 }
 
 // 2. the glyph bundle + index.json (stale per-set JSONs in Recto are removed)
-const sets = ['glyphs.bin'];
-const bundlePath = join(REPO, 'assets', 'glyphs', 'glyphs.bin');
-if (!existsSync(bundlePath)) {
-  console.error('no assets/glyphs/glyphs.bin — run: node tools/export-glyphs.mjs'); process.exit(2);
-}
-
-// The guard: the bundle must carry every set the registry names, or Recto ends
-// up with a quietly weaker dictionary than the one this repo certified.
-const inBundle = readBundle(bundlePath).dir;
-const absent = SETS.map(([n]) => n).filter(n => !inBundle.has(n));
-if (absent.length) {
-  console.error(`\n${absent.length} of ${SETS.length} glyph sets are missing from glyphs.bin:`);
-  console.error(`  ${absent.slice(0, 8).join(', ')}${absent.length > 8 ? `, +${absent.length - 8} more` : ''}`);
-  console.error('Recto loads every set in the bundle, so syncing this would shrink the');
-  console.error('app\'s dictionary without any error. Build the missing sets first:');
-  console.error('  node tools/glyph-sets.mjs --plan    (then: node tools/export-glyphs.mjs)');
-  if (!o.allowPartial) {
-    console.error('Refusing to sync. Override with --allow-partial if that is really what you want.');
-    process.exit(2);
-  }
-  console.error('--allow-partial given: syncing the partial bundle anyway.\n');
-}
-
+const sets = ['glyphs.bin'], libraryFile = 'library.glz';
 if (!o.check) mkdirSync(glyphDir, { recursive: true });
 for (const f of sets)
   if (place(bundlePath, join(glyphDir, f)))
     console.log(`${o.check ? 'STALE ' : 'sync  '} glyphs/${f}  (${inBundle.size} sets)`);
-const index = JSON.stringify(sets, null, 2) + '\n';
-const indexPath = join(glyphDir, 'index.json');
-if (!existsSync(indexPath) || readFileSync(indexPath, 'utf8') !== index) {
+const libraryPath = join(glyphDir, libraryFile);
+let packed = null;
+try { packed = gunzipSync(readFileSync(libraryPath)); } catch { /* not there, or damaged: made anew */ }
+if (!packed?.equals(library)) {
   stale++;
-  if (!o.check) { writeFileSync(indexPath, index); synced++; console.log('sync   glyphs/index.json'); }
+  if (!o.check) {
+    const gz = gzipSync(library, { level: 9 });
+    writeFileSync(libraryPath, gz); synced++;
+    console.log(`sync   glyphs/${libraryFile}  (${(gz.length / 1e6).toFixed(2)} MB, ${index.sets.length} sets with their index)`);
+  } else console.log(`STALE  glyphs/${libraryFile}`);
+}
+const listing = JSON.stringify(sets, null, 2) + '\n';
+const indexPath = join(glyphDir, 'index.json');
+if (!existsSync(indexPath) || readFileSync(indexPath, 'utf8') !== listing) {
+  stale++;
+  if (!o.check) { writeFileSync(indexPath, listing); synced++; console.log('sync   glyphs/index.json'); }
   else console.log('STALE  glyphs/index.json');
 }
 if (existsSync(glyphDir))
   for (const f of readdirSync(glyphDir))
-    if (f !== 'index.json' && !sets.includes(f)) {
+    if (f !== 'index.json' && f !== libraryFile && !sets.includes(f)) {
       stale++;
       if (!o.check) { rmSync(join(glyphDir, f)); console.log(`remove glyphs/${f} (stale)`); }
       else console.log(`STALE  glyphs/${f} (should be removed)`);

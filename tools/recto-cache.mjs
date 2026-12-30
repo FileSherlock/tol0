@@ -10,6 +10,11 @@
 // way the file must be there afterwards with the current payload version. Run after a payload-shape change (OCR_CACHE_VERSION bump)
 // or an engine re-sync.
 //
+// The static site reads every page by the font lookup (engine/readlookup.js with
+// glyphs/library.glz) and falls back on the full ladder where that fails. A
+// shipped read must be the lookup's: one page read by the ladder means that the
+// library did not load here, and nothing is written.
+//
 //   node tools/recto-cache.mjs [--recto <path>] [--chrome <exe>]
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -75,7 +80,8 @@ async function run() {
     await waitForServer(base);
     browser = await puppeteer.launch({ executablePath: o.chrome, headless: true,
       args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-    const page = await browser.newPage();
+    const page = await browser.newPage(), warned = [];
+    page.on('console', m => { if (/^OCR:/.test(m.text()) && ['warn', 'warning'].includes(m.type())) warned.push(m.text()); });
     page.setDefaultTimeout(900000);
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof OCRTool !== 'undefined' && typeof state !== 'undefined' &&
@@ -94,6 +100,10 @@ async function run() {
     const status = await page.evaluate(() => document.getElementById('ocr-status')?.textContent ?? '');
     await new Promise(r => setTimeout(r, 500));          // the store is fire-and-forget
     if (layout.kind === 'static') {
+      const by = await page.evaluate(() => OCRTool.state.readBy);
+      if (/precomputed/.test(status)) throw new Error('the read was replayed from a cache, not computed — nothing was regenerated');
+      if (!(by?.lookup > 0) || by.ladder) throw new Error(`the font lookup did not read this document alone: ${JSON.stringify(by)} ${warned.join(' | ')}`);
+      console.log(`read by the font lookup: ${by.lookup} page(s)`);
       // the page's own cache lookup: no shipped file now, so this is the read just made (IndexedDB)
       const payload = await page.evaluate(async () => JSON.stringify(await ocrFetchCache(state.docHash)));
       if (!payload || payload === 'null') throw new Error('the page holds no finished read of the startup document');

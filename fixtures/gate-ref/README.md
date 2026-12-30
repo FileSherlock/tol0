@@ -37,6 +37,49 @@ The one that differs has a letter more than its truth, a `P` cut by a bar
 was computed as they were drawn: every row of all three, letter- and
 space-exact.
 
+## The same documents as the site reads them
+
+Since 29 December 2026 the gate reads every document a second time, the way the
+site does (`tools/site-read.mjs`: the font lookup, then a tolerance for what
+stays open), and holds that against the read above. `<name>.site` has the counts
+of both and then only what the site reads otherwise, line by line; lines both
+certify alike are counted, their text is in `<name>.txt`. The marks: `=` certified
+by the site and not above, `~1` and `~2` whole at that tolerance and **not**
+certified, `□` open. `LOST`, `CHANGED` and `SPACES` name a certified line the site
+does not have, has with another letter, or with other spaces. These are red even while
+the files are recorded again, unless `site-known.json` says for that line what
+was seen on the page:
+
+```json
+{ "fbimemo": { "p26 y690": "what the page shows there, and which side is right" } }
+```
+
+It is empty: no such line had to be accepted. Recorded on 29 December, each difference
+held to the page image:
+
+| | certified above | certified by the site | at a tolerance | open, above → site |
+|---|---:|---:|---:|---:|
+| v3 | 1,785 | 1,785 | 0 | 0 → 0 |
+| big | 18,307 | 18,307 | 0 | 0 → 0 |
+| email | 1,907 | 1,907 | 0 | 1 → 1 |
+| report | 33 | 34 | 0 | 2 → 1 |
+| courier_1, courier_2 | 6,451 | 6,451 | 0 | 0 → 0 |
+| nimbusrom | 194 | 198 | 0 | 166 → 163 |
+| nimbus791 block | 1,449 | 1,449 | 0 | 0 → 0 |
+| fbimemo | 524 | 992 | 1 | 1,423 → 794 |
+| synth_ | 139 | 139 | 0 | 7 → 7 |
+| calibri_EFTA00038617 | not read | 0 | 39 | 6 |
+
+- `big`: three short lines of base64, `AAAArwAA` and two like it, show no font to the lookup, since no `A` stands free of its neighbour.
+  They are read with the fonts of the page's certified lines (`readTouching`).
+- `report`: the date `2017.08.02`, a size its pool lacks. `nimbusrom`: two lines of the letterhead, one of small print, and a heading of which its pool read `1'` for a quote and a bracket.
+- `fbimemo`, 468 lines more: the banner and the numbers beside the seal on every page, the page numbers, the dot leaders with their
+  page numbers, the warnings in 8 pt red, some table cells. They repeat a great deal. The first 240 and every text that had not come before were looked at, and all are right.
+  The last 22, second lines of table cells such as `PROTECTION`, came on 30 December: they had lost their certificate to a mark that is the cell's beside them. One line is read at ±2 (p45 y92).
+- `calibri_EFTA00038617` has no read above. It stands for the pages that need a tolerance: Calibri from another build than the library's, 39 lines
+  whole at ±1 or ±2 and none certified. All 39 say what the page says. The text of this document stands nowhere else in this repo,
+  so its `.site` keeps each line by its length and a hash.
+
 ## The □, one by one
 
 Since 2026-09-03 coloured ink is read as coverage ([LAWS §9](../../docs/LAWS.md#9-coloured-ink-is-coverage))

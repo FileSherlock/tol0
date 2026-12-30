@@ -209,6 +209,10 @@ winnable one; the rest is colour and graphics the reader is right to refuse.
 Census, and what the reference has already caught:
 [fixtures/gate-ref/README.md](fixtures/gate-ref/README.md).
 
+Every document is then read once more as the site reads it (`tools/site-read.mjs`),
+and what differs is held against `<name>.site`: a certified line that the site loses
+or changes is red. `--no-site` leaves that out, `--jobs N` reads N documents at a time.
+
 The documents are real government PDFs and are not distributed (gitignored
 `fixtures/corpus/`), and most pools need glyph sets whose faces are not
 redistributable either — so a fresh clone runs 0 of 18, and says so per document,
@@ -252,6 +256,9 @@ engine/     the DOM-free matcher: ink bands, baseline pin, the composite-aware
             set-fonts.js (generated from the registry) names every set's face
             ftraster.js is the certified rasterizer + font parsers (bytes in, so a
             browser runs what is certified) and makes glyph sets on demand
+            lookup.js finds a page's fonts by an index of small pixel patterns and
+            reads with those; library.js is the one file the site loads, glyphs and
+            index together; readlookup.js reads a page as the site does (docs/lookup/)
             producer-rule.js: how a page's producer arrived at its pens
             (two layers, an unrounded pen, a justified line's own
             space; a text laid into its line as a hole) — LAWS §10
@@ -267,7 +274,8 @@ engine/     the DOM-free matcher: ink bands, baseline pin, the composite-aware
             was printed to a PDF instead (through a driver, or Adobe's
             Distiller: distiller-line.mjs) is told apart from one Word
             saved, and tryBar says which texts may stand under a bar
-tools/      fontgen · glyph registry/bundle · rasterizer · reader CLI · gate · sync ·
+tools/      fontgen · glyph registry/bundle · rasterizer · reader CLI · site-read (the read
+            a visitor of the site gets) · gate · sync ·
             b64 (tools/b64/: base64 attachments — read, decode, repair, archive) ·
             bulk (tools/bulk/: the corpus runner — pool, sink, inventory and read jobs) ·
             the clip and hypothesis benches · the Recto verifiers

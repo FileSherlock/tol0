@@ -21,7 +21,7 @@ bars ([what it brought](REPORT.md#short-quote-bars)), signs in plain sight at a 
 ([what was wrong](REPORT.md#coloured-ink-beside-a-line)). The app has all of it since 28 December: it hands the reader
 the page's own colours, and measures nothing from a letter with fewer than three open pixels. Then gray, blue and small text
 ([what it brought](REPORT.md#gray-pale-and-small-text)), and the account of all ink, on which every certificate now stands
-([what it found](REPORT.md#the-account-of-all-ink)). Merged to master on 29 December. The app has the account since then, and not the gray text: it reads without the lookup.
+([what it found](REPORT.md#the-account-of-all-ink)). Merged to master on 29 December. The app has the account since then. Gray text comes to it with [the lookup](#the-app-reads-by-lookup-29-december-2026).
 
 **Open: what comes next is the user's choice.** The counts for it are below.
 
@@ -70,6 +70,28 @@ The rows with no reading are now other fonts, icons that stand on each other, `C
 2. **Missing fonts** (Garamond, Trebuchet, Comic Sans): left out of the last step on purpose.
 3. **Emoji.** Whether a line with one may count as certified is a question of what "certified" should
    mean, and so the user's.
+
+## The app reads by lookup (29 December 2026)
+
+Built and measured: Recto finds a page's fonts by the lookup's first tier and reads with those, then tries a tolerance on what stays open. Every line says how it was read. Without the new
+library file it reads as before. On 313 documents nobody had read 6,809 → 8,087 lines are certified at tolerance 0, in a twentieth of the CPU time.
+[How it works, the numbers and the gaps](REPORT.md#the-app-reads-by-lookup-29-december-2026).
+
+The gate is green, with the site's read of every document. What was found in the checks before it goes live, and is repaired, is listed
+[in the report](REPORT.md#checked-before-it-goes-live-30-december-2026).
+
+What today's app still does better: a few rows at a tolerance, seven lines whole at ±2 in 409 pages (Known gaps, there). No line certified at tolerance 0 is known to be lost
+that does not lack a sign in plain sight; one comes back without a `<` of which a bar leaves one pixel, and names the place (EFTA00631041 p1). After any later change of an engine file: `node tools/sync-recto.mjs`, then
+`node tools/recto-cache.mjs`, then Recto's tests. Both repositories go live together.
+
+Known, and older than this change:
+
+- a wrong letter beside a bar whose top row runs into the tops of `i` and `l` (drawn pages only, 1 letter in 570 pages). Cutting such a row back to its bar repairs the one case tried, and changes no line on 138 pages;
+- typed underscores that run into a bar and are taken for a drawn line (drawn pages only). A stroke that goes on from a `_` already read has to count as typed;
+- `New York. New York 10022` for `New York, …` at an underline over the next row's bar (EFTA00880826 p1): the comma's tail lies in the underline's pad, which is no evidence there;
+- where rows overlap by several pixels, ink of the row above can turn a letter into another that fits (`it` read `ít`; drawn pages only, 2 letters in 2,167 pages).
+
+Later, if wanted: a tolerant read for the one or two rows of another build on a page that is otherwise certified, and the second tier (26 of 1,286 documents more, for an index of 4.5 MB and glyphs fetched by size).
 
 ## Recto
 

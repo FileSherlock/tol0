@@ -7,8 +7,13 @@
 // Auto OCR on page 1 through the plugin's own entry point, and asserts that
 // byte-clean 'ocr' text boxes landed in the unified text box system — and
 // that the MuPDF pixel view reproduces every clean line's pixels exactly.
+// The pages must have been read by the font lookup: where glyphs/library.glz
+// does not load, the app falls back on the full ladder, which reads this
+// document as well and only takes longer, so nothing else would show it.
+// --broken-library is the other way: the file is kept from the page, the
+// ladder must read, and the console must say so.
 //
-//   node tools/test-recto-app.mjs [--recto <path-to-Recto>] [--chrome <exe>]
+//   node tools/test-recto-app.mjs [--recto <path-to-Recto>] [--chrome <exe>] [--broken-library]
 //
 // Run after every `npm run sync:recto` (and after adapter edits in Recto).
 // This is the one place a headless browser is still required, which is why
@@ -58,6 +63,7 @@ for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i], next = () => process.argv[++i];
   if (a === '--recto') o.recto = resolve(process.cwd(), next());
   else if (a === '--chrome') o.chrome = next();
+  else if (a === '--broken-library') o.broken = true;
 }
 const layout = rectoLayout(o.recto);
 if (!layout) { console.error(`no Recto checkout at ${o.recto} — pass --recto`); process.exit(2); }
@@ -94,9 +100,17 @@ async function run() {
       args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     const page = await browser.newPage();
     page.setDefaultTimeout(180000);
-    const errors = [];
+    const errors = [], warned = [];
     page.on('pageerror', e => errors.push(String(e)));
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', m => {
+      if (m.type() === 'error') errors.push(m.text());
+      else if (/^OCR: no font lookup|^OCR: the font lookup failed/.test(m.text())) warned.push(m.text());
+    });
+    // The page tells the worker where the library is: told of another file, the worker finds none.
+    if (o.broken) await page.evaluateOnNewDocument(() => {
+      let assets;
+      Object.defineProperty(window, 'RECTO_ASSETS', { get: () => assets, set: a => { assets = a; delete a['plugins/ocr_tool/glyphs/library.glz']; } });
+    });
 
     await page.goto(base, { waitUntil: 'load' });
     // engine + adapter present, default document loaded. NB: state is a
@@ -198,7 +212,7 @@ async function run() {
     await page.waitForFunction(() => PixelView.state.diff);
     const pv = await page.evaluate(() => {
       const v = PixelView.verdict(state.currentPage);
-      const rep = PixelView.report().filter(b => b.page === state.currentPage && b.clean);
+      const rep = PixelView.report().filter(b => b.page === state.currentPage && b.clean && !b.tol);
       return {
         drawn: v.drawn, clean: v.cert, exact: v.certExact,
         bad: rep.filter(b => b.count !== 0).slice(0, 3)
@@ -226,6 +240,16 @@ async function run() {
     // an inline fallback still produces boxes but freezes the page
     const via = await page.evaluate(() => OCRTool.state.readVia);
     if (via !== 'worker') { console.error(`  FAIL: the read ran ${via || 'nowhere'}, not in the OCR worker`); failed = true; }
+    // … and by the reader it should have (the Django app has the ladder only)
+    const by = await page.evaluate(() => OCRTool.state.readBy ?? null);
+    if (by) {
+      console.log(`  pages read by the font lookup: ${by.lookup}, by the full ladder: ${by.ladder}`);
+      const [reader, other] = o.broken ? ['ladder', 'lookup'] : ['lookup', 'ladder'];
+      if (!(by[reader] > 0) || by[other] || (warned.length > 0) !== !!o.broken) {
+        console.error(`  FAIL: expected every page read by the ${reader}${o.broken ? ', and a warning' : ''} —`, warned.join(' | ') || 'no warning');
+        failed = true;
+      }
+    } else if (layout.kind === 'static') { console.error('  FAIL: the app does not say which reader read'); failed = true; }
     if (errors.length) { console.error('  page errors:', errors.slice(0, 5)); failed = true; }
     if (!(r.boxes > 0 && r.clean > 0 && r.rendered > 0)) {
       console.error('  FAIL: expected >0 boxes, >0 byte-clean, >0 rendered');

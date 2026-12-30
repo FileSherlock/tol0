@@ -2,7 +2,7 @@
 
 Measured on 27 December 2026, branch `v2-lookup`. The numbers are in
 [comparison.json](comparison.json) and the earlier reads in [baseline.json](baseline.json).
-The lookup still runs separately. Nine parts came later: the
+It ran separately then; since 29 December [the app reads by it](#the-app-reads-by-lookup-29-december-2026). Nine parts came in between: the
 [second tier](#more-sizes-the-second-tier) with more sizes, the
 [bar check](#letters-at-a-redaction-bar), and the reader's own rules for
 [links and bars](#links-and-bars-on-the-common-e-mail-page),
@@ -49,6 +49,8 @@ at the end.
   It costs 24 % more time. [What it found](#the-account-of-all-ink).
 - **Gray text and the account together, on a last sample no rule had seen:** 626 → 665 of 915 common e-mails certified in full, 68 → 73 %, for 1.8 times the CPU time.
   [The last check](#the-last-check-a-sample-nobody-had-seen).
+- **The app reads by lookup now**, with today's reader kept as the fallback: on 313 documents nobody had read 6,809 → 8,087 lines certified at tolerance 0, in a twentieth of the CPU time.
+  No line it certifies exactly is known to be lost that does not lack a sign. [How it reads, and its gaps](#the-app-reads-by-lookup-29-december-2026).
 - **Short quote bars are cleaned off the page** before it is read. In another sample no rule had seen, 550 →
   573 of 873 common e-mails are certified in full. No line is lost and no letter changed.
 
@@ -392,7 +394,7 @@ documents, always in headings.
 - *Six lines* that a version in between certified are open in the finished one: `Chair, Trusts & Estates Group` (EFTA01031718 p2), `EXPLORE THIS PROJECT` twice (EFTA01136829 p2),
   `WORRY FREE SHOPPING` and `Tax` (EFTA00563825 p1), a fax number (EFTA01182998 p68). They were right, and are missed.
 - *A word of one or two letters* whose gray no other text on the page proves stays open, as the rule wants.
-- *The app does not have it.* Recto reads without the lookup. Since 29 December it has step 0, the underlined blank and [the account](#the-account-of-all-ink).
+- *The app did not have it* until 29 December ([below](#the-app-reads-by-lookup-29-december-2026)). Its full ladder, the fallback now, has step 0, the underlined blank and [the account](#the-account-of-all-ink).
 
 ### Corrected: signs that had been taken for dust
 
@@ -566,6 +568,109 @@ Seed 12853, read by the other session with the code before gray text and with `2
   them six lines do, none in a letter: five get a named rest, one is open, rightly (`To`, EFTA01177813 p1).
 - *All ink on the 792 documents certified in full:* nothing in plain sight is missing. One readable sign stands within 2 px of its bar, the `:` of a `From:` (EFTA00502058 p1).
 
+## The app reads by lookup (29 December 2026)
+
+Until now Recto read a page with 127 fonts, pass after pass, and took the best pass for the whole page. Now it looks the fonts up, with the first tier only.
+Not live when this was written.
+
+**How a page is read** (`engine/readlookup.js`):
+
+1. *The lookup*, at tolerance 0, with the page's palette if it has one. A page of few grays, or one whose grays lack 127 and 128, may be read a second time through the map of its own grays, and that
+   read counts row by row, only where it has every line the first look certified. A row that lacks a sign or two is read once more with all fonts of its size, and
+   that read counts only if the row is whole then. Rows whose letters all touch (`AAAArwAA`) show no font and are read with the fonts of the page's certified lines.
+2. *A tolerance for what stays open.* Some faces the library has from another build only, a level or two off: Calibri, Cambria. If a page has many unread rows for its
+   certified lines, up to four of them are tried at ±2 with all fonts, for at most ten seconds. Only if those read do the other open rows follow, at ±1 and ±2.
+3. *Row by row together.* A certified exact line always stays: a tolerant reading that would cost one its certificate is not taken. **Every line says itself how it was read** (`tol`: 0, 1 or 2). The old reader had one word for the page, so an exact line on a ±2 page
+   was called tolerant.
+
+The other passes at tolerance 0 are gone: they hold the same fonts as the index, and in the study they certified nothing more on the rows left open. ±10 is gone too: it gave dots and strokes.
+
+**What the app loads.** Glyphs and index are one file, `library.glz` (`engine/library.js`), 5.1 MB in place of 17.8, so the two cannot be of different builds. It is checked by its hash before it is used.
+If it does not load or does not open, the app reads as before, with a warning in the console. In Recto each box has its line's own tolerance, a letter in gray or blue its own ink, and
+the status line counts exact lines and tolerant ones apart.
+
+**Measured.**
+
+| what | result | how |
+|---|---|---|
+| 73 documents drawn anew (119 pages), today's exact passes with all 127 fonts → the site's reader | certified lines 2,162 → 2,218: 64 are new or longer, one is lost; documents with every line certified 26 → 27; 88 more lines whole at ±1 or ±2 | runs A and B below |
+| the same, CPU time | 2,949 → 302 s; a page 15.5 → 1.9 s in the median, 24.8 → 2.5 s on average | A was stopped after 90 s of CPU on 6 pages; two documents more ran out of their time in A and are left out |
+| 149 documents of the same draw (257 pages), exact passes with the 22 fonts of `--roster app` → the site's reader | certified lines 4,271 → 5,118; CPU time 3,400 → 551 s | runs C and B. The app has all 127 fonts, so this says less about it |
+| 180 pages of 124 documents, today's whole ladder → the lookup and its tolerant part | certified letters 114,631 → 128,782; a page 18.7 → 1.2 s in the median | the study; its rules were chosen on these pages |
+| the gate's documents | all 30,789 lines the certified pools read are certified alike, no letter and no space differs; 473 lines more | `node tools/gate.mjs` |
+| Recto's pixel view on 48 pages | 1,181 of 1,182 boxes certified at tolerance 0 are the page to the pixel, among them all 133 in gray or colour | by the session that built it |
+
+*Certified lines that are gone, each looked at.* Against all 127 fonts it was one, and today's reader was right: a full stop in Arial Italic at the end of an Arial line (EFTA00463249 p6), read since (below). Against the 22 fonts, on twice the documents, it is eight. In each of them that reader had named a letter of which a bar
+leaves a sliver, 1 to 14 pixels. Three lines are certified without that letter now (EFTA00644023 p1, EFTA00504098 p1, EFTA00449696 p1). Five were nothing but such a letter (EFTA00367973 p1 and p3, EFTA00452674 p2) and are leftovers of the bar now,
+one of them said as an open row. The new lines of these runs were not looked at one by one.
+
+*The gate* reads every document the site's way too, and a certified line that is lost or changed is red
+([its README](../../fixtures/gate-ref/README.md#the-same-documents-as-the-site-reads-them)). All 473 new lines were held to the page image, a text that repeats once, and are right.
+
+**Known gaps.**
+
+- **A row or two of another build** on a page that is otherwise certified gets no tolerant read. It stays open and says so.
+- **The ten seconds are the clock's.** On a slow or busy machine a Calibri page can stay unread. No certified line hangs on it. The gate reads without the limit.
+- **Slow pages are left:** 20 s for the slowest of the 257, 34 s for a Cambria page in the study.
+- **A page reduced to a few grays** loses a letter more than half under a bar, if another letter fits what is left (EFTA00154213).
+- **Seven lines whole at ±2 today and right are open now**, in 409 pages: a row with one □, or a little ink left over, on a page whose fonts were found (`U□smev`, EFTA00981057 p1), a row of asterisks (EFTA00348967 p1). And two
+  rows of small print that today's app reads in part have no reading now (EFTA00700796 p1). They say that they are open. A tolerant read for such rows cost 3 % of the time and up to 10 s on single pages, and two of the lines today's app has at ±2 there are wrong.
+- The spaces the app writes are by a rule of its own (`blindocr.js` `lineEntries`). Neither the gate nor the bulk runs see them.
+- The second tier is not in the app.
+
+```
+node tools/gate.mjs --jobs 2                       # both reads; --only big, --no-site
+node tools/site-read.mjs --pdf X.pdf               # one document as the site reads it
+S="--in <corpus> --sample 150 --seed 20261230 --inventory <I>"      # nine of the 150 were in an earlier sample
+node tools/bulk.mjs read $S --limit 75 --glyphs <all 127 of the registry's SETS> --ladder tol0 --page-budget 90 --out <A>
+node tools/bulk.mjs read $S --reader site --out <B>
+node tools/bulk.mjs read $S --roster app --ladder tol0 --out <C>
+python3 tools/lookup/app-diff.py <A> <B>
+```
+
+### Checked before it goes live (30 December 2026)
+
+Six sessions looked for faults in the finished build: drawn pages of known text, documents nobody had read, the app in a browser, bars painted over known text. What this change had brought or made worse is
+repaired, each with a test that fails without the repair:
+
+| found | repair |
+|---|---|
+| a full stop in Arial Italic, and a `<` that only the other version of Times has, were lost with their line's certificate (EFTA00463249 p6, EFTA00527055 p1) | a row that lacks a sign or two is read once more with the fonts of its size that have a sign for the ink there (`readWhole`, `fontsAt`) |
+| one piece of ink was a □ on two rows of a table: `Description:` (EFTA00575869 p1), 22 lines of the memo | it is one, on the row it can belong to (`onceSaid`) |
+| the look through the map of a page's grays was taken for the whole page and cost single lines (drawn pages) | taken row by row, and only with every line the first look certified |
+| a tolerant reading could open a certified line in the column beside it (drawn pages) | such a reading is not taken (`mergeSafely`) |
+| a row at ±1 with a pixel left over was not tried at ±2, which certifies it (a page made gray) | it is |
+| a comma or full stop over the next row's bar was passed over: `New York  NY` (five lines in three documents; three of them are so in today's app too) | they are open now ([LAWS §8](../LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph)) |
+| a letter refused at a bar left no trace, and Recto measured the bar as if nothing showed there: four bars "Exact" or "Likely" with a wrong width | the line names the columns where it shows (`tips`), and the refiner takes them |
+| ink at a bar that is no letter went without a word on certified lines | the status line counts such lines, and the pixel view names the places |
+
+The repairs once more on 500 other documents (seed 70001, 772 pages, `bulk.mjs read --reader site` before and after, `tools/lookup/app-diff.py`): 11,719 → 11,715 certified lines. The four and one more
+are the five that lacked a comma or full stop, open now; one line is new; no other line changed. It also showed that `fontsAt` asked a drawing of 843 pixels pixel by pixel (22 s for a page of 3 s,
+EFTA00649311 p2): it asks three pixels, and nothing of more ink than a letter has.
+| between words in two faces a bar was "Exact" in one of them, off by 4 to 6 px | "Likely", each name measured in both |
+| a library that failed to load once left its document's poorer read in the browser for good, and the next documents without the lookup | not stored; tried again at the next document, and past the browser's cache |
+
+**Unseen documents**, read as the app reads them, up to three pages each: today's whole ladder with all 127 fonts against the finished build. Neither sample had been read before it was drawn; the first one showed some of the faults above.
+
+| | 240 documents, 318 pages (seed 60013) | 73 documents, 91 pages (seed 9301230) |
+|---|---:|---:|
+| lines certified at tolerance 0 | 5,145 → 6,161 | 1,664 → 1,926 |
+| lines whole at ±1, ±2 or ±10 | 664 → 0 | 197 → 0 |
+| open rows | 1,952 → 1,560 | 236 → 215 |
+| pages with nothing open | 160 → 184 | 53 → 61 |
+| CPU time | 12,984 → 607 s | 2,843 → 204 s |
+| CPU time of a page, median and slowest | 24.1 → 1.0 s, 753 → 12 s | 17.7 → 1.4 s, 125 → 12 s |
+| certified before, not now | 1: a `<` of which one pixel shows at a bar, named in `tips` (EFTA00631041 p1) | 0 |
+| whole at a tolerance before, open now | 8: three lack a sign or had one too many, five are right (Known gaps) | 2 |
+
+- Seed 60013 was drawn by a generator of its own, the other is Python's `random.sample` of 150 of the corpus's names, less the seven that had been read before; of the 143, the 73 that today's reader finished in the time there was.
+  Today's reader was stopped after 120 s of CPU on 39 and 10 pages, so a few of its lines may be missing.
+- Of the 262 lines newly certified in the second sample 234 have the text today's reader has at a tolerance or with a □ elsewhere, 17 more stand so in the PDF's text layer, and 11 are in neither: an address the layer has cut, small gray print, names
+  between bars. One page of these was looked at.
+- On 110 other documents (141 pages) the last repairs opened two lines, both of which lack a comma, and closed one.
+
+*Not repaired, because older than this change:* the list in [NEXT.md](NEXT.md#the-app-reads-by-lookup-29-december-2026).
+
 ## What it costs
 
 | | first tier | second tier, 20 sizes | with 23 sizes |
@@ -586,7 +691,7 @@ Seed 12853, read by the other session with the code before gray text and with `2
 
 ### What stays as it was
 
-`glyphs.bin` is one bundle that the browser app downloads whole, so the new sets are
+`glyphs.bin` was one bundle that the browser app downloaded whole, so the new sets are
 not in it. They have a file of their own, `assets/glyphs/lookup/sizes/`, that only the
 lookup opens. The app, the bulk reader with its 48 fonts and the certified pools load
 what they loaded before; a test holds that. The sets are drawn from your own font

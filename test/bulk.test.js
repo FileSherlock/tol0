@@ -229,3 +229,95 @@ test('bulk read IS blind-read: same pages from a persistent worker, no raster ca
   assert.match(again, /read: 0 ok/);
   rmSync(dir, { recursive: true });
 });
+
+// ---- the site's read (tools/site-read.mjs) ----
+const index = join(REPO, 'assets', 'glyphs', 'lookup', 'manifest.json');
+const noLibrary = existsSync(bundle) && existsSync(index) ? false : 'needs the bundle and the lookup index (tools/export-glyphs.mjs, tools/lookup-index.mjs)';
+
+test('the page is what the site makes of its canvas: the mean of the three colours, then the colour law', async () => {
+  const { sitePage } = await import('../tools/site-read.mjs'), Blind = require('../engine/blindocr.js');
+  const plain = sitePage({ mode: 1, w: 2, h: 1, body: Uint8Array.of(0, 200) });
+  assert.ok(plain.gray instanceof Float32Array); assert.deepStrictEqual([...plain.gray], [0, 200]);
+  const w = 6, h = 6, body = new Uint8Array(3 * w * h).fill(255); body.set([10, 20, 40], 3 * 14);
+  const rgba = new Uint8ClampedArray(4 * w * h).fill(255); rgba.set([10, 20, 40], 4 * 14);
+  const gray = new Float32Array(w * h).fill(255); gray[14] = 70 / 3;
+  assert.deepStrictEqual(sitePage({ mode: 4, w, h, body }), Blind.whitenColored({ w, h, gray }, rgba));
+  assert.throws(() => sitePage({ mode: 3, w: 1, h: 1, body }), /rasterize it again/);
+});
+
+test('bulk read --reader site IS site-read: every line says how it was read, only exact ones are counted as certified', { skip: noLibrary }, async () => {
+  const { readRecords } = await import('../tools/bulk/sink.mjs'), { expandPage } = await import('../tools/bulk/slim.mjs');
+  const dir = tmp(), pdf = n => join(REPO, 'synth', 'out', `${n}.pdf`), near = join(REPO, 'fixtures', 'corpus', 'calibri', 'EFTA00038617.pdf');
+  const docs = [pdf('shapes'), pdf('memo'), ...(existsSync(near) ? [near] : [])];
+  writeFileSync(join(dir, 'list.txt'), docs.join('\n') + '\n');
+  const args = ['tools/bulk.mjs', 'read', '--list', join(dir, 'list.txt'), '--out', join(dir, 'run'), '--reader', 'site', '--workers', '1', '--cap-gb', '0'];
+  execFileSync(process.execPath, args, { cwd: REPO, stdio: 'ignore' });
+  const recs = readRecords(join(dir, 'run')); assert.strictEqual(recs.size, docs.length);
+  for (const [name, rec] of recs) {
+    execFileSync(process.execPath, ['tools/site-read.mjs', '--pdf', docs.find(d => d.endsWith(name)), '--json', join(dir, 'cli.json')], { cwd: REPO, stdio: 'ignore' });
+    assert.strictEqual(JSON.stringify(rec.p.map(expandPage)), JSON.stringify(JSON.parse(readFileSync(join(dir, 'cli.json'), 'utf8')).pages), name);
+    const lines = rec.p.flatMap(P => P.lines), read = lines.filter(L => L.baseline !== undefined), whole = read.filter(L => !L.fails && !L.residual);
+    assert.ok(read.length && read.every(L => [0, 1, 2].includes(L.tol) && typeof L.quant === 'boolean' && typeof L.union === 'boolean'));
+    assert.deepStrictEqual([rec.tot.strict, rec.tot.tolerant], [whole.filter(L => !L.tol).length, whole.filter(L => L.tol).length]);
+    for (const P of rec.p) assert.strictEqual(+P.pass.split('|')[0], Math.max(0, ...P.lines.map(L => L.tol ?? 0)), 'the page says the weakest');
+    assert.strictEqual(rec.pms.length, rec.pages);
+  }
+  assert.ok(recs.get('shapes.pdf').tot.strict === 12 && recs.get('shapes.pdf').tot.tolerant === 0);
+  if (existsSync(near)) { const { tot } = recs.get('EFTA00038617.pdf'); assert.ok(tot.strict === 0 && tot.tolerant > 30, 'Calibri of another build: read, and not one line of it certified'); }
+  assert.match(execFileSync(process.execPath, args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), /read: 0 ok/);
+  // a page over its budget says so and shows nothing
+  execFileSync(process.execPath, [...args.map(a => (a === join(dir, 'run') ? join(dir, 'short') : a)), '--page-budget', '0.001'], { cwd: REPO, stdio: 'ignore' });
+  assert.deepStrictEqual(readRecords(join(dir, 'short')).get('shapes.pdf').p, [{ pno: 1, budget: true, lines: [] }]);
+  rmSync(dir, { recursive: true });
+});
+
+test('--reader site has its own fonts and tolerance: what would choose others is refused', () => {
+  const { spawnSync } = require('node:child_process'), dir = tmp();
+  const run = (cmd, ...more) => { const r = spawnSync(process.execPath, ['tools/bulk.mjs', cmd, '--in', dir, '--out', join(dir, 'run'), '--cap-gb', '0', ...more], { cwd: REPO, encoding: 'utf8' }); return [r.status, r.stderr.trim()]; };
+  for (const more of [['--roster', 'app'], ['--ladder', 'tol0'], ['--pool', 'nimbus791'], ['--glyphs', 'times16'], ['--tol', '0'], ['--quant'], ['--palette'], ['--shadow']])
+    assert.deepStrictEqual(run('read', '--reader', 'site', ...more), [2, `--reader site reads as the site does: it takes no ${more[0]}`]);
+  assert.deepStrictEqual(run('read', '--reader', 'app'), [2, '--reader site']);
+  assert.deepStrictEqual(run('inventory', '--reader', 'site'), [2, '--reader goes with read']);
+  assert.ok(!existsSync(join(dir, 'run')), 'nothing was started');
+  rmSync(dir, { recursive: true });
+});
+
+test('the gate on the site: a certified line that is lost, has another letter or other spaces is red until somebody has looked', async () => {
+  const { siteReport } = await import('../tools/gate-site.mjs');
+  const line = (baseline, text, more = {}) => ({ baseline, phy: 0, font: 'f', text, fails: 0, glyphs: [...text].map((ch, i) => [ch, 10 + 8 * i]).filter(g => g[0] !== ' '), ...more });
+  const read = (...lines) => [{ pno: 1, lines }], kinds = (a, b, known) => siteReport(read(...a), read(...b), known).red.map(r => [r.kind, r.y, r.now]);
+  const abc = line(100, 'abc');
+  // no difference
+  assert.deepStrictEqual(kinds([abc], [line(100, 'abc', { tol: 0 })]), []);
+  assert.match(siteReport(read(abc), read(abc)).text, /^site  1 lines certified \(3 letters\), 0 at a tolerance, 0 open, 3 letters read\npool .*\n1 lines certified alike\n$/);
+  assert.deepStrictEqual(kinds([abc], [line(99, 'abc', { phy: 0.5 })]), [], 'half a row up is the same place');
+  assert.deepStrictEqual(kinds([line(100, 'ab cd')], [{ ...line(100, 'ab'), }, { ...line(100, 'ab cd'), text: 'cd', glyphs: [['c', 34], ['d', 42]] }]), [], 'one line as two');
+  // lost: nothing there, open, whole at a tolerance only
+  assert.deepStrictEqual(kinds([abc], []), [['LOST', 100, 'nothing']]);
+  assert.deepStrictEqual(kinds([abc], [line(100, 'abc', { tol: 2 })]), [['LOST', 100, '~2 abc']]);
+  assert.deepStrictEqual(kinds([abc], [line(100, 'ab', { fails: 1 })]), [['LOST', 100, '□ ab']]);
+  assert.deepStrictEqual(kinds([abc], [line(100, 'abc', { residual: 3 })]), [['LOST', 100, '□ abc']]);
+  assert.deepStrictEqual(kinds([abc], [line(100, 'ab')]), [['LOST', 100, '= ab']], 'certified without its last letter');
+  // changed
+  assert.deepStrictEqual(kinds([abc], [line(100, 'abo')]), [['CHANGED', 100, 'abo']]);
+  assert.deepStrictEqual(kinds([line(100, 'a b')], [{ ...line(100, 'a b'), text: 'a  b' }]), [['SPACES', 100, 'a  b']]);
+  // what the pool did not certify can only be won: it is listed, and not red
+  const won = siteReport(read(line(100, 'ab', { fails: 1 }), { top: 200, unread: true, text: '' }), read(abc, line(204, 'xy', { tol: 1 }), { top: 300, unread: true, text: '' }, { top: 400, fragOnly: true }));
+  assert.deepStrictEqual(won.red, []);
+  assert.deepStrictEqual(won.text.split('\n').slice(3), ['p1 y100\t=\tabc', 'p1 y204\t~1\txy', 'p1 y300\t□\t', '']);
+  // a reason somebody wrote down, for this line only
+  const kept = siteReport(read(), read(abc), {}, { hashed: true }).text;
+  assert.ok(/p1 y100\t=\t3 characters, sha256 [0-9a-f]{16}\n$/.test(kept) && !kept.includes('abc'), kept);
+  const seen = siteReport(read(abc, line(200, 'abc')), read(), { 'p1 y100': 'cut by the edge', 'p1 y300': 'gone since' });
+  assert.deepStrictEqual([seen.red.map(r => r.y), seen.stale], [[200], ['p1 y300']]);
+  assert.match(seen.text, /p1 y100\tLOST\tabc\n\tnow\tnothing\n\tseen\tcut by the edge\n/);
+});
+
+test('a letter that is whole at a bar, but that another letter fits as well, is kept as unproven', async () => {
+  const { pageResult } = await import('../tools/read-core.mjs'), g = (ch, pen, more) => ({ ch, pen, adv: 8, ...more });
+  const L = { set: { name: 'f', sizePx: 16, byPhy: new Map() }, font: 'f', baseline: 20, phy: 0, fails: [], boxes: [], glyphs: [g('a', 10), g('l', 18, { unproven: true }), g('b', 26, { clip: 4, visible: 9, unproven: false })], tol: 0, quant: true, union: false };
+  const { json, tot } = pageResult(1, [L], []);
+  assert.deepStrictEqual(json.lines[0].barEvidence, [{ index: 1, unproven: true }, { index: 2, visible: 9, unproven: false }]);
+  assert.deepStrictEqual([tot.unproven, json.lines[0].tol, json.lines[0].quant, json.lines[0].union], [1, 0, true, false]);
+  assert.deepStrictEqual(json.lines[0].glyphs, [['a', 10], ['l', 18], ['b', 26, 4]]);
+});

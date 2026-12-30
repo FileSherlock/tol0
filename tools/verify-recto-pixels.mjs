@@ -9,8 +9,9 @@
 // pens and differs from the page in ZERO pixels (to the reader's own standard
 // for the line: its y-phase, its tolerance rung, never under an object mask
 // or box halo). A clean line that differs is a bug in the forward laws (or
-// the adapter's pen/baseline bookkeeping) and fails the run. Lines the reader
-// did NOT certify (tolerant reads, □) are reported but never counted against
+// the adapter's pen/baseline bookkeeping) and fails the run. Lines certified at
+// a tolerance are counted apart, by whether they stand within it: none of them
+// is exact. They and lines with a □ are reported but never counted against
 // the renderer.
 //
 // A page whose read does not finish within --read-timeout seconds (an
@@ -94,7 +95,7 @@ async function run() {
   const { command, args } = layout.server(port);
   const server = spawn(command, args, { cwd: o.recto, stdio: 'ignore' });
   let browser, failed = false;
-  const totals = { docs: 0, pages: 0, drawn: 0, clean: 0, exact: 0, other: 0, fallbacks: 0, errors: 0, skips: 0 };
+  const totals = { docs: 0, pages: 0, drawn: 0, clean: 0, exact: 0, tolerant: 0, fit: 0, other: 0, fallbacks: 0, errors: 0, skips: 0 };
   try {
     await waitForServer(base);
     browser = await puppeteer.launch({ executablePath: o.chrome, headless: true,
@@ -108,10 +109,11 @@ async function run() {
       typeof OCRTool !== 'undefined' && typeof state !== 'undefined' && (state.pageImages ? state.pageImages.length : state.numPages) > 0);
     // pixel view + diff on; they stay on across documents
     const arm = async () => {
-      await page.click('#toggle-ocr-tool');
-      await page.click('#ocr-pixel-view');
+      // (the switches live in Recto's Settings panel, hidden until it opens: clicked through the DOM)
+      const click = sel => page.evaluate(s => document.querySelector(s).click(), sel);
+      await click('#ocr-pixel-view');
       await page.waitForFunction(() => PixelView.state.on && !PixelView.state.loading && OCRTool.state.sets !== null);
-      await page.click('#ocr-pixel-diff');
+      await click('#ocr-pixel-diff');
     };
     // cancel whatever read is going; false when the current page's read does
     // not finish within the read timeout
@@ -138,7 +140,7 @@ async function run() {
     for (const f of pdfs) {
       const path = join(o.dir, f);
       const t0 = Date.now();
-      const doc = { pages: 0, drawn: 0, clean: 0, exact: 0, other: 0, fallbacks: 0, bad: [], sets: new Set(), skipped: null };
+      const doc = { pages: 0, drawn: 0, clean: 0, exact: 0, tolerant: 0, fit: 0, other: 0, fallbacks: 0, bad: [], sets: new Set(), skipped: null };
       try {
         const prevHash = await page.evaluate(() => state.docHash);
         const input = await page.$('#pdf-file');
@@ -175,9 +177,9 @@ async function run() {
             renderAllTextLayers();                                // sets + raster are in: verdicts are final
             const v = PixelView.verdict(n);
             const rep = PixelView.report().filter(b => b.page === n);
-            const clean = rep.filter(b => b.clean);
+            const clean = rep.filter(b => b.clean && !b.tol);
             return {
-              drawn: v.drawn, clean: v.cert, exact: v.certExact, other: v.other,
+              drawn: v.drawn, clean: v.cert, exact: v.certExact, tolerant: v.tolerant ?? 0, fit: v.tolerantFit ?? 0, other: v.other,
               bad: clean.filter(b => b.count !== 0 || b.unexplained).map(b => ({ page: n, text: b.text.slice(0, 50), count: b.count, ink: b.ink, unexplained: b.unexplained || 0,
                 set: b.set + (b.tol ? ` ±${b.tol}` : '') + (b.phy ? ` phy ${b.phy}` : '') + (b.quant ? ' palette' : '') + (b.union ? ' union' : '') })),
               sets: [...new Set(rep.map(b => b.set))],
@@ -185,7 +187,7 @@ async function run() {
             };
           }, p);
           doc.pages++; doc.drawn += rep.drawn; doc.clean += rep.clean; doc.exact += rep.exact;
-          doc.other += rep.other; doc.fallbacks += rep.fallbacks; doc.bad.push(...rep.bad);
+          doc.tolerant += rep.tolerant; doc.fit += rep.fit; doc.other += rep.other; doc.fallbacks += rep.fallbacks; doc.bad.push(...rep.bad);
           for (const s of rep.sets) doc.sets.add(s);
         }
       } catch (e) {
@@ -199,6 +201,7 @@ async function run() {
       if (!ok) failed = true;
       const tag = doc.skipped && !doc.pages ? 'SKIP ' : ok ? 'ok   ' : 'FAIL ';
       console.log(`${tag} ${f}: ${doc.pages} pages, ${doc.exact}/${doc.clean} clean lines exact` +
+        (doc.tolerant ? `, ${doc.fit}/${doc.tolerant} tolerant lines within their tolerance` : '') +
         (doc.other ? `, ${doc.other} uncertified lines drawn` : '') +
         (doc.fallbacks ? `, ${doc.fallbacks} SVG fallbacks` : '') +
         (doc.skipped ? ` — SKIPPED: ${doc.skipped} (unmodelled family? the reader ran its whole ladder)` : '') +
@@ -208,7 +211,7 @@ async function run() {
           (b.unexplained ? `, ${b.unexplained} px of page ink unexplained` : '') + ` (${b.set})`);
       if (doc.skipped) totals.skips++;
       totals.docs++; totals.pages += doc.pages; totals.drawn += doc.drawn; totals.clean += doc.clean;
-      totals.exact += doc.exact; totals.other += doc.other; totals.fallbacks += doc.fallbacks;
+      totals.exact += doc.exact; totals.tolerant += doc.tolerant; totals.fit += doc.fit; totals.other += doc.other; totals.fallbacks += doc.fallbacks;
     }
     if (errors.length) { console.error('page errors:', errors.slice(0, 5)); failed = true; }
   } finally {
@@ -216,7 +219,7 @@ async function run() {
     server.kill();
   }
   console.log(`\n${totals.docs} documents, ${totals.pages} pages: ${totals.exact}/${totals.clean} byte-clean lines ` +
-    `reproduce the page exactly (${totals.other} uncertified lines drawn, ${totals.fallbacks} SVG fallbacks` +
+    `reproduce the page exactly (${totals.fit}/${totals.tolerant} tolerant lines within their tolerance, ${totals.other} uncertified lines drawn, ${totals.fallbacks} SVG fallbacks` +
     (totals.skips ? `, ${totals.skips} SKIPPED as too slow to read` : '') +
     (totals.errors ? `, ${totals.errors} ERROR` : '') + ')');
   console.log(failed ? 'FAIL' : 'PASS');
