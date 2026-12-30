@@ -10,6 +10,7 @@ import Engine from '../engine/ocr-engine.js';
 import Library from '../engine/library.js';
 import Lookup from '../engine/lookup.js';
 import ReadLookup from '../engine/readlookup.js';
+import Render from '../engine/render.js';
 import { BUNDLE_PATH, readBundle } from '../tools/glyph-bundle.mjs';
 import { bundleFrom, memoryIndex } from '../tools/lookup-index.mjs';
 import { closeRows, draw, evenGrays, freeSet, runs, twoInks } from '../tools/lookup/cases.mjs';
@@ -108,6 +109,13 @@ test('a full stop from a sister face, too small to name its font, is read; a spe
   assert.strictEqual((await read(two, { rest: [] }, lib)).res.lines[0].clean, false);
 });
 
+test('the italic full stop at the end of an upright Arial line is read, at 16 px too', { skip: ['arial16', 'ariali16'].some(n => !(existsSync(BUNDLE_PATH) && readBundle().dir.has(n))) ? 'needs arial16 and ariali16' : false }, async () => {
+  // (EFTA00326726 p2, EFTA00490820 p1, EFTA00471091 p2: the library had no italic of that size)
+  const bundle = readBundle(), lib = Library.make(bundle, memoryIndex(bundle, ['arial16', 'arialbd16', 'ariali16'])), sets = loadSet;
+  const { page } = draw([...rows('arial16', PROSE.slice(4, 6)), { font: 'ariali16', text: '.', x: 331.75, y: 40 }], { sets }), L = (await read(page, { rest: [] }, lib)).res.lines[0];
+  assert.deepStrictEqual([L.clean, L.glyphs.at(-1).ch, L.glyphs.at(-1).src], [true, '.', 'ariali16']);
+});
+
 test('a bold comma or full stop close between two letters is read, with every letter round it', async () => {
   const [A, B] = ['nimbusromlin849', 'nimbusrombdlin849'], lib = libraryOf([A, 'nimbusromilin849', B]);
   for (const sign of ',.') {
@@ -178,6 +186,23 @@ test('a sign that two rows overlap is one □, on the row it can belong to', asy
   // where no other line has it, it stays the □ of the row below: nothing in sight goes without a word
   const low = (await read(table(10), { rest: [] })).res;
   assert.ok(at(low, 40).clean && !at(low, 56).clean && at(low, 56).fails.length === 1);
+});
+
+// each letter over what the page holds, as a renderer draws: where rows cross, `draw` is a level off
+const drawOver = lines => {
+  const page = { w: 720, h: 420, gray: new Uint8Array(720 * 420).fill(255) };
+  for (const { font, text, x, y } of lines) for (const g of Render.layoutLine(freeSet(font), text, x, { spaceAdv: freeSet(font).sizePx / 4 }).glyphs) {
+    const s = freeSet(font).byPhy.get(0).find(s => s.ch === g.ch && s.phx === g.pen - Math.floor(g.pen));
+    for (let k = 0; s && k < s.inkC.length; k++) { const i = (y + s.dy + s.inkR[k]) * page.w + Math.floor(g.pen) + s.dx + s.inkC[k], a = s.inkA[k]; page.gray[i] = (page.gray[i] * (256 - a - (a >> 7))) >> 8; }
+  }
+  return page;
+};
+test('cells 6 to 9 px apart: ink of the row above makes no `i` an `í`', async () => {
+  const text = [{ font: ROMAN, text: 'Oral history for beginners', x: 30, y: 60 }, { font: ROMAN, text: 'see page 17 for the list', x: 30, y: 160 }];
+  for (const [up, low, dy, dx] of [['quickly', 'it is', 6, 13.75], ['quickly', 'it is', 8, 15], ['type', 'with', 9, 10], ['my yard', 'it is', 6, 26.25]]) {
+    const { res } = await read(drawOver([text[0], { font: ROMAN, text: up, x: 60, y: 100 }, { font: ROMAN, text: low, x: 60 + dx, y: 100 + dy }, text[1]]), { rest: [] }), L = res.lines.find(L => L.baseline === 100 + dy);
+    assert.deepStrictEqual([words(L), L.clean], [low, true]);
+  }
 });
 
 test('onceSaid: a mark goes only if its ink cannot be the line’s and another line has it', () => {

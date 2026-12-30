@@ -20,11 +20,12 @@ after checking all ink.
    stub of underline, a quote in a missing font, and steps where
    unequal bars meet. The steps can look like letters. Do not infer
    hidden characters. Use the evidence rules in [LAWS §8](../LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph).
-2. **Try small fixes on otherwise complete lines.** In 500 documents
-   (seed 70001), 53 missed by one to three rows. About 14 involved
-   bars. Another 14 involved punctuation after a link, a speck far
-   to the right, the full stop in Arial 16 `contained on that site.`
-   or an underscore inside a link.
+2. **Finish the small gaps on otherwise complete lines.** Punctuation
+   behind a link, a lone speck, the italic full stop in Arial 16 and
+   underscores inside a link are read now. Still open are a comma that
+   touches the soft end of a blue underline (EFTA00899802 p1), an
+   underscore before the first open letter of a link (EFTA00649311 p3)
+   and underscores across a bar's soft top row (EFTA00627593 p1).
 3. **Try missing faces later** (Garamond, Trebuchet, Comic Sans).
    Leave the decision on certifying lines with emoji to the owner.
    Only mask a missing-picture icon when the pixels match. Of 1,142
@@ -34,15 +35,16 @@ after checking all ink.
 
 ### Text can be wrong or missing
 
-- In drawn tests a bar touching the tops of `i` and `l` changed one
-  letter in 570 pages. Trimming the row to the bar fixed that case
-  without changing lines on 138 pages.
-- A typed underscore touching a bar can look like a drawn rule.
-  Count a continuation of a recognized underscore as typed.
-- An underline over the next bar hides the comma tail in `New York,`,
-  giving `New York.` (EFTA00880826 p1).
-- Overlapping rows can change `it` to `ít` (two letters in 2,167
-  drawn pages).
+- One or two typed underscores beside or under a bar look like a drawn
+  line. The line can be certified without them.
+- An underscore hidden wholly by a black underline leaves nothing to
+  see. The line is certified without it.
+- A bar over the gap of an `i` can still turn `quickly` into `quickiy`
+  (synthetic page).
+- On 3,840 synthetic pages, 41 lines that were right and certified
+  before the repairs of 30 December are open now. Most have one to four
+  pixels left at the end of an underline. On real pages one such line
+  is known (EFTA00428720 p1, `Padua Stables in Ocala, FL`).
 
 Also check the [limits of the ink check](../LAWS.md#18-a-certificate-stands-on-an-account-of-all-ink).
 Seamless rows of dashes or underscores, a mark within 2 px of a bar,
@@ -90,6 +92,11 @@ quote bars can escape masking and a blue one can read as `I`
   a short blue quote bar (EFTA00388073 p2).
 
 ### Check cost and reliability
+
+The repairs of 30 December raised certified lines from 16,577 to
+16,645 on 600 unseen documents (seed 424243, first four pages) and
+use about 5 % more time. One right line lost its certificate there
+(EFTA00720240 p2, a notch in a bar's soft top edge).
 
 On seed 12853, the independent check across all fonts certified
 792 of 1,288 documents with gray support and the ink check (`23e585b`).
@@ -139,6 +146,8 @@ and exclude the [site samples](REPORT.md#site-comparison) under
 `~/code/tol0-rust/prototype/app-lookup/out/` too.
 
 - Add `tools/runs/site` (20261230).
+- Exclude the 600 documents of seed 424243, listed in
+  `~/code/tol0-rust/prototype/small-gaps/l0` to `l5`.
 - For custom draws, combine `compare-a/sample.txt` (60013),
   `fix/cmp/sample143.txt` (9301230) and `compare-b/list.txt` (70001)
   as `done.tsv` in a fresh directory. Add that directory. The reader

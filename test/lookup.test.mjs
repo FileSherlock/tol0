@@ -15,6 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Engine from '../engine/ocr-engine.js';
 import Blind from '../engine/blindocr.js';
+import Render from '../engine/render.js';
 import { PROVENANCE, SETS } from '../tools/glyph-registry.mjs';
 import { BUNDLE_PATH, readBundle } from '../tools/glyph-bundle.mjs';
 import { loadSet, pageFromRecord, pageResult, spacing, withSpaces } from '../tools/read-core.mjs';
@@ -36,7 +37,7 @@ const have = existsSync(BUNDLE_PATH) ? readBundle().dir : new Map();
 const page = id => PAGES.find(p => p.id === id);
 const lacks = (id, ...sets) => missing(page(id)) ?? (sets.some(s => !have.has(s)) ? `set ${sets.find(s => !have.has(s))} not in the bundle` : false);
 let freeIx = null; const freeIndex = () => (freeIx ??= memoryIndex(bundleFrom(FREE)));
-const readFree = (c, opts = {}) => Lookup.readPage(freeIndex(), c.page, { quant: c.quant, sets: freeSet, ...opts });
+const readFree = (c, { index = freeIndex, ...opts } = {}) => Lookup.readPage(index(), c.page, { quant: c.quant, sets: freeSet, ...opts });
 const rows = recs => recs.map(r => [r.unread ? `unread ${r.top}` : rowOf(r), r.text, r.fails]);
 
 // ---- the index ----
@@ -395,6 +396,56 @@ test('underlined text of another pen: the dot in the underline\'s pad is read, a
     assert.ok(at > 0); assert.strictEqual(Engine.detectObjects(c().page).mask[at], 4, 'the mark lies in the pad');
     assert.deepStrictEqual(certified(await readFree(c({ spoil: [at % 640, at / 640 | 0, pack(pen)] }))), [body3[0].text], `a mark, ${pen} ${step}`);
   }
+});
+
+// A link as a browser draws it: its underline on `rows` (the ink of each), from the first letter's pen to the last one's end, with `gap` px of paper round what hangs down
+// into it. `behind`: text right after the link. → what is certified on its line and on what others
+async function linked(font, link, behind, { x = 60, dy = 2, rows = [1], gap = 0, sets = freeSet, index = freeIndex } = {}) {
+  const w = 520, y = 60, other = { font, text: 'The quick brown fox jumps over the lazy dog', x: 30, y: 160 };
+  const set = sets(font), end = t => { const L = Render.layoutLine(set, t, x, { spaceAdv: set.sizePx / 4 }); return Math.round(4 * (x + L.advanceW)) / 4; }, e = end(link);
+  const page = draw([{ font, text: 'not', x: 20, y }, { font, text: link, x, y }, ...(behind ? [{ font, text: behind, x: e, y }] : []), other], { w, sets }).page, src = page.gray.slice();
+  const near = c => { for (let u = -gap; gap && u <= gap; u++) for (let j = 0; j < rows.length; j++) if (src[(y + dy + j) * w + c + u] < 255) return true; return false; };
+  for (let c = Math.floor(x); c < Math.round(e); c++) if (!near(c)) rows.forEach((k, j) => { const i = (y + dy + j) * w + c; page.gray[i] = (page.gray[i] * (256 - Math.round(256 * k))) >> 8; });
+  return records((await readFree({ page }, { sets, index })).lines).filter(l => !l.unread && l.clean).map(l => l.text.replace(/ +/g, ' ')).filter(t => t !== other.text);
+}
+test('a full stop between two descenders, and the underscores of a link and right behind it: read, whatever the underline does there', async () => {
+  // two pixels of the underline stand under the `.` of `g.g`, between the gaps of its neighbours: no tail of a comma
+  for (const [dy, rows, gap] of [[1, [1], 1], [1, [1, 1], 1], [2, [0.6, 0.3], 1]]) assert.deepStrictEqual(await linked(ROMAN, 'blog.google.com', '', { dy, rows, gap }), ['not blog.google.com'], `${dy} ${rows}`);
+  // a `_` typed right behind a link: the whole underline was counted as typed signs nobody read
+  for (const [dy, rows] of [[2, [1]], [2, [1, 1]], [2, [0.6, 0.3]], [2, [0.55]]]) assert.deepStrictEqual(await linked(ROMAN, 'www.play.com', '_', { dy, rows }), ['not www.play.com_'], `${dy} ${rows}`);
+  for (const [behind, x] of [['_', 60], ['__', 60.5]]) assert.deepStrictEqual(await linked('nimbus791', 'www.play.com', behind, { x, dy: 1 }), [`not www.play.com${behind}`], `mono ${behind}`);
+  // two in a short link darken more than half of its pad, which had been taken for the underline's own soft row
+  for (const [dy, rows] of [[1, [0.55]], [3, [1, 1]]]) assert.deepStrictEqual(await linked('nimbussanslin1023', 'my__box', ' and more', { x: 60.5, dy, rows, gap: 2 }), ['not my__box and more'], `${dy} ${rows}`);
+});
+test('the two pixels of an underline under a full stop count although the dot\'s own foot is pale over them', { skip: have.has('times13') ? false : 'set times13 not in the bundle' }, async () => {
+  // `Learning.pdf`, EFTA00813960 p3: the line lost its certificate for the soft end that stands under the `g`
+  for (const link of ['doug.gray@mail.com', 'blog.google.com']) for (const rows of [[1], [1, 1], [0.6, 0.3]]) assert.deepStrictEqual(await linked('times13', link, '', { dy: 2, rows, gap: 1, sets: anySet, index: theIndex }), [`not ${link}`], `${link} ${rows}`);
+});
+test('a second underscore behind a link is no piece of its underline', async () => {
+  // `www.play.com__` was certified as `www.play.com`: 50 beside 0 on one row (drawn in 26 fonts, 97 of 4,800)
+  for (const font of ['nimbussanslin1023', 'dejavuserif786', ROMAN]) for (const dy of [1, 2, 3]) for (const rows of [[1], [1, 1], [0.55]]) for (const got of await linked(font, 'www.play.com', '__', { dy, rows })) assert.strictEqual(got, 'not www.play.com__', `${font} ${dy} ${rows}`);
+});
+test('the piece of a two-row underline before its first gap is the underline\'s on both rows', async () => {
+  // its paler row was a □ in `info`: the rule of the page had one row, the darker
+  assert.deepStrictEqual(await linked('nimbussanslin1023', 'info@play.net', '...', { x: 60, dy: 2, rows: [0.6, 0.3], gap: 1 }), ['not info@play.net...']);
+});
+
+test('a comma, a full stop and an underscore round the end of a link are read, or their line is open', async () => {
+  // the end of the underline comes from two pixels before the sign to its middle; black after a link of another colour, and all in one
+  for (const pen of [[0, 0, 237], [0, 0, 0]]) for (const sign of [',', '.', ';', ':']) {
+    const link = { text: 'or by e-mail to someone@gmail.com', x: 30, y: 60, pen }, plain = await readFree(inInk([link, ...body3])), last = plain.lines.find(L => L.baseline === 60).glyphs.at(-1), end = last.pen + last.adv;
+    const rest = { text: `${sign} and`, x: end, y: 60 }, want = link.text + rest.text; let read = 0;
+    for (const to of [-1, 0, 1, 2]) {
+      const got = certified(await readFree(inInk([link, rest, ...body3], { under: [[130, Math.round(end) + to, 61, pen]] })));
+      assert.ok(got.length === 1 || got[0] === want, `${sign} ${to} ${pen}: ${got[0]}`); if (got.length === 2) read++;
+    }
+    assert.ok(read >= 3, `${sign} ${pen}: read ${read} times of 4`);
+  }
+  // the same through the producer's palette step
+  const link = { text: 'or by e-mail to someone@gmail.com', x: 30, y: 60, pen: [5, 99, 193] }, last = (await readFree(inInk([link, ...body3]))).lines.find(L => L.baseline === 60).glyphs.at(-1), end = last.pen + last.adv, rest = { text: ', and', x: end, y: 60 };
+  for (const to of [-1, 0, 1]) assert.deepStrictEqual(certified(await readFree(inInk([link, rest, ...body3], { step: 3, under: [[130, Math.round(end) + to, 61, link.pen]] }))), [link.text + rest.text, body3[0].text], `palette, ${to}`);
+  const names = { text: 'see the list of file_names_here for more', x: 30, y: 60, pen: [0, 0, 237] };
+  assert.deepStrictEqual(certified(await readFree(inInk([names, ...body3], { under: [[30, 280, 61, names.pen]] }))), [names.text, body3[0].text]);
 });
 
 test('coloured text with moved pixels everywhere: a loose read proposes, the redrawn palette step proves', async () => {

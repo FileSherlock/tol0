@@ -625,6 +625,19 @@ Recheck before discarding it.
   missing. Split at wider interruptions and exclude hidden sections.
   Shallower joins and wider signs can disappear silently, including
   small underscores and some Arial em dashes.
+- **Signs beside or over a bar.** Look for joins only in the part beside
+  the bar. Three underscores are enough. Two look like a drawn line.
+  If the next sign of the row shows through the bar's soft edge, reopen
+  the line (`goesOn`; EFTA00338580 p1). A soft edge darkens what it
+  covers by one factor and has no pattern of its own.
+- **A bar's edge row.** It can run into the tops of nearby letters across
+  one-pixel gaps. Remove such a piece from the rule, or it hides letter
+  rows (EFTA00880826 read a comma as a full stop). Keep a short end piece
+  if each row has one byte and no stem touches it (EFTA00699885 p1).
+- **Signs beside an underline.** A drawn line has one shade. Read a
+  stroke of another byte at least 4 px long, or reopen the line. A typed
+  `_` behind a link can otherwise pass as the end of its underline. An
+  underscore wholly under a black underline cannot be seen.
 
 ## 15. A short gray stroke is a quote bar when it is all a bar is
 
@@ -745,6 +758,22 @@ another line accounts for all its dark pixels. On EFTA00562460 p1 the
 stems of `Departure` in another cell produced two full stops. Also
 check narrow marks that cannot fit between their neighbours, such as
 the apostrophe in the synthetic `P'rice`.
+
+### Check crossing rows
+
+Where two rows overlap, a pixel shows the ink of both letters.
+`Engine.crossed` checks each certified letter that touches another row.
+
+- Keep it if the letters of all rows together give every byte.
+- Otherwise try every letter of its font. Its own pixels must match
+  exactly and no pixel may be darker than on the page. Take the letter
+  that gives every byte.
+- If letters fit but none gives every byte, mark it `ambiguous` and
+  `unproven` and reopen the line. An `l` and an `i` can look the same
+  under a black letter of the other row.
+- If none fits, keep the letter. The other row is wrong or open.
+
+This is tested on synthetic pages only.
 
 ### Results and limits
 

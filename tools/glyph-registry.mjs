@@ -221,6 +221,9 @@ export const SETS = [
   ['tnrbdlin1105', 'tnrbdlin_1105.npz'],
   ['tnrbdlin936', 'tnrbdlin_936.npz'],
   ['tnrilin768', 'tnrilin_768.npz'],
+  // Arial's italic at the size of the web mails' Arial: the last full stop of an upright line of a company's mail is set in it
+  // (EFTA00326726 p2, EFTA00490820 p1, EFTA00471091 p2), as with `ariali896` (EFTA00463249 p6)
+  ['ariali16', 'ariali_16.npz'],
 ];
 
 // Certified family read commands. `glyphs` uses blind-read's --glyphs
@@ -381,6 +384,7 @@ export const PROVENANCE = {
   arial1194: { src: 'system', font: 'arial.ttf', em64: 1194, phasesY: '0' },
   arialbd1194: { src: 'system', font: 'arialbd.ttf', em64: 1194, phasesY: '0' },
   ariali1194: { src: 'system', font: 'ariali.ttf', em64: 1194, phasesY: '0' },
+  ariali16: { src: 'system', font: 'ariali.ttf', em64: 1024, phasesY: '0' },
   bullet16: { src: 'corpus', from: 'page-cut:EFTA00038617+EFTA01649149' },
   bullet16b: { src: 'corpus', from: 'page-cut:EFTA00038617+EFTA01649149' },
   bulleto16: { src: 'corpus', from: 'page-cut:EFTA00038617+EFTA01649149' },
