@@ -1,6 +1,5 @@
-// readlookup.test.mjs — engine/readlookup.js: a page read by the font lookup, with the tolerant rungs for what stays open.
-//
-// Every page is drawn from the free sets of the repo, and the library holds those only, so a fresh clone runs all of it.
+// Most cases draw pages with free sets. The Arial test needs arial16 and ariali16 in the
+// local bundle and skips if either is missing.
 import test from 'node:test';
 import assert from 'node:assert';
 import { existsSync, readFileSync } from 'node:fs';
@@ -19,18 +18,19 @@ import { loadSet } from '../tools/read-core.mjs';
 const ROMAN = 'nimbusrom1024', BOLD = 'nimbusrombd1024', MONO = 'nimbus791', SERIF = 'dejavuserif786', SANS = 'nimbussanslin1023';
 const libraryOf = names => { const bundle = bundleFrom(names); return Library.make(bundle, memoryIndex(bundle)); };
 let kept = null; const library = () => (kept ??= libraryOf([ROMAN, BOLD, 'nimbusromi1024', MONO, SERIF, SANS]));
-// (no answer of a test may depend on the clock)
+// Keep the tests independent of machine speed.
 const read = (page, opts = {}, lib = library()) => ReadLookup.readPageAuto(page, lib, { sampleMs: Infinity, ...opts });
 
 const PROSE = ['The quick brown fox jumps over the lazy dog', 'while five wizards box and judge my vow', 'Quoted prices exclude tax, postage and packing',
   'see page 17 for the list of 2,358 items sold', 'and the minutes of the meeting on Tuesday', 'were sent to everyone who asked for them'];
 const rows = (font, texts, y = 40) => texts.map((text, i) => ({ font, text, x: 30, y: y + 30 * i }));
-/** rows y0 to y1 as another build of the face would draw them: its edge pixels `by` levels lighter */
+/** Simulate a different build by lightening edge pixels by `by` gray levels between y0 and
+ * y1. */
 function nearMiss(page, by, y0 = 0, y1 = page.h) {
   for (let i = y0 * page.w; i < y1 * page.w; i++) if (page.gray[i] > 0 && page.gray[i] < 250) page.gray[i] += by;
   return page;
 }
-/** one page of lines [font, text, x, y, levels lighter], each a near miss of its own */
+/** Each line supplies [font, text, x, y, levels lighter]. */
 function apart(lines, w = 460, h = 160) {
   const [page, ...others] = lines.map(([font, text, x, y, by = 0]) => nearMiss(draw([{ font, text, x, y }], { w, h }).page, by));
   for (const p of others) for (let i = 0; i < page.gray.length; i++) page.gray[i] = Math.min(page.gray[i], p.gray[i]);
@@ -38,16 +38,14 @@ function apart(lines, w = 460, h = 160) {
 }
 const words = L => L.text.replace(/ +/g, ' ');
 const letters = res => res.lines.reduce((n, L) => n + L.glyphs.length, 0);
-/** letters that stand on another letter of their row */
+/** Return glyphs whose advances overlap by more than 1 px on baselines less than 8 px apart. */
 const doubles = lines => lines.flatMap(L => lines.flatMap(M => L.glyphs.flatMap(g => M.glyphs.filter(q => q !== g && Math.abs(L.baseline - M.baseline) < 8 && Math.min(g.pen + g.adv, q.pen + q.adv) - Math.max(g.pen, q.pen) > 1))));
 const plain = r => JSON.stringify(r.res, (k, v) => (k === 'set' ? v?.name : k === 'canvas' ? undefined : v instanceof Map || v instanceof Set ? [...v] : v));
 
 const over = (C, e) => C.map(c => (65280 - (255 - c) * e) >> 8), pack = c => c[0] << 16 | c[1] << 8 | c[2];
-/**
- * The page as the app has it after whitenColored. lines: [{ text, x, y, pen, font }]. With photo it has more than 256 colours: a patch
- * of them stands in a corner. Else it is stored as the producer stores a page of few: a palette of every second gray, of each coloured
- * pen and the means of three neighbours on its ramp (a gray pen has no entries of its own), and its palette step.
- */
+/** Build a page as whitenColored returns it from lines of { text, x, y, pen, font }. A photo
+ * patch forces more than 256 colours. Otherwise use alternate grays and each coloured pen
+ * with three-sample averages along its ramp. Gray pens need no extra entries. */
 function appPage(lines, { w = 640, h = 220, photo = false } = {}) {
   const n = w * h; let px = new Int32Array(n).fill(0xffffff);
   for (const { pen = [0, 0, 0], font = ROMAN, ...l } of lines) {
@@ -83,34 +81,34 @@ test('every line has text, entries, a space and says how it was read; only the s
 });
 
 test('a row whose letters all touch shows no font, and is read with those of the page', async () => {
-  // (zero bytes in base64: no A stands free of its neighbour, and big.pdf has three such rows that the certified pool reads)
+  // Base64 zeros produce touching A's. Three such rows in big.pdf need the certified fonts.
   const { page } = draw(rows(MONO, ['AACmAAAAoQAAAKIAAACjAAAAkwAAAI8AAACs', 'A'.repeat(56), 'A'.repeat(16), 'AKAAAAClAAAAowAAAKUAAACYAAAAoAAAAJ0A']));
   const { res, pass } = await read(page, { rest: [] });
   assert.deepStrictEqual(res.lines.map(L => [L.glyphs.length, L.clean, L.tol]), [[36, true, 0], [56, true, 0], [16, true, 0], [36, true, 0]]);
   assert.strictEqual(pass.tol, 0);
 });
 
-// ---- the last □ of a line ----
+// Last unread sign on a line
 
-const GOTHIC = 'nimbussansg118_1024';          // (its full stop has four pixels of ink at a pen of ¾: less than names a font)
+const GOTHIC = 'nimbussansg118_1024';          // At phase ¾ the period has four ink pixels, too few to nominate a font.
 test('a full stop from a sister face, too small to name its font, is read; a speck in its place is not', async () => {
   const lib = libraryOf([ROMAN, BOLD, GOTHIC]), make = x => draw([...rows(ROMAN, PROSE.slice(4, 6)), { font: GOTHIC, text: '.', x, y: 40 }]).page;
   const { res, report } = await read(make(308.75), { rest: [] }, lib), [L, M] = res.lines;
   assert.deepStrictEqual([words(L), L.clean, L.tol, L.union, M.clean], [PROSE[4] + ' .', true, 0, true, true]);
   assert.strictEqual(L.entries.at(-1).src ?? L.glyphs.at(-1).src, GOTHIC);
   assert.ok(report.fonts.some(f => f.set === GOTHIC && f.mark), 'the report names the font');
-  // one level off at one pixel it is no full stop of any font here: the line stays open
+  // An error of three gray levels in one pixel rules out every exact full stop.
   const page = make(308.75), at = 39 * page.w; let i = at + 308; while (page.gray[i] === 255 || page.gray[i] === 0) i++;
   page.gray[i] += 3;
   const odd = (await read(page, { rest: [] }, lib)).res.lines[0];
   assert.deepStrictEqual([words(odd).replace('□', '').trim(), odd.clean, Blind.unreadIn([odd]) > 0], [PROSE[4], false, true]);
-  // …and so does one with a □ besides
+  // Keep the line open with another □ too.
   const two = make(308.75); for (let y = 30; y < 40; y++) for (let x = 330; x < 338; x++) two.gray[y * two.w + x] = (x * 37 + y * 91) % 200;
   assert.strictEqual((await read(two, { rest: [] }, lib)).res.lines[0].clean, false);
 });
 
 test('the italic full stop at the end of an upright Arial line is read, at 16 px too', { skip: ['arial16', 'ariali16'].some(n => !(existsSync(BUNDLE_PATH) && readBundle().dir.has(n))) ? 'needs arial16 and ariali16' : false }, async () => {
-  // (EFTA00326726 p2, EFTA00490820 p1, EFTA00471091 p2: the library had no italic of that size)
+  // Test the 16 px italic period from EFTA00326726 p2. It needs a separate italic set.
   const bundle = readBundle(), lib = Library.make(bundle, memoryIndex(bundle, ['arial16', 'arialbd16', 'ariali16'])), sets = loadSet;
   const { page } = draw([...rows('arial16', PROSE.slice(4, 6)), { font: 'ariali16', text: '.', x: 331.75, y: 40 }], { sets }), L = (await read(page, { rest: [] }, lib)).res.lines[0];
   assert.deepStrictEqual([L.clean, L.glyphs.at(-1).ch, L.glyphs.at(-1).src], [true, '.', 'ariali16']);
@@ -126,7 +124,8 @@ test('a bold comma or full stop close between two letters is read, with every le
 });
 
 test('fontsAt: the fonts with a sign for the ink of a □, and none where a pixel in sight is against it', () => {
-  // an index by hand: [set, its picture of 2 × 2 on the two rows over the baseline]; the line is set in the first
+  // Each index entry pairs a set with its 2 × 2 image just above the baseline. The first set
+  // drew the line.
   const dot = [183, 182, 39, 111], sets = ['line', 'sister', 'other'], tier = glyphs => ({ sets, sizeOf: [16, 16, 18], buf: Uint8Array.from(glyphs.flatMap(g => g[1])), rAt: glyphs.map((_, k) => 4 * k), rW: glyphs.map(() => 2), rH: glyphs.map(() => 2),
     oFrom: [...glyphs.keys(), glyphs.length], oSet: glyphs.map(g => g[0]), oCp: glyphs.map(() => 46), oPh: glyphs.map(() => 0), oDx: glyphs.map(() => 0), oDy: glyphs.map(() => -2) });
   const w = 20, h = 20, L = { font: 'line', baseline: 12, phy: 0, glyphs: [] }, px = [[8, 10], [9, 10], [8, 11], [9, 11]];
@@ -141,7 +140,8 @@ test('fontsAt: the fonts with a sign for the ink of a □, and none where a pixe
   assert.deepStrictEqual(ask([[1, [183, 182, 39, 112]]]), [], 'one level off');
   assert.deepStrictEqual(ask([[1, [183, 182, 39, 112]]], { hide: [3] }), ['sister'], 'a bar over that pixel');
   assert.deepStrictEqual(ask([[1, dot]], { hide: [0, 1, 2, 3] }), [], 'nothing in sight');
-  // (a drawing of 843 pixels was asked pixel by pixel: 22 s for one row, EFTA00649311 p2)
+  // Testing a drawing of 843 pixels one pixel at a time took 22 s for one row (EFTA00649311
+  // p2).
   const blot = Array.from({ length: 257 }, (_, k) => (k % 18) << 16 | (10 + Math.floor(k / 18)) % h), flat = new Uint8Array(w * h).fill(100);
   assert.strictEqual(Lookup.fontsAt([tier([[1, [100, 100, 100, 100]]])], { w, h, gray: flat }, new Uint8Array(w * h), () => true, L, blot).size, 0, 'more ink than a letter has is no sign');
   assert.strictEqual(Lookup.fontsAt([tier([[1, [100, 100, 100, 100]]])], { w, h, gray: flat }, new Uint8Array(w * h), () => true, L, blot.slice(0, 256)).size, 1);
@@ -165,7 +165,7 @@ test('a comma over the bar of the next row is read or said, never passed over', 
     if (L?.clean) assert.strictEqual(text, `NewYork${sign}NY10154`, `${font} at ${x}, bar from row ${top}`);
   }
   assert.ok(whole > 30, `only ${whole} of 80 are read`);
-  // the account asks by itself: a reading that has no comma
+  // Test the ink check independently by omitting a comma.
   const { page } = draw([{ font: ROMAN, text: 'New York, NY 10154', x: 60, y: 60 }]), [L] = (await Engine.readPage(page, [freeSet(ROMAN)], { tol: 0 })).lines;
   for (let y = 61; y < 74; y++) page.gray.fill(0, y * page.w + 40, y * page.w + 260);
   page._det = null;
@@ -173,7 +173,7 @@ test('a comma over the bar of the next row is read or said, never passed over', 
   assert.ok(!Engine.withAccount(page, [less], objects)[0].clean);
 });
 
-// a table whose cells stand on overlapping rows: a value between the row above and the row below it
+// A table value lies between overlapping rows.
 const table = (dy, x = 266.5) => draw([{ font: ROMAN, text: 'Oral history for beginners', x: 30, y: 40 }, { font: BOLD, text: 'Description:', x: 30, y: 56 }, { font: ROMAN, text: '1', x, y: 40 + dy }, { font: ROMAN, text: '$75.00', x: 320, y: 40 + dy }]).page;
 test('a sign that two rows overlap is one □, on the row it can belong to', async () => {
   const at = (res, y) => res.lines.find(L => L.baseline === y);
@@ -183,12 +183,13 @@ test('a sign that two rows overlap is one □, on the row it can belong to', asy
     assert.ok(!at(res, 40).clean && at(res, 40).fails.length === 1, 'it is said on the row above');
     assert.ok(at(res, 40 + dy).clean);
   }
-  // where no other line has it, it stays the □ of the row below: nothing in sight goes without a word
+  // If no other line explains it, keep the lower row's □.
   const low = (await read(table(10), { rest: [] })).res;
   assert.ok(at(low, 40).clean && !at(low, 56).clean && at(low, 56).fails.length === 1);
 });
 
-// each letter over what the page holds, as a renderer draws: where rows cross, `draw` is a level off
+// Composite each glyph over existing pixels. At row crossings `draw` differs by one gray
+// level.
 const drawOver = lines => {
   const page = { w: 720, h: 420, gray: new Uint8Array(720 * 420).fill(255) };
   for (const { font, text, x, y } of lines) for (const g of Render.layoutLine(freeSet(font), text, x, { spaceAdv: freeSet(font).sizePx / 4 }).glyphs) {
@@ -249,7 +250,7 @@ test('a few open rows among many whole ones are not read at a tolerance: they st
 
 test('a row that nothing reads stays said, beside rows read exactly and at a tolerance', async () => {
   const { page } = draw([...rows(ROMAN, [PROSE[0]]), ...rows(MONO, PROSE.slice(1, 4), 80)]); nearMiss(page, 2, 60);
-  let seed = 7; for (let y = 200; y < 214; y++) for (let x = 30; x < 300; x++) if ((seed = seed * 48271 % 2147483647) % 5 === 0) page.gray[y * page.w + x] = 40 + seed % 150;       // specks no letter is made of
+  let seed = 7; for (let y = 200; y < 214; y++) for (let x = 30; x < 300; x++) if ((seed = seed * 48271 % 2147483647) % 5 === 0) page.gray[y * page.w + x] = 40 + seed % 150;       // Specks outside any glyph
   const { res } = await read(page);
   assert.deepStrictEqual(res.lines.filter(L => L.clean && L.set).map(L => [words(L), L.tol]), [[PROSE[0], 0], ...PROSE.slice(1, 4).map(t => [t, 2])]);
   const open = res.lines.filter(L => L.top < 214 && L.bot > 200);
@@ -264,7 +265,7 @@ test('a font the library lacks: its rows are open, nothing is made up', async ()
   for (const y of [100, 130, 160]) assert.ok(res.lines.some(L => L.top < y && L.bot > y - 8 && Blind.unreadIn([L]) > 0), `row ${y}`);
 });
 
-// ---- the merge ----
+// Merge readings
 
 const line = (text, x, tol, { fails = [], baseline = 40, set = { sizePx: 16 } } = {}) => ({ top: baseline - 12, bot: baseline + 4, baseline: set ? baseline : null, set, tol, fails, residual: fails.length,
   clean: !!set && !fails.length, glyphs: [...text].map((ch, i) => ({ ch, pen: x + 8 * i, adv: 8 })) });
@@ -273,14 +274,14 @@ const merged = (lines, tolerant, band = [28, 44]) => ReadLookup.merge(lines, new
 
 test('merge: a certified line stays, and no letter comes twice', () => {
   const sure = line('Total', 30, 0), open = line('ab', 200, 0, { fails: [220] });
-  // the tolerant read has the same row whole, in two lines
+  // Two tolerant lines cover the same row.
   const out = merged([sure, open], [line('Totol', 30, 2), line('abcd', 200, 2)]);
   assert.deepStrictEqual(texts(out), ['Total', 'abcd']);
   assert.ok(out.includes(sure) && !out.includes(open));
   assert.deepStrictEqual(doubles(out), []);
-  // one tolerant line over both: it would repeat the certified letters, so all stays as it is
+  // A single replacement would repeat certified letters. Keep both original lines.
   assert.deepStrictEqual(texts(merged([sure, open], [line('Total                abcd', 30, 2)])), ['Total', 'ab□']);
-  // …also where the certified line is of the band above
+  // Also protect certified letters from the band above.
   const above = line('Total', 30, 0, { baseline: 34 }); above.top = 14; above.bot = 27;
   assert.deepStrictEqual(texts(merged([above], [line('Totol', 30, 2)])), ['Total']);
 });
@@ -324,9 +325,9 @@ test('a row without a □ that has ink left over goes on to the next rung, and i
   assert.deepStrictEqual(res.lines.map(L => [words(L), L.clean, L.tol]), [['8:45', true, 2], ['a/b To: quickly', true, 2], ["that with Tom's", true, 2]]);
 });
 
-// ---- pens ----
+// Pen colours
 
-// (237, not 238: a byte that a web colour can have in a PDF, see penByte)
+// Use 237 because a PDF web colour can produce that byte. See penByte.
 const GRAY = [135, 135, 135], BLUE = [0, 0, 237], hexOf = C => '#' + C.map(v => v.toString(16).padStart(2, '0')).join('');
 const inksOf = L => { const out = []; for (const e of L.entries) { const ink = e.ink ?? 'black', last = out[out.length - 1]; if (last?.[1] === ink) last[0] += e.ch; else out.push([e.ch, ink]); } return out; };
 for (const photo of [false, true]) test(`gray, blue and black words on one line: every letter has its pen (${photo ? 'more than 256 colours' : 'a page of few colours'})`, async () => {
@@ -344,18 +345,18 @@ for (const photo of [false, true]) test(`gray, blue and black words on one line:
   assert.ok(res.lines.every(L => !L.inks?.includes('0,0,0')));
 });
 
-// ---- letters at a bar ----
+// Letters beside a bar
 
 test('beside a bar: a letter that another one fits as well is marked unproven, the others are not', async () => {
   const { page } = draw([{ font: ROMAN, text: 'Alone', x: 60, y: 68 }, ...rows(ROMAN, PROSE.slice(0, 2), 110)]);
-  for (let y = 40; y < 59; y++) page.gray.fill(0, y * page.w + 20, y * page.w + 72);          // over the tip of the A: an accent could stand there
+  for (let y = 40; y < 59; y++) page.gray.fill(0, y * page.w + 20, y * page.w + 72);          // Allow room for an accent above A.
   const { res } = await read(page), L = res.lines.find(l => l.baseline === 68);
   assert.deepStrictEqual(L.entries.map(e => [e.ch, !!e.unproven]), [...'Alone'].map(ch => [ch, ch === 'A']));
   assert.ok(L.ambiguous.some(a => a.ch === 'A' && a.also.includes('Á')));
   assert.ok(res.lines.every(l => l === L || l.entries.every(e => !e.unproven)));
 });
 
-// ---- a page of few grays ----
+// Pages with few grays
 
 test('a page reduced to a few grays is read through the map of the grays it has, and says so', async () => {
   const page = () => draw(rows(ROMAN, PROSE.slice(0, 4)), { Q: evenGrays(16) }).page, looks = [];
@@ -364,7 +365,7 @@ test('a page reduced to a few grays is read through the map of the grays it has,
   assert.ok(res.lines.every(L => L.clean && L.tol === 0 && L.quant));
   assert.deepStrictEqual([pass.tol, pass.quant], [0, true]);
   assert.deepStrictEqual(looks, [false, true]);
-  // a page that was not reduced is looked at once, and no line of it claims a map
+  // An unreduced page needs one pass without a map.
   looks.length = 0;
   const whole = await read(draw(rows(ROMAN, PROSE.slice(0, 4))).page, { onPass: p => looks.push(p.quant) });
   assert.deepStrictEqual(looks, [false]);
@@ -372,17 +373,17 @@ test('a page reduced to a few grays is read through the map of the grays it has,
 });
 
 test('a page of nearly all grays that lacks 127 and 128: letters with 129 for their 128 are read through the map, and say so', async () => {
-  // as Recto's startup document has them: rows of the linear producer, and one of another face, saved again
+  // Model Recto's resaved startup page with linear rows and a different face.
   const gap = Uint8Array.from({ length: 256 }, (_, v) => (v === 127 ? 126 : v === 128 ? 129 : v)), looks = [];
   const make = specks => {
     const { page } = draw([...rows(ROMAN, PROSE), ...rows(SERIF, PROSE.slice(0, 4), 240)], { Q: gap });
-    for (let v = 0; v < 256; v++) page.gray[(page.h - 3) * page.w + 2 * v + 20] = specks[v];          // specks of many grays: not a page of few
+    for (let v = 0; v < 256; v++) page.gray[(page.h - 3) * page.w + 2 * v + 20] = specks[v];          // Add specks to raise the gray count.
     return page;
   };
   const { res } = await read(make(gap), { rest: [], onPass: p => looks.push(p.quant) });
   assert.deepStrictEqual(looks, [false, true]);
   assert.deepStrictEqual(res.lines.filter(L => L.set && L.clean).map(L => [words(L), L.tol, L.quant]), [...PROSE, ...PROSE.slice(0, 4)].map(t => [t, 0, true]));
-  // the same rows on a page that has 127 and 128 are open too, and no map of it would close them: it is looked at once
+  // With both 127 and 128 present, the map cannot help these rows.
   looks.length = 0;
   const whole = await read(make(gap.map((_, v) => v)), { rest: [], onPass: p => looks.push(p.quant) });
   assert.deepStrictEqual(looks, [false]);
@@ -399,7 +400,7 @@ test('the look through the map of the grays costs no line that the first look ce
   assert.deepStrictEqual([words(L), L.clean, L.quant], ['to to', true, false]);
 });
 
-// ---- the caller ----
+// Caller behaviour
 
 test('Stop: what progress throws ends the read, in the lookup, in the sample and in the rungs after it', async () => {
   const page = () => nearMiss(draw(rows(MONO, PROSE)).page, 2), seen = [];
@@ -411,7 +412,7 @@ test('Stop: what progress throws ends the read, in the lookup, in the sample and
     await assert.rejects(read(page(), { progress: () => { if (n++ === k) throw new Error('cancelled'); } }), /^Error: cancelled$/);
     assert.strictEqual(n, k + 1, 'nothing goes on after it');
   }
-  // the library is as good as before
+  // Reuse the library after cancellation.
   assert.strictEqual(letters((await read(page())).res), PROSE.join('').replace(/ /g, '').length);
 });
 
