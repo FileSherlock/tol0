@@ -156,11 +156,16 @@
     for (let k = 0; k < r.inkC.length; k++) for (let q = Math.max(0, gy + r.inkR[k] - rim); q <= Math.min(m.h - 1, gy + r.inkR[k] + rim); q++) for (let c = Math.max(0, gx + r.inkC[k] - rim); c <= Math.min(m.w - 1, gx + r.inkC[k] + rim); c++) if (m.state[q * m.w + c]) return true;
     return false;
   };
-  /** Has the letter no pixel of its own? The reader can take a bar's black or its edge for a dash or a stroke. */
-  const buried = (page, { shape: m, size }, r, pen, baseline) => {
-    const gx = Math.floor(pen) + r.dx - m.X, gy = baseline + r.dy - m.Y; if (size < 2 * r.inkC.length) return false;
-    for (let k = 0; k < r.inkC.length; k++) { const c = gx + r.inkC[k], q = gy + r.inkR[k], i = q * m.w + c; if (c < 0 || q < 0 || c >= m.w || q >= m.h) return false; if (m.state[i] !== HIDDEN && (m.state[i] !== SOFT || page.gray[(m.Y + q) * page.w + m.X + c] < m.own[i] - 3)) return false; }
-    return true;
+  /**
+   * Was the letter read out of the bar? The reader can take a bar's black or its edge for
+   * a dash or a stroke. It has no pixel of its own, or the reader calls it whole (no
+   * `clip`) while half of it is hidden.
+   */
+  const buried = (page, { shape: m, size }, r, g, baseline) => {
+    const gx = Math.floor(g.pen) + r.dx - m.X, gy = baseline + r.dy - m.Y, n = r.inkC.length; if (size < 2 * n) return false;
+    let hid = 0, bare = 0;
+    for (let k = 0; k < n; k++) { const c = gx + r.inkC[k], q = gy + r.inkR[k], i = q * m.w + c; if (c < 0 || q < 0 || c >= m.w || q >= m.h) continue; if (m.state[i] === HIDDEN) hid++; else if (m.state[i] === SOFT && page.gray[(m.Y + q) * page.w + m.X + c] >= m.own[i] - 3) bare++; }
+    return hid + bare === n || (g.clip == null && 2 * hid >= n);
   };
   // The raster of a letter that was read. Asked for whole pages, so kept by set and height.
   const books = new WeakMap(), key = (ch, phx) => ch + Math.round(4 * phx);
@@ -229,7 +234,7 @@
     const others = shaped([...objects, ...missed].filter(o => !named(o)));             // not read, but their black is no letter's ink
     const has = new Uint8Array(256); for (let i = 0; i < page.gray.length; i++) has[page.gray[i]] = 1;
     const levels = has.reduce((a, b) => a + b, 0), quant = opts.quant ?? null, softSeen = quant || levels >= 200;
-    lines = lines.map(L => (L.set && L.baseline != null ? without(L, (r, g) => bars.some(b => buried(page, b, r, g.pen, L.baseline))) : L));      // read out of a bar's own black
+    lines = lines.map(L => (L.set && L.baseline != null ? without(L, (r, g) => bars.some(b => buried(page, b, r, g, L.baseline))) : L));      // read out of a bar's own black
     lines = findLost(page, lines, objects, bars, quant); const out = lines.slice();
     // Fonts of lines that are read without a doubt. A bar may hide a word in bold.
     const fonts = new Set(lines.filter(L => L.set && L.clean).flatMap(L => L.glyphs.map(g => g.src ?? L.font)));
@@ -562,7 +567,8 @@
 
   /**
    * New letters beside those the reader has. A letter it left in doubt gives way to one
-   * all chains hold. Where both are sure of something different, the reader's stays, in doubt.
+   * all chains hold. Where both are sure of something different, the open pixels speak
+   * against the reader's: the other one stands there, in doubt.
    */
   function merge(L, got) {
     const doubted = new Map(got.filter(n => n.of).map(({ of, ...n }) => [of, n])), glyphs = L.glyphs.map(g => ({ ...g, ...doubted.get(g) })), clash = (a, b) => Math.min(a.pen + a.adv, b.pen + b.adv) - Math.max(a.pen, b.pen) > 0.5 * Math.min(a.adv, b.adv), add = [];
@@ -572,7 +578,8 @@
       // What every chain holds settles what the reader left in doubt.
       if (own.length && !rough && !n.unproven && own.every(g => g.unproven)) { for (const g of own) glyphs.splice(glyphs.indexOf(g), 1); add.push(n); changed = true; continue; }
       if (!own.length) { add.push(n); changed = true; continue; }
-      for (const g of own) if (g.ch !== n.ch && !g.unproven && !n.unproven) { g.unproven = true; g.also = n.ch; changed = true; }
+      if (rough || n.unproven || own.length > 1 || own[0].ch === n.ch) { for (const g of own) if (g.ch !== n.ch && !g.unproven && !n.unproven) { g.unproven = true; g.also = n.ch; changed = true; } continue; }
+      if (!own[0].unproven) { glyphs.splice(glyphs.indexOf(own[0]), 1); add.push({ ...n, unproven: true, also: own[0].ch }); changed = true; }
     }
     if (!changed) return L;
     const fails = L.fails.filter(c => !got.some(n => c >= n.x0 - 1 && c < n.x1 + 1));
