@@ -210,13 +210,9 @@ export async function keptRead(at, read, setOf) {
 // The files that decide a normal read. engine/cuts.js works on its result.
 export const engineKey = () => { const h = createHash('sha256'); for (const f of ['ocr-engine.js', 'lookup.js', 'readlookup.js', 'blindocr.js', 'core.js', 'library.js', 'render.js']) h.update(readFileSync(join(REPO, 'engine', f))); return h.digest('hex').slice(0, 12); };
 
-export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, cut }) {
-  const doc = mupdf.PDFDocument.openDocument(readFileSync(join(job.pdfs, job.file)), 'application/pdf'); let rec;
-  try { rec = pageRecord(doc, job.page); } finally { doc.destroy?.(); }
-  if (!rec) return { job, letters: [], why: 'no image' };
-  const base = await truthOf(job, rec, read, setOf), rnd = rngOf(`${job.seed} ${nameOf(job.file)} ${job.page}`);
-  const certified = L => L.sure && !L.glyphs.some(g => g.clip != null || g.unproven);
-  const taken = []; const lines = [];
+/** The certified lines with free paper round them, with their letters and glyph records: none is near a bar or a rule of the document. */
+export function freeLines(base) {
+  const certified = L => L.sure && !L.glyphs.some(g => g.clip != null || g.unproven), lines = [];
   for (const L of base.lines) {
     if (!certified(L) || L.glyphs.length < 6) continue;
     if (base.objects.some(b => b.y1 > L.top - 4 && b.y0 < L.bot + 4)) continue;             // the document's own bars and rules
@@ -226,6 +222,15 @@ export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, c
     if (letters.some(l => !l)) continue;
     lines.push({ L, letters, recs, sizePx: L.set.sizePx, baseline: L.baseline });
   }
+  return lines;
+}
+
+export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, cut }) {
+  const doc = mupdf.PDFDocument.openDocument(readFileSync(join(job.pdfs, job.file)), 'application/pdf'); let rec;
+  try { rec = pageRecord(doc, job.page); } finally { doc.destroy?.(); }
+  if (!rec) return { job, letters: [], why: 'no image' };
+  const base = await truthOf(job, rec, read, setOf), rnd = rngOf(`${job.seed} ${nameOf(job.file)} ${job.page}`);
+  const taken = [], lines = freeLines(base);
   for (const l of lines) for (let k = 0; k < 4; k++) {
     const kind = job.kinds[Math.floor(rnd() * job.kinds.length)], bar = barFor(kind, l, rnd);
     if (bar && !base.objects.some(o => touches(o, bar, 2)) && !taken.some(t => t.bar.y1 > bar.y0 - 3 && t.bar.y0 < bar.y1 + 3)) { taken.push({ ...l, kind, bar }); break; }
