@@ -174,12 +174,10 @@ export function score(letters, got, reach) {
 
 // ── one page ──
 const touches = (o, r, m) => o.x0 < r.x1 + m && o.x1 > r.x0 - m && o.y0 < r.y1 + m && o.y1 > r.y0 - m;
-/** The objects the solver gets: those of painted bars. A bar of the document is never read, not even unscored. */
-export const paintedOnly = (objects, bars, own) => objects.filter(o => bars.some(b => touches(o, b, 1)) && !own.some(b => touches(o, b, 0)));
 async function worker() {
   const mupdf = await import('mupdf'), { openLibrary, sitePage, readSitePage } = await import('./site-read.mjs'), { pageRecord } = await import('./rasterize-mupdf.mjs');
   const library = openLibrary(), cutsOn = process.env.CUTS !== '0';
-  const cut = (page, r) => { const t1 = performance.now(), quant = r.lines.some(L => L.quant) ? page.rgbQuant ?? null : null, c = Cuts.readCuts(page, r.lines, r.objects, { quant }); return { ...r, lines: cutsOn ? c.lines : r.lines, cutMs: performance.now() - t1 }; };
+  const cut = (page, r, only) => { const t1 = performance.now(), quant = r.lines.some(L => L.quant) ? page.rgbQuant ?? null : null, c = Cuts.readCuts(page, r.lines, r.objects, { only, quant }); return { ...r, lines: cutsOn ? c.lines : r.lines, cutMs: performance.now() - t1 }; };
   const read = async (rec, cuts = true) => { const page = sitePage(rec), t = performance.now(), r = await readSitePage(page, library, { sampleMs: 4000 }); return { ...r, ms: performance.now() - t }; };
   process.on('message', async job => {
     if (!job) process.exit(0);
@@ -230,14 +228,14 @@ export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, c
   }
   for (const l of lines) for (let k = 0; k < 4; k++) {
     const kind = job.kinds[Math.floor(rnd() * job.kinds.length)], bar = barFor(kind, l, rnd);
-    if (bar && !base.objects.some(o => touches(o, bar, 0)) && !taken.some(t => t.bar.y1 > bar.y0 - 3 && t.bar.y0 < bar.y1 + 3)) { taken.push({ ...l, kind, bar }); break; }
+    if (bar && !base.objects.some(o => touches(o, bar, 2)) && !taken.some(t => t.bar.y1 > bar.y0 - 3 && t.bar.y0 < bar.y1 + 3)) { taken.push({ ...l, kind, bar }); break; }
   }
   if (!taken.length) return { job, letters: [], why: 'no line' };
   const dark = { ...rec, body: Buffer.from(rec.body), palette: paletteOf(rec, taken.map(t => t.bar)) };
   for (const t of taken) paint(dark, t.bar);
   const kept = await keptRead(join(job.truth, '..', 'painted', job.key, `${nameOf(job.file)}.p${job.page}.${createHash('sha256').update(dark.body).digest('hex').slice(0, 10)}.json`), () => read(dark), setOf);
   const page = sitePage(dark); page._det = Engine.detectObjects(page);
-  const after = cut(page, { ...kept, objects: paintedOnly(kept.objects, taken.map(t => t.bar), base.objects) }), rows = [];
+  const after = cut(page, kept, taken.map(t => t.bar)), rows = [];
   let bars = 0; const made = [];
   for (const t of taken) {
     const r = t.bar, L = after.lines.filter(M => M.baseline != null && Math.abs(M.baseline - t.baseline) <= 1 && M.glyphs.length), got = L.flatMap(M => M.glyphs);

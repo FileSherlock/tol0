@@ -1,0 +1,80 @@
+// Rows the reader loses beside a bar, and bars it does not name (engine/cuts.js). Every page is drawn here with free fonts.
+import test from 'node:test';
+import assert from 'node:assert';
+import Cuts from '../engine/cuts.js';
+import Engine from '../engine/ocr-engine.js';
+import { draw, freeSet } from '../tools/lookup/cases.mjs';
+
+const ROMAN = 'nimbusrom1024', MONO = 'nimbus791';
+const PROSE = ['The quick brown fox jumps over the lazy dog', 'while five wizards box and judge my vow', 'see page 17 for the list of 2,358 items sold', 'and the minutes of the meeting on Tuesday', 'were sent to everyone who asked for them'];
+const SPANS = [[0, 7], [1, 8], [2, 6], [14, 24]];                    // letters a bar goes over
+const plain = text => text.replace(/ /g, '');
+
+/** Draw PROSE, read it, cover the letters `from` … `to` of row `n` below (or above) the row `edge` and read it again. */
+async function cut(font, n, from, to, y0, y1) {
+  const set = freeSet(font), { page } = draw(PROSE.map((text, i) => ({ font, text, x: 30, y: 40 + 30 * i })), { w: 560, h: 200 });
+  const before = (await Engine.readPage(page, [set], { tol: 0 })).lines, L = before.find(L => L.baseline === 40 + 30 * n), g = L.glyphs;
+  assert.strictEqual(g.map(g => g.ch).join(''), plain(PROSE[n]));
+  const x0 = Math.floor(g[from].pen), x1 = Math.floor(g[to + 1].pen);
+  for (let y = L.baseline + y0; y < L.baseline + y1; y++) page.gray.fill(0, y * page.w + x0, y * page.w + x1);
+  page._det = null;
+  const only = [{ x0, x1, y0: L.baseline + y0, y1: L.baseline + y1 }], read = await Engine.readPage(page, [set], { tol: 0 }), after = Cuts.readCuts(page, read.lines, read.objects, { only }).lines;
+  return { page, truth: g, baseline: L.baseline, bar: [x0, x1], only, read, after, of: lines => lines.find(M => M.set && Math.abs(M.baseline - L.baseline) <= 1) };
+}
+const same = (g, q) => g.ch === q.ch && Math.abs(g.pen - q.pen) <= 0.5;
+
+for (const font of [ROMAN, MONO]) for (const [what, y0, y1] of [['lower', -5, 4], ['upper', -13, -3]]) test(`${font}: a bar over the ${what} half of some letters does not take the line`, async () => {
+  let lost = 0;
+  for (let n = 0; n < PROSE.length; n++) for (const [from, to] of SPANS) {
+    const { read, after, of, truth, bar } = await cut(font, n, from, to, y0, y1), was = of(read.lines), now = of(after);
+    if (!was) lost++;
+    assert.ok(now, `row ${n}, letters ${from} to ${to}`);
+    for (const g of truth) if (g.pen > bar[1] + 1) assert.ok(now.glyphs.some(q => same(g, q)), `row ${n}: ${g.ch} at ${g.pen}`);
+    // Beside a bar the lookup marks the reader's letters that have a rival. It is not asked here.
+    for (const q of now.glyphs) if (q.under || !was) assert.ok(q.unproven || truth.some(g => same(g, q)), `row ${n}: ${q.ch} at ${q.pen} was not there`);
+    if (!was) assert.ok(!now.clean, 'a line found again has no certificate');
+  }
+  assert.ok(lost > 0, 'the reader alone finds every line: the test shows nothing');
+});
+
+test('a row in a font no certified line has stays unread', async () => {
+  let one = null; for (const [from, to] of SPANS) for (let n = 0; n < PROSE.length && !one; n++) { const c = await cut(MONO, n, from, to, -5, 4); if (!c.of(c.read.lines)) one = c; }
+  assert.ok(one, 'the reader finds every line');
+  const { read, after, page, of } = one;
+  const other = { set: freeSet(ROMAN), clean: true, phy: 0, glyphs: [], fails: [], baseline: null, font: ROMAN }, lines = [...read.lines.filter(L => !L.set), other];
+  assert.deepStrictEqual(Cuts.findLost(page, lines, read.objects, Cuts.barsOf(read.objects), null), lines);
+  assert.ok(of(after));
+});
+
+test('letters under a low bar that has no box are asked for', async () => {
+  let right = 0, all = 0;
+  for (let n = 0; n < PROSE.length; n++) {
+    const { page, read, truth, bar, only, of } = await cut(ROMAN, n, 12, 16, -4, 1), hit = g => g.pen >= bar[0] && g.pen < bar[1];
+    const lines = read.lines.map(L => (L === of(read.lines) ? { ...L, glyphs: L.glyphs.filter(g => !hit(g)) } : L)), now = of(Cuts.readCuts(page, lines, [], { only }).lines);
+    for (const g of truth) if (hit(g)) { all++; if (now.glyphs.some(q => same(g, q) && q.under && !q.unproven)) right++; }
+    for (const q of now.glyphs) if (q.under) assert.ok(q.unproven || truth.some(g => same(g, q)), `row ${n}: ${q.ch} at ${q.pen} was not there`);
+  }
+  assert.ok(right > 0.6 * all, `${right} of ${all}`);
+});
+
+test('a bar the caller does not name is not read, and without a list nothing is', async () => {
+  let more = 0;
+  for (let n = 0; n < PROSE.length; n++) {
+    const { page, read, after } = await cut(ROMAN, n, 12, 16, -5, 4), count = lines => lines.reduce((n, L) => n + L.glyphs.length, 0);
+    more += count(after) - count(read.lines);
+    for (const only of [[], [{ x0: 500, x1: 540, y0: 0, y1: 9 }]]) assert.deepStrictEqual(Cuts.readCuts(page, read.lines, read.objects, { only }).lines, read.lines);
+    assert.throws(() => Cuts.readCuts(page, read.lines, read.objects), /only/);
+  }
+  assert.ok(more > 5, 'the bars hide nothing that can be read: the test shows nothing');
+});
+
+test('missedBars: a black rectangle, but no dash of a heading', () => {
+  const w = 200, h = 80, page = { w, h, gray: new Uint8Array(w * h).fill(255) }, black = (x0, x1, y0, y1) => { for (let y = y0; y < y1; y++) page.gray.fill(0, y * w + x0, y * w + x1); };
+  black(20, 48, 40, 44); black(100, 130, 38, 45);
+  const cells = Array.from({ length: 28 * 4 }, (_, k) => k), dash = { ch: '—', phx: 0, dx: 0, dy: -10, w: 28, h: 4, inkC: cells.map(k => k % 28), inkR: cells.map(k => k / 28 | 0), inkB: cells.map(() => 0) };
+  const set = { maxAsc: 30, maxDesc: 10, byPhy: new Map([[0, [dash]]]) }, line = { set, phy: 0, baseline: 50, glyphs: [{ ch: '—', pen: 20, adv: 30 }] }, at = (lines, objects) => Cuts.missedBars(page, lines, objects).map(o => [o.x0, o.x1, o.y0, o.y1]);
+  assert.deepStrictEqual(at([], []), [[20, 48, 40, 44], [100, 130, 38, 45]]);
+  assert.deepStrictEqual(at([line], []), [[100, 130, 38, 45]]);
+  assert.deepStrictEqual(at([line], [{ type: 'box', x0: 100, x1: 130, y0: 38, y1: 45 }]), []);
+  assert.deepStrictEqual(at([line], [{ type: 'box', x0: 100, x1: 130, y0: 38, y1: 41 }]), [[100, 130, 38, 45]], 'a box that ends too early');
+});

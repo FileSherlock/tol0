@@ -1,7 +1,7 @@
 // The parts of the benchmark for cut letters that need no page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ceiling, coverAt, interval, paint, paintedOnly, paletteOf, rngOf, score, under } from '../tools/cut-bench.mjs';
+import { ceiling, coverAt, interval, paint, paletteOf, rngOf, score, under } from '../tools/cut-bench.mjs';
 
 test('a painted bar has the edge bytes counted on the archive\'s own bars', () => {
   const rows = (up, down) => [[100 - up, 100 - Math.ceil(up)], [100 + down, 100 + Math.floor(down)]].map(([, y]) => under(255, coverAt({ x0: 0, x1: 9, y0: 100 - up, y1: 100 + down }, 4, y)));
@@ -27,11 +27,6 @@ test('a wrong letter counts as wrong wherever its pen is, and what is left at th
   assert.equal(score(t, [], reach).out[0].verdict, 'open');
   const both = score(t, [{ ch: 'r', pen: 100, adv: 5 }, { ch: 'l', pen: 105.25, adv: 4 }], reach);
   assert.equal(both.out[0].as, 'r'); assert.deepEqual(both.extra.map(g => g.ch), ['l']);
-});
-
-test('the solver gets no object of the document', () => {
-  const o = (x0, x1, y0, y1) => ({ x0, x1, y0, y1 }), bar = o(10.5, 40, 100, 119.4);
-  assert.deepEqual(paintedOnly([o(10, 40, 100, 120), o(10, 40, 300, 320)], [bar], [o(10, 40, 300, 320)]), [o(10, 40, 100, 120)]);
 });
 
 test('a ceiling asks for every open byte and for white paper', () => {
