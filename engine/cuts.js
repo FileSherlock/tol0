@@ -189,6 +189,7 @@
   // Pairs the kern tables of Times New Roman and Arial move closer, in all their versions
   const KERNED = new Set('1:1 A:TVWYvwy’ F:,.A L:TVWYy’ P:,.A R:TVWYy T:,-.:;AOaceiorsuwy V:,-.:;AOaeioruy W:,-.:;AOaeioruy Y:,-.:;AOaeiopquv f:’f r:,-.’gqdceo v:,.eao w:,.eao y:,.eao ‘:‘ ’:s’'.split(' ').flatMap(p => [...p.slice(2)].map(c => p[0] + c)));
   const plain = ch => ch.normalize('NFD')[0].replace("'", '’');
+  const ACCENTED = 'ACEINOUYaceinouy';  // letters that take an accent in the sets that have any
 
   /** How letters follow each other on this line: its spaces as measured, kerning only for pairs that have it */
   function spacingOf(L, recs, place, kern) {
@@ -519,7 +520,7 @@
     };
     const bare = nd => {
       let n = 0; const from = Math.max(X0, Math.min(nd.x0, Math.floor(nd.pen))), to = Math.min(X1, Math.max(nd.x1, Math.ceil(nd.end))), wide = Math.max(8, 1.5 * (to - from));
-      const known = all.filter(q => q === nd || Math.abs(q.pen - nd.pen) >= 0.6 * Math.min(q.r.adv, nd.r.adv));       // not what a rival at its place would explain
+      const known = [nd, ...all.filter(q => Math.abs(q.pen - nd.pen) >= 0.6 * Math.min(q.r.adv, nd.r.adv))];       // not what a rival at its place would explain
       for (let y = Math.max(0, Math.min(Y0, baseline - Math.ceil(0.95 * set.sizePx))); y < Math.min(H, Math.max(Y1, baseline + Math.ceil(0.3 * set.sizePx))); y++) for (let x = from; x < to; x++) {
         if (!loose(x, y) || known.some(q => inkAt(q, x, y) < 255)) continue;
         let a = x, b = x; while (a > X0 && loose(a - 1, y)) a--; while (b < X1 - 1 && loose(b + 1, y)) b++;
@@ -547,11 +548,20 @@
     if (o.trace) o.trace({ L, bar, A, C, nodes, rough, live: all, typed, need, state, own, X0, X1, Y0, Y1, softSeen: o.softSeen });
     const res = proven.map(nd => ({ nd, sure: true }));
     for (const nd of claims(typed ?? []).filter(strong)) if (!proven.some(q => Math.abs(q.pen - nd.pen) < 0.6 * Math.min(q.r.adv, nd.r.adv))) res.push({ nd, sure: false });
+    // Most sets have no accented letters, so no rival tells that an accent may lie under the
+    // bar. Three rows over the letter hold one, over an `i` those of its dot, a cedilla three below.
+    const barred = (x, y) => o.bars.some(({ shape: m }) => x >= m.X && y >= m.Y && x < m.X + m.w && y < m.Y + m.h && m.state[(y - m.Y) * m.w + x - m.X]);
+    const accents = new Set(recs.filter(r => r.ch.normalize('NFD').length > 1).map(r => plain(r.ch) + (r.src ?? ''))), tall = Math.max(2, Math.round(0.19 * set.sizePx));
+    const mayHide = ({ r, gx, gy }) => {
+      if (!ACCENTED.includes(r.ch) || accents.has(r.ch + (r.src ?? ''))) return false;
+      const mid = gx + Math.round((r.inkLeft + inkLast(r)) / 2), all = y => { for (let k = 0; k < tall; k++) for (let x = mid - 1; x <= mid + 1; x++) if (!barred(x, y + k)) return false; return true; };
+      const top = gy + r.inkR.reduce((a, b) => Math.min(a, b), 99); return all(r.ch === 'i' ? top : top - tall) || ('cC'.includes(r.ch) && all(gy + r.inkR.reduce((a, b) => Math.max(a, b), 0) + 1));
+    };
     const known = vouched(proven), knownTyped = vouched(res.map(q => q.nd)), enough = nd => nd.open + nd.soft >= 3 && bare(nd);
     // The reader names a letter by itself, on three open pixels. It needs what the others need.
     const between = L.glyphs.filter(g => !g.unproven && (!A || g.pen > A.g.pen) && (!C || g.pen < C.g.pen)), weak = [];
     { const cut = between.filter(g => g.clip != null).map(g => ({ g, r: recordOf(L, g) })).filter(({ r }) => r).map(({ g, r }) => ({ g, r, pen: g.pen, end: g.pen + g.adv, gx: Math.floor(g.pen) + r.dx, gy: baseline + r.dy, x0: Math.floor(g.pen) + r.dx + r.inkLeft, x1: Math.floor(g.pen) + r.dx + inkLast(r) + 1 }));
-      const others = res.map(q => q.nd).filter(nd => !cut.some(q => Math.abs(q.pen - nd.pen) < 0.5)), fine = vouched([...cut, ...others]); for (const q of cut) if (!fine.has(q) || !bare(q)) weak.push({ of: q.g, unproven: true }); }
+      const others = res.map(q => q.nd).filter(nd => !cut.some(q => Math.abs(q.pen - nd.pen) < 0.5)), fine = vouched([...cut, ...others]); for (const q of cut) if (!fine.has(q) || !bare(q)) weak.push({ of: q.g, unproven: true }); else if (mayHide(q)) weak.push({ of: q.g, unproven: true, accent: true }); }
     // A letter the reader is sure of can have a rival whose other part lies under the bar: `.` and `:`
     const contested = between.filter(g => !weak.some(q => q.of === g) && !proven.some(q => q.r.ch === g.ch && Math.abs(q.pen - g.pen) < 0.5)).map(g => {
       const at = all.filter(q => Math.abs(q.pen - g.pen) <= 0.5), also = at.filter(q => q.typed && q.hid && q.r.ch !== g.ch); if (!at.some(q => q.r.ch === g.ch) || !also.length) return null;
@@ -559,7 +569,7 @@
       return { of: g, unproven: true, also: q ? g.ch : chs.slice(0, 8).join(''), ...(q ? { ch: q.r.ch, pen: q.pen, adv: q.r.adv, clip: q.hid, visible: q.open, under: true } : {}) };
     }).filter(Boolean);
     return [...weak, ...contested].concat(res.filter(({ nd }) => nd.hid || nd.open + nd.soft).map(({ nd, sure }) => ({ ch: nd.r.ch, pen: nd.pen, adv: nd.r.adv, exact: nd.open, pending: nd.wait, ...(nd.r.src ? { src: nd.r.src } : {}), clip: nd.hid, visible: nd.open, under: true, rough,
-      ...(sure ? {} : { also: [...new Set(all.filter(q => Math.abs(q.pen - nd.pen) <= 0.5 && q.r.ch !== nd.r.ch).map(q => q.r.ch))].slice(0, 8).join('') }), unproven: !sure || !known.has(nd) || !enough(nd), ...(!sure && knownTyped.has(nd) && enough(nd) ? { accent: true } : {}), x0: nd.x0, x1: nd.x1 })));
+      ...(sure ? {} : { also: [...new Set(all.filter(q => Math.abs(q.pen - nd.pen) <= 0.5 && q.r.ch !== nd.r.ch).map(q => q.r.ch))].slice(0, 8).join('') }), unproven: !sure || !known.has(nd) || !enough(nd) || mayHide(nd), ...((!sure || mayHide(nd)) && knownTyped.has(nd) && enough(nd) ? { accent: true } : {}), x0: nd.x0, x1: nd.x1 })));
   }
 
   // Dark cells within the mask's margin of the bar are open page here.
@@ -575,8 +585,8 @@
     let changed = doubted.size > 0; got = got.filter(n => !n.of);
     for (const { x0, x1, rough, ...n } of got) {
       const own = glyphs.filter(g => clash(g, n));
-      // What every chain holds settles what the reader left in doubt.
-      if (own.length && !rough && !n.unproven && own.every(g => g.unproven)) { for (const g of own) glyphs.splice(glyphs.indexOf(g), 1); add.push(n); changed = true; continue; }
+      // What every chain holds settles what the reader left in doubt, but for a hidden accent.
+      if (own.length && !rough && (!n.unproven || n.accent) && own.every(g => g.unproven && (!n.unproven || g.ch === n.ch))) { for (const g of own) glyphs.splice(glyphs.indexOf(g), 1); add.push(n); changed = true; continue; }
       if (!own.length) { add.push(n); changed = true; continue; }
       if (rough || n.unproven || own.length > 1 || own[0].ch === n.ch) { for (const g of own) if (g.ch !== n.ch && !g.unproven && !n.unproven) { g.unproven = true; g.also = n.ch; changed = true; } continue; }
       if (!own[0].unproven) { glyphs.splice(glyphs.indexOf(own[0]), 1); add.push({ ...n, unproven: true, also: own[0].ch }); changed = true; }

@@ -168,7 +168,7 @@ export function score(letters, got, reach) {
   const over = (g, t) => Math.min(g.pen + g.adv, t.pen + t.adv) - Math.max(g.pen, t.pen) > 0.5 * Math.min(g.adv, t.adv);
   const take = (t, ok) => { let best = null; for (const g of left) if (ok(g) && (!best || off(g, t) < off(best, t))) best = g; if (best) left.delete(best); return best; };
   const hits = letters.map(t => take(t, g => g.ch === t.ch && off(g, t) <= 1));
-  letters.forEach((t, i) => { const g = hits[i] ?? take(t, g => off(g, t) <= 1 || over(g, t)); out.push({ verdict: !g ? 'open' : hits[i] ? 'right' : 'wrong', as: g && !hits[i] ? g.ch : undefined, doubt: !!g?.unproven, under: !!g?.under }); });
+  letters.forEach((t, i) => { const g = hits[i] ?? take(t, g => off(g, t) <= 1 || over(g, t)); out.push({ verdict: !g ? 'open' : hits[i] ? 'right' : 'wrong', as: g && !hits[i] ? g.ch : undefined, doubt: !!g?.unproven, under: !!g?.under, ...(g?.unproven && g.accent ? { accent: true } : {}) }); });
   return { out, extra: [...left].filter(g => g.pen + g.adv > reach[0] && g.pen < reach[1]) };
 }
 
@@ -265,8 +265,8 @@ export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, c
 export const BINS = [[0, 0], [1e-9, 0.05], [0.05, 0.1], [0.1, 0.2], [0.2, 0.3], [0.3, 0.4], [0.4, 0.5], [0.5, 0.65], [0.65, 0.8], [0.8, 1.01]];
 const pc = (n, of) => (of ? `${(100 * n / of).toFixed(1)}` : '–');
 export function table(rows, group) {
-  const out = ['| visible ink | letters | could be told, any character | keyboard characters | and its place known | read right | marked doubtful | wrong | wrong, marked | left open |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|'];
-  const line = (name, R) => { if (!R.length) return; const n = f => R.filter(f).length; out.push(`| ${name} | ${R.length} | ${pc(n(r => r.alone), R.length)} | ${pc(n(r => r.typed), R.length)} | ${pc(n(r => r.typedPlaced), R.length)} | ${pc(n(r => r.verdict === 'right' && !r.doubt), R.length)} | ${pc(n(r => r.verdict === 'right' && r.doubt), R.length)} | ${n(r => r.verdict === 'wrong' && !r.doubt)} | ${n(r => r.verdict === 'wrong' && r.doubt)} | ${pc(n(r => r.verdict === 'open'), R.length)} |`); };
+  const out = ['| visible ink | letters | could be told, any character | keyboard characters | and its place known | read right and sure | right, only an accent in doubt | right, marked doubtful | wrong | wrong, marked | left open |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'];
+  const line = (name, R) => { if (!R.length) return; const n = f => R.filter(f).length; out.push(`| ${name} | ${R.length} | ${pc(n(r => r.alone), R.length)} | ${pc(n(r => r.typed), R.length)} | ${pc(n(r => r.typedPlaced), R.length)} | ${pc(n(r => r.verdict === 'right' && !r.doubt), R.length)} | ${pc(n(r => r.verdict === 'right' && r.accent), R.length)} | ${pc(n(r => r.verdict === 'right' && r.doubt && !r.accent), R.length)} | ${n(r => r.verdict === 'wrong' && !r.doubt)} | ${n(r => r.verdict === 'wrong' && r.doubt)} | ${pc(n(r => r.verdict === 'open'), R.length)} |`); };
   for (const [a, b] of BINS) if (a === b) { line('none', rows.filter(r => !r.share && !r.softInk)); line('only through a soft edge', rows.filter(r => !r.share && r.softInk)); } else line( `${a < 0.01 ? 'up to' : Math.round(100 * a) + '–'}${a < 0.01 ? ' ' : ''}${Math.min(100, Math.round(100 * b))} %`, rows.filter(r => r.share >= a && r.share < b && r.share > 0));
   line('**some**', rows.filter(r => r.share > 0));
   return out.join('\n');
@@ -289,7 +289,7 @@ export function report(results, o) {
   for (const r of done) for (const l of r.letters) if (!l.beside && some(l)) { const k = r.boxes.find(b => b.y === l.y)?.line; line.set(k, (line.get(k) ?? 0) + 1); }
   const most = [...line.values()].sort((a, b) => b - a), n = most.reduce((a, b) => a + b, 0);
   out.push('Rates with 95 % intervals, drawn by page:', '',
-    `- Letters with some ink left open: right and sure ${interval(done, some, sure)}, right but marked ${interval(done, some, l => l.verdict === 'right' && l.doubt)}, left open ${interval(done, some, l => l.verdict === 'open')}.`,
+    `- Letters with some ink left open: right and sure ${interval(done, some, sure)}, right with only an accent in doubt ${interval(done, some, l => l.verdict === 'right' && !!l.accent)}, right but doubtful ${interval(done, some, l => l.verdict === 'right' && l.doubt && !l.accent)}, left open ${interval(done, some, l => l.verdict === 'open')}.`,
     ...o.kinds.filter(k => k !== 'tails').map(k => `- ${k}: right and sure ${interval(done, l => some(l) && l.kind === k, sure)}.`),
     ...(o.kinds.includes('tails') ? [`- Bars drawn as the archive's are (tails): right and sure ${interval(done, l => l.kind === 'tails', sure)} of all letters under them, ${interval(done, l => l.kind === 'tails' && shows(l), sure)} of those that show anything.`] : []),
     `- These letters stand on ${line.size} different lines of text. The ten commonest hold ${pc(most.slice(0, 10).reduce((a, b) => a + b, 0), n)} % of them.`, '', '## All bars', '', table(cut), '');
