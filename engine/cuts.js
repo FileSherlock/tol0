@@ -24,8 +24,8 @@
 //
 // The hidden text may be of a font the line has not. A sliver of it can look like
 // one letter of this font by chance. Between different fonts this took at most four
-// pixels that differ from their neighbours (tools/cut-twins.mjs). So letters that no
-// sure letter vouches for need five, alone or as a run, and are `unproven` below that.
+// pixels that differ from their neighbours (tools/cut-twins.mjs). So letters need five,
+// alone or as a run at their exact advances, and are `unproven` below that.
 // So is a letter with ink above or below that no letter explains: its accent, where the
 // font has none. `accent` marks a letter in doubt only for an accent that may be hidden.
 // No line gets a certificate here. See docs/LAWS.md §8.
@@ -45,7 +45,7 @@
   const MOST = 900, MOST_LINKS = 60000; // glyphs that fit and links of one bar, more is no answer
   const GAP = 6, SLACK = 3;            // open pixels: price of an odd gap, and how much worse a chain may be to count as a rival
   const NEAR = 0.32;                   // px: two pens on quarter pixels against the unrounded advance
-  const PROOF = 5, TELL = 3;           // independent pixels letters need that no sure letter vouches for, and what makes a byte different
+  const PROOF = 5, TELL = 3;           // independent pixels a letter or a run of them needs, and what makes a byte different
   const HIDDEN = 1, SOFT = 2, FOREIGN = 3, OPEN = 4, BAND = 5, WIDEST = 1200, STRIDE = WIDEST + 20;
   const SAME = Uint8Array.from({ length: 256 }, (_, v) => v);
   const under = (v, k) => (v * k) >> 8;
@@ -522,12 +522,12 @@
       }
       return true;
     };
-    // Letters that follow each other at their exact advance vouch for one another, and a
-    // sure letter beside them for all: a font does not change inside a word, but it can after a sign.
+    // Letters that follow each other at their exact advance vouch for one another. The sure
+    // letter beside them does not: a font can change after a sign, or inside a word.
     const vouched = list => {
-      const next = (a, b) => inWord(a.ch) === inWord(b.ch) && Math.abs(b.pen - a.end - law.kern(a.ch, b.ch)) <= NEAR, as = nd => ({ ch: nd.r.ch, pen: nd.pen, end: nd.end }), side = q => q && { ch: q.g.ch, pen: q.g.pen, end: q.g.pen + q.g.adv };
+      const next = (a, b) => inWord(a.ch) === inWord(b.ch) && Math.abs(b.pen - a.end - law.kern(a.ch, b.ch)) <= NEAR, as = nd => ({ ch: nd.r.ch, pen: nd.pen, end: nd.end });
       const runs = []; for (const nd of [...list].sort((a, b) => a.pen - b.pen)) if (runs.length && next(as(runs.at(-1).at(-1)), as(nd))) runs.at(-1).push(nd); else runs.push([nd]);
-      return new Set(runs.filter(run => (A && next(side(A), as(run[0]))) || (C && next(as(run.at(-1)), side(C))) || run.reduce((n, nd) => n + tells(nd), 0) >= PROOF).flat());
+      return new Set(runs.filter(run => run.reduce((n, nd) => n + tells(nd), 0) >= PROOF).flat());
     };
     let all = answer(() => true), rough = false; if (all === null) return no(nodes.length ? 'too many links' : 'no glyph fits');
     if (!all.length) {
