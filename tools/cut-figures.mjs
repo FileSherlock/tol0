@@ -8,37 +8,38 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import Engine from '../engine/ocr-engine.js';
 import Cuts from '../engine/cuts.js';
-import { BINS, paint, rngOf } from './cut-bench.mjs';
+import { paint } from './cut-bench.mjs';
 import { draw, freeSet } from './lookup/cases.mjs';
 
-const INK = '#191919', SOFT = '#666666', GRID = '#e6e6e6', NOW = '#257de0', WAS = '#f47230', FONT = 'font-family="system-ui, Segoe UI, Helvetica, Arial, sans-serif"';
+const INK = '#191919', SOFT = '#666666', GRID = '#e6e6e6', NOW = '#257de0', FONT = 'font-family="system-ui, Segoe UI, Helvetica, Arial, sans-serif"';
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const load = dir => readFileSync(join(dir, 'letters.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(r => r.bars);
-const cut = rs => rs.flatMap(r => r.letters.filter(l => !l.beside)), sure = l => l.verdict === 'right' && !l.doubt;
+const cut = rs => rs.flatMap(r => r.letters.filter(l => !l.beside));
 
-/** Rate and 95 % interval per bin. Pages are drawn again, not letters: those of one page are not independent. */
-function rates(pages, use, hit, draws = 1000) {
-  const rnd = rngOf('figure'), c = pages.map(r => { const S = r.letters.filter(l => !l.beside && use(l)); return [S.length, S.filter(hit).length]; }).filter(c => c[0]);
-  const rate = of => 100 * of.reduce((n, a) => n + a[1], 0) / of.reduce((n, a) => n + a[0], 0), all = Array.from({ length: draws }, () => rate(c.map(() => c[Math.floor(rnd() * c.length)]))).sort((a, b) => a - b);
-  return { n: c.reduce((n, a) => n + a[0], 0), rate: rate(c), lo: all[Math.floor(0.025 * draws)], hi: all[Math.floor(0.975 * draws)] };
-}
+const SURE = '#1d5fb0', MARKED = '#9cc3f2', OPEN = '#e9e9e9', WRONG = '#ec4647';
 
+/** Two panels, before and now: what becomes of the letters, by how much of their ink stays visible */
 export function shareChart(now, before) {
-  const W = 760, H = 430, L = 56, R = 212, T = 64, B = 62, x = v => L + (W - L - R) * v / 100, y = v => H - B - (H - T - B) * v / 100, out = [];
-  const bins = [0, 5, 10, 20, 30, 40, 50, 65, 80].map((a, i, all) => [a, all[i + 1] ?? 100]), of = ([a, b]) => l => l.share > 0 && 100 * l.share > a - 1e-9 && (100 * l.share < b || b === 100);
-  const mid = bins.map(([a, b]) => (a + b) / 2), line = (v, colour, dash) => `<polyline points="${v.map((r, i) => `${x(mid[i]).toFixed(1)},${y(r).toFixed(1)}`).join(' ')}" fill="none" stroke="${colour}" stroke-width="${dash ? 1.5 : 2}" stroke-linejoin="round" stroke-linecap="round"${dash ? ' stroke-dasharray="6 4"' : ''}/>`;
-  const N = bins.map(b => rates(now, of(b), sure)), P = bins.map(b => rates(before, of(b), sure)), C = bins.map(b => rates(now, of(b), l => l.typed));
-  out.push(`<text x="${L}" y="24" font-size="16" font-weight="600" fill="${INK}">Letters cut by a black bar: how many are read again</text><text x="${L}" y="44" font-size="13" fill="${SOFT}">Read right and named as sure, in % of the letters. ${N.reduce((n, r) => n + r.n, 0).toLocaleString('en')} letters on ${now.length} pages</text>`);
-  for (const v of [0, 25, 50, 75, 100]) out.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${GRID}"/><text x="${L - 8}" y="${y(v) + 4}" font-size="12" fill="${SOFT}" text-anchor="end">${v}</text>`);
-  for (const v of [0, 20, 40, 60, 80, 100]) out.push(`<text x="${x(v)}" y="${H - B + 20}" font-size="12" fill="${SOFT}" text-anchor="middle">${v} %</text>`);
-  out.push(`<text x="${(L + W - R) / 2}" y="${H - 16}" font-size="13" fill="${SOFT}" text-anchor="middle">Share of the letter's ink that stays visible</text>`);
-  out.push(line(C.map(r => r.rate), SOFT, true), line(P.map(r => r.rate), WAS), line(N.map(r => r.rate), NOW));
-  N.forEach((r, i) => out.push(`<line x1="${x(mid[i])}" x2="${x(mid[i])}" y1="${y(r.lo)}" y2="${y(r.hi)}" stroke="${NOW}" stroke-width="1"/>`));
-  for (const [v, c] of [[P, WAS], [N, NOW]]) v.forEach((r, i) => out.push(`<circle cx="${x(mid[i]).toFixed(1)}" cy="${y(r.rate).toFixed(1)}" r="4" fill="${c}" stroke="#ffffff" stroke-width="2"/>`));
-  const ends = [['Could be told apart', C.at(-1).rate, SOFT, 'keyboard characters'], ['Read now', N.at(-1).rate, NOW, `${N[0].rate.toFixed(0)} % at the left end`], ['Read before', P.at(-1).rate, WAS, `${P[0].rate.toFixed(0)} % at the left end`]].map(e => ({ e, at: y(e[1]) }));
-  ends.sort((a, b) => a.at - b.at).forEach((q, i, all) => { if (i) q.at = Math.max(q.at, all[i - 1].at + 36); });
-  for (const { e: [name, v, c, note], at } of ends) out.push(`<path d="M${x(mid.at(-1)) + 7} ${y(v)}L${W - R + 8} ${at}h10" fill="none" stroke="${GRID}"/><circle cx="${W - R + 24}" cy="${at}" r="4" fill="${c}"/><text x="${W - R + 34}" y="${at + 4}" font-size="13" fill="${INK}">${name}, ${v.toFixed(0)} %</text><text x="${W - R + 34}" y="${at + 19}" font-size="11" fill="${SOFT}">${note}</text>`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${FONT} role="img" aria-label="Share of cut letters read, by visible ink"><rect width="${W}" height="${H}" fill="#ffffff"/>${out.join('')}</svg>\n`;
+  const W = 880, H = 440, T = 112, B = 84, PW = 372, xs = [56, 480], y = v => H - B - (H - T - B) * v / 100, out = [];
+  const bins = [['edge', l => l.share === 0 && l.softInk > 0], ...[0, 5, 10, 20, 30, 40, 50, 65, 80].map((a, i, all) => { const b = all[i + 1] ?? 100; return [`${a}–${b}`, l => l.share > 0 && 100 * l.share >= a && (100 * l.share < b || b === 100)]; })];
+  const rows = [['right and sure', SURE, l => l.verdict === 'right' && !l.doubt], ['right, but marked as doubtful', MARKED, l => l.verdict === 'right' && l.doubt], ['left open', OPEN, l => l.verdict === 'open'], ['wrong', WRONG, l => l.verdict === 'wrong']];
+  const N = cut(now).filter(l => l.share > 0 || l.softInk > 0).length;
+  out.push(`<text x="${xs[0]}" y="26" font-size="17" font-weight="600" fill="${INK}">Letters cut by a black bar: what is read again</text><text x="${xs[0]}" y="46" font-size="13" fill="${SOFT}">${N.toLocaleString('en')} letters that still show something, on ${now.length} pages with painted bars. In % of the letters of each column.</text>`);
+  let k = xs[0]; for (const [name, colour] of rows) { out.push(`<rect x="${k}" y="60" width="11" height="11" rx="2" fill="${colour}"/><text x="${k + 17}" y="70" font-size="12.5" fill="${INK}">${name}</text>`); k += 38 + 6.6 * name.length; }
+  [['Before', before], ['Now', now]].forEach(([title, pages], p) => {
+    const X = xs[p], L = cut(pages), step = PW / bins.length, wide = 24;
+    out.push(`<text x="${X}" y="98" font-size="14" font-weight="600" fill="${INK}">${title}</text>`);
+    for (const v of [0, 25, 50, 75, 100]) out.push(`<line x1="${X}" x2="${X + PW}" y1="${y(v)}" y2="${y(v)}" stroke="${GRID}"/>`, p ? '' : `<text x="${X - 8}" y="${y(v) + 4}" font-size="12" fill="${SOFT}" text-anchor="end">${v}</text>`);
+    bins.forEach(([name, use], i) => {
+      const S = L.filter(use), x = X + step * i + (step - wide) / 2; let at = 0; if (!S.length) return;
+      for (const [, colour, is] of rows) { const v = 100 * S.filter(is).length / S.length; if (v) out.push(`<rect x="${x.toFixed(1)}" y="${(y(at + v) + (at ? 0 : 0)).toFixed(1)}" width="${wide}" height="${Math.max(0.8, y(at) - y(at + v) - (at + v < 99.9 ? 1.5 : 0)).toFixed(1)}" fill="${colour}"/>`); at += v; }
+      const good = 100 * S.filter(rows[0][2]).length / S.length; out.push(`<text x="${(x + wide / 2).toFixed(1)}" y="${(good > 9 ? y(good) + 15 : y(100 * S.filter(l => l.verdict === 'right').length / S.length) - 5).toFixed(1)}" font-size="11" fill="${good > 9 ? '#ffffff' : INK}" text-anchor="middle">${good.toFixed(0)}</text>`);
+      out.push(`<text x="${(x + wide / 2).toFixed(1)}" y="${H - B + 17}" font-size="11" fill="${SOFT}" text-anchor="middle">${name}</text>`);
+    });
+    out.push(`<text x="${X + PW / 2}" y="${H - B + 40}" font-size="12.5" fill="${SOFT}" text-anchor="middle">Share of the letter's ink that stays visible, in %</text>`);
+  });
+  out.push(`<text x="${xs[0]}" y="${H - 12}" font-size="11.5" fill="${SOFT}">Numbers in the columns: right and sure. “edge”: only the bar's half-transparent rim shows something of the letter.</text>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${FONT} role="img" aria-label="What becomes of cut letters by visible ink, before and now"><rect width="${W}" height="${H}" fill="#ffffff"/>${out.join('')}</svg>\n`;
 }
 
 const TEXT = 'The committee met again on Tuesday.';
