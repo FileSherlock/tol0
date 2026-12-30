@@ -15,14 +15,19 @@
 // a quarter pixel, as the letters beside it give it. A letter counts when no
 // other character of the font leaves the same open pixels. The second and third
 // column ask among the characters of a keyboard only: with its accent hidden
-// an `á` is an `a`.
+// an `á` is an `a`. All three assume the font is known, every open byte is exact
+// and one letter stands in the letter's place. Where a pixel may be a few levels
+// off, they are lower.
 //
 //   node tools/cut-bench.mjs --list pages.tsv --pdfs <folder> [--pages 120]
-//        [--seed 1] [--aside] [--kinds start,end] [--workers 12] [--out <dir>] [--truth <dir>]
+//        [--seed 1] [--aside] [--kinds start,end] [--workers 12] [--out <dir>] [--truth <dir>] [--used <file>]
+//
+// --used names the documents set aside that were read before (recto-eval's list).
 //
 // pages.tsv holds `file<TAB>page` lines. One document in eight is set aside by
 // its name (the rule of recto-eval/lib/holdout.mjs) and only read with --aside.
-// Bars that were in a document are never touched: a line near one is left out.
+// Bars that were in a document are never touched: a line near one is left out,
+// and the solver is given the painted bars only.
 // The report has counts only. letters.jsonl names single letters, no text.
 import { createHash } from 'node:crypto';
 import { fork } from 'node:child_process';
@@ -58,10 +63,14 @@ export function choosePages(list, { pages, seed, aside, used = new Set() }) {
 }
 
 // ── a bar ──
-/** the share of pixel (x, y) the bar covers, as mupdf's 8-bit coverage */
+/**
+ * The share of pixel (x, y) the bar covers, in 8 bits, cut off and not rounded: with
+ * `under` this gives the bytes counted on the archive's own bars (187 and 153 at 16 px,
+ * 27 and 27 at 13 px). MuPDF fills a rectangle by samples (LAWS §11), up to 23 levels off.
+ */
 export const coverAt = (r, x, y) => {
   const cx = Math.min(x + 1, r.x1) - Math.max(x, r.x0), cy = Math.min(y + 1, r.y1) - Math.max(y, r.y0);
-  return cx > 0 && cy > 0 ? Math.round(255 * cx * cy) : 0;
+  return cx > 0 && cy > 0 ? Math.floor(255 * cx * cy + 1e-6) : 0;
 };
 /** what is left of byte v under coverage a (LAWS §2 with black paint) */
 export const under = (v, a) => (v * (256 - a - (a >> 7))) >> 8;
@@ -79,9 +88,14 @@ export function paint(rec, r) {
       for (let k = 0; k < ch; k++) body[o + k] = best[k];
     }
 }
-export function paletteOf({ mode, w, h, body }, max = 256) {
-  const seen = new Set(), ch = mode === 1 ? 1 : 3;
-  for (let i = 0; i < w * h * ch; i += ch) { seen.add(ch === 1 ? body[i] : body[i] << 16 | body[i + 1] << 8 | body[i + 2]); if (seen.size > max) return null; }
+/** The page's colours, or null for more than `max`. Pixels fully under `bars` count as black: a colour only they have must not show. */
+export function paletteOf({ mode, w, h, body }, bars = [], max = 256) {
+  const seen = new Set(), ch = mode === 1 ? 1 : 3, black = new Uint8Array(w * h);
+  for (const r of bars) for (let y = Math.max(0, Math.floor(r.y0)); y < Math.min(h, Math.ceil(r.y1)); y++) for (let x = Math.max(0, Math.floor(r.x0)); x < Math.min(w, Math.ceil(r.x1)); x++) if (coverAt(r, x, y) >= 255) black[y * w + x] = 1;
+  if (black.includes(1)) seen.add(0);
+  for (let i = 0; i < w * h * ch; i += ch) {
+    if (black[i / ch]) continue;
+    seen.add(ch === 1 ? body[i] : body[i] << 16 | body[i + 1] << 8 | body[i + 2]); if (seen.size > max) return null; }
   return [...seen].map(c => (ch === 1 ? [c] : [c >> 16, c >> 8 & 255, c & 255]));
 }
 
@@ -144,17 +158,24 @@ export function ceiling(letter, recs, L, r, others) {
 }
 
 // ── scoring ──
-/** letters: the truth in the bar's reach. got: the reader's glyphs. → a verdict each and what was made up */
+/**
+ * letters: the truth of the bar's line. got: the reader's glyphs. → a verdict each, and what was made up.
+ * right: the same character within 1 px. wrong: another one there, or on top of more than half of the
+ * letter. extra: what is left and touches the bar's reach.
+ */
 export function score(letters, got, reach) {
-  const left = new Set(got), out = [];
-  const near = (t, ok) => { let best = null; for (const g of left) if (ok(g) && Math.abs(g.pen - t.pen) <= 1 && (!best || Math.abs(g.pen - t.pen) < Math.abs(best.pen - t.pen))) best = g; if (best) left.delete(best); return best; };
-  const hits = letters.map(t => near(t, g => g.ch === t.ch));
-  letters.forEach((t, i) => { const g = hits[i] ?? near(t, () => true); out.push({ verdict: !g ? 'open' : g.ch === t.ch ? 'right' : 'wrong', as: g && g.ch !== t.ch ? g.ch : undefined, doubt: !!g?.unproven, under: !!g?.under }); });
-  const extra = [...left].filter(g => g.pen + g.adv / 2 > reach[0] && g.pen + g.adv / 2 < reach[1]);
-  return { out, extra };
+  const left = new Set(got), out = [], off = (g, t) => Math.abs(g.pen - t.pen);
+  const over = (g, t) => Math.min(g.pen + g.adv, t.pen + t.adv) - Math.max(g.pen, t.pen) > 0.5 * Math.min(g.adv, t.adv);
+  const take = (t, ok) => { let best = null; for (const g of left) if (ok(g) && (!best || off(g, t) < off(best, t))) best = g; if (best) left.delete(best); return best; };
+  const hits = letters.map(t => take(t, g => g.ch === t.ch && off(g, t) <= 1));
+  letters.forEach((t, i) => { const g = hits[i] ?? take(t, g => off(g, t) <= 1 || over(g, t)); out.push({ verdict: !g ? 'open' : hits[i] ? 'right' : 'wrong', as: g && !hits[i] ? g.ch : undefined, doubt: !!g?.unproven, under: !!g?.under }); });
+  return { out, extra: [...left].filter(g => g.pen + g.adv > reach[0] && g.pen < reach[1]) };
 }
 
 // ── one page ──
+const touches = (o, r, m) => o.x0 < r.x1 + m && o.x1 > r.x0 - m && o.y0 < r.y1 + m && o.y1 > r.y0 - m;
+/** The objects the solver gets: those of painted bars. A bar of the document is never read, not even unscored. */
+export const paintedOnly = (objects, bars, own) => objects.filter(o => bars.some(b => touches(o, b, 1)) && !own.some(b => touches(o, b, 0)));
 async function worker() {
   const mupdf = await import('mupdf'), { openLibrary, sitePage, readSitePage } = await import('./site-read.mjs'), { pageRecord } = await import('./rasterize-mupdf.mjs');
   const library = openLibrary(), cutsOn = process.env.CUTS !== '0';
@@ -169,7 +190,7 @@ async function worker() {
 
 // The read of the untouched page is kept: every later run of the same page
 // starts from the same letters, whatever the engine does by then. The normal read
-// of the painted page is kept too, as long as the engine's files are the same.
+// of the painted page is kept too, by its own bytes and the engine's files.
 async function truthOf(job, rec, read, setOf) { return keptRead(join(job.truth, `${nameOf(job.file)}.p${job.page}.json`), () => read({ ...rec, body: Buffer.from(rec.body) }), setOf); }
 
 // The reader's answer without its rasters, which come back from the font sets.
@@ -209,14 +230,14 @@ export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, c
   }
   for (const l of lines) for (let k = 0; k < 4; k++) {
     const kind = job.kinds[Math.floor(rnd() * job.kinds.length)], bar = barFor(kind, l, rnd);
-    if (bar && !taken.some(t => t.bar.y1 > bar.y0 - 3 && t.bar.y0 < bar.y1 + 3)) { taken.push({ ...l, kind, bar }); break; }
+    if (bar && !base.objects.some(o => touches(o, bar, 0)) && !taken.some(t => t.bar.y1 > bar.y0 - 3 && t.bar.y0 < bar.y1 + 3)) { taken.push({ ...l, kind, bar }); break; }
   }
   if (!taken.length) return { job, letters: [], why: 'no line' };
-  const dark = { ...rec, body: Buffer.from(rec.body), palette: paletteOf(rec) };
+  const dark = { ...rec, body: Buffer.from(rec.body), palette: paletteOf(rec, taken.map(t => t.bar)) };
   for (const t of taken) paint(dark, t.bar);
-  const kept = await keptRead(join(job.truth, '..', 'painted', job.key, `${nameOf(job.file)}.p${job.page}.${createHash('sha256').update(JSON.stringify(taken.map(t => t.bar))).digest('hex').slice(0, 10)}.json`), () => read(dark), setOf);
+  const kept = await keptRead(join(job.truth, '..', 'painted', job.key, `${nameOf(job.file)}.p${job.page}.${createHash('sha256').update(dark.body).digest('hex').slice(0, 10)}.json`), () => read(dark), setOf);
   const page = sitePage(dark); page._det = Engine.detectObjects(page);
-  const after = cut(page, kept), rows = [];
+  const after = cut(page, { ...kept, objects: paintedOnly(kept.objects, taken.map(t => t.bar), base.objects) }), rows = [];
   let bars = 0; const made = [];
   for (const t of taken) {
     const r = t.bar, L = after.lines.filter(M => M.baseline != null && Math.abs(M.baseline - t.baseline) <= 1 && M.glyphs.length), got = L.flatMap(M => M.glyphs);
@@ -234,7 +255,7 @@ export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, c
     });
     rest.forEach((l, i) => { const o = out[hit.length + i]; if (o.verdict !== 'right') rows.push({ kind: t.kind, ch: l.ch, beside: true, near: l.x1 > r.x0 - 4 && l.x0 < r.x1 + 4, ...o, y: t.baseline, pen: l.pen }); });
   }
-  return { job, letters: rows, made, bars, ms: [Math.round(base.ms), Math.round(after.ms), Math.round(after.cutMs ?? 0)] };
+  return { job, letters: rows, made, bars, boxes: taken.map(t => ({ kind: t.kind, y: t.baseline, line: createHash('sha256').update(t.L.font + t.letters.map(l => l.ch).join('')).digest('hex').slice(0, 10), ...t.bar })), ms: [Math.round(base.ms), Math.round(after.ms), Math.round(after.cutMs ?? 0)] };
 }
 
 // ── the report ──
@@ -247,11 +268,28 @@ export function table(rows, group) {
   line('**some**', rows.filter(r => r.share > 0));
   return out.join('\n');
 }
+/** `hit` among `use`, in %, with the 95 % interval from drawing the pages again: letters of a page are not independent */
+export function interval(results, use, hit, draws = 2000) {
+  const c = results.map(r => { const S = r.letters.filter(l => !l.beside && use(l)); return [S.length, S.filter(hit).length]; }).filter(c => c[0]), rnd = rngOf('interval'), all = [];
+  if (!c.length) return '–';
+  const rate = of => { let n = 0, k = 0; for (const [a, b] of of) { n += a; k += b; } return 100 * k / n; };
+  for (let d = 0; d < draws; d++) all.push(rate(c.map(() => c[Math.floor(rnd() * c.length)])));
+  all.sort((a, b) => a - b);
+  return `${rate(c).toFixed(1)} % (${all[Math.floor(0.025 * draws)].toFixed(1)}–${all[Math.floor(0.975 * draws)].toFixed(1)})`;
+}
 export function report(results, o) {
   const done = results.filter(r => r.bars), rows = done.flatMap(r => r.letters), cut = rows.filter(r => !r.beside), beside = rows.filter(r => r.beside), made = done.flatMap(r => r.made);
   const out = [`# Letters under painted bars, seed ${o.seed}${o.aside ? ', documents set aside' : ''}`, '', `${done.length} pages, ${done.reduce((n, r) => n + r.bars, 0)} bars, ${cut.length} letters touched, ${cut.filter(r => r.share > 0).length} of them with some ink left open. ${results.filter(r => r.error).length} pages failed, ${results.filter(r => r.why).length} had no line to use.`,
     `Letters made up inside a bar: ${made.filter(m => !m.doubt).length}, and ${made.filter(m => m.doubt).length} marked doubtful. Letters beside a bar that got lost: ${beside.filter(b => b.verdict === 'open').length} (${beside.filter(b => b.verdict === 'open' && b.near).length} touching it), changed: ${beside.filter(b => b.verdict === 'wrong').length}.`,
-    `Reading time: ${(done.reduce((n, r) => n + r.ms[0], 0) / done.length).toFixed(0)} ms a page before, ${(done.reduce((n, r) => n + r.ms[1], 0) / done.length).toFixed(0)} ms with bars, ${(done.reduce((n, r) => n + r.ms[2], 0) / done.length).toFixed(0)} ms of it for cut letters.`, '', '## All bars', '', table(cut), ''];
+    `Reading time: ${(done.reduce((n, r) => n + r.ms[0], 0) / done.length).toFixed(0)} ms a page before, ${(done.reduce((n, r) => n + r.ms[1], 0) / done.length).toFixed(0)} ms with bars, ${(done.reduce((n, r) => n + r.ms[2], 0) / done.length).toFixed(0)} ms of it for cut letters.`, ''];
+  const some = l => l.share > 0, sure = l => l.verdict === 'right' && !l.doubt, shows = l => l.share > 0 || l.softInk > 0, line = new Map();
+  for (const r of done) for (const l of r.letters) if (!l.beside && some(l)) { const k = r.boxes.find(b => b.y === l.y)?.line; line.set(k, (line.get(k) ?? 0) + 1); }
+  const most = [...line.values()].sort((a, b) => b - a), n = most.reduce((a, b) => a + b, 0);
+  out.push('Rates with 95 % intervals, drawn by page:', '',
+    `- Letters with some ink left open: right and sure ${interval(done, some, sure)}, right but marked ${interval(done, some, l => l.verdict === 'right' && l.doubt)}, left open ${interval(done, some, l => l.verdict === 'open')}.`,
+    ...o.kinds.filter(k => k !== 'tails').map(k => `- ${k}: right and sure ${interval(done, l => some(l) && l.kind === k, sure)}.`),
+    ...(o.kinds.includes('tails') ? [`- Bars drawn as the archive's are (tails): right and sure ${interval(done, l => l.kind === 'tails', sure)} of all letters under them, ${interval(done, l => l.kind === 'tails' && shows(l), sure)} of those that show anything.`] : []),
+    `- These letters stand on ${line.size} different lines of text. The ten commonest hold ${pc(most.slice(0, 10).reduce((a, b) => a + b, 0), n)} % of them.`, '', '## All bars', '', table(cut), '');
   for (const k of o.kinds) out.push(`## ${k}`, '', table(cut.filter(r => r.kind === k)), '');
   return out.join('\n');
 }
@@ -261,10 +299,11 @@ async function main(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], next = () => argv[++i];
     if (a === '--list') o.list = resolve(next()); else if (a === '--pdfs') o.pdfs = resolve(next()); else if (a === '--pages') o.pages = +next(); else if (a === '--seed') o.seed = next();
-    else if (a === '--aside') o.aside = true; else if (a === '--kinds') o.kinds = next().split(','); else if (a === '--workers') o.workers = +next(); else if (a === '--truth') o.truth = resolve(next()); else if (a === '--out') o.out = resolve(next());
+    else if (a === '--aside') o.aside = true; else if (a === '--kinds') o.kinds = next().split(','); else if (a === '--workers') o.workers = +next(); else if (a === '--truth') o.truth = resolve(next()); else if (a === '--out') o.out = resolve(next()); else if (a === '--used') o.used = resolve(next());
     else throw new Error(`unknown argument ${a}`);
   }
   o.out ??= join(REPO, 'bulk-out', 'cut-bench', `${o.aside ? 'aside-' : ''}${o.seed}`);
+  if (!existsSync(o.used)) console.error(`no ${o.used}: name it with --used, or a seed draws other pages than elsewhere`);
   const used = new Set(existsSync(o.used) ? readFileSync(o.used, 'utf8').split(/\r?\n/).filter(l => l && l[0] !== '#') : []);
   const key = engineKey(), jobs = choosePages(readFileSync(o.list, 'utf8'), { ...o, used }).map((j, i) => ({ ...j, i, seed: o.seed, pdfs: o.pdfs, kinds: o.kinds, truth: o.truth, key })), results = [], t0 = Date.now(); let at = 0;
   await Promise.all(Array.from({ length: Math.min(o.workers, jobs.length) }, () => new Promise(res => {
