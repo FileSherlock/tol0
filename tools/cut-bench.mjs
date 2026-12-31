@@ -92,6 +92,7 @@ export function choosePages(list, { pages, seed, aside, used = new Set(), fonts,
  * 27 and 27 at 13 px). MuPDF fills a rectangle by samples (LAWS §11), up to 23 levels off.
  */
 export const coverAt = (r, x, y) => {
+  if (Array.isArray(r)) return r.reduce((a, q) => Math.max(a, coverAt(q, x, y)), 0);      // of several bars the most
   const cx = Math.min(x + 1, r.x1) - Math.max(x, r.x0), cy = Math.min(y + 1, r.y1) - Math.max(y, r.y0);
   if (!(cx > 0 && cy > 0)) return 0;
   let part = cx * cy;                                       // `corner`: a radius. `fade`: soft rows above and below

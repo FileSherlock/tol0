@@ -56,6 +56,7 @@
   const NEAR = 0.32;                   // px: two pens on quarter pixels against the unrounded advance
   const SLIP = 2, SLIPS = 0.1, LOOSE = 0.5; // gray levels a byte may be off in a near miss, the share of such bytes, and that on a page whose bytes are not exact
   const PROOF = 5, TELL = 3;           // independent pixels a letter or a run of them needs, and what makes a byte different
+  const SAMPLE = 1500;                 // ink pixels of sure letters that say whether the page's bytes are exact
   const HIDDEN = 1, SOFT = 2, FOREIGN = 3, OPEN = 4, BAND = 5, WIDEST = 1200, STRIDE = WIDEST + 20;
   const SAME = Uint8Array.from({ length: 256 }, (_, v) => v);
   const under = (v, k, c) => (v * k + c * (256 - k)) >> 8;      // what is left of byte v under a bar of gray c
@@ -355,6 +356,24 @@
   };
   const inkLast = g => g._last ??= g.inkC.reduce((a, c) => Math.max(a, c), 0);
 
+  /** Is a byte a little off somewhere in the sure letters? Then the page has noise, or was saved again with fewer shades. */
+  function isWorn(page, lines, quant) {
+    const ACC = Engine.acceptor(page, quant); let seen = 0;
+    for (const L of lines) {
+      if (!L.set || L.baseline == null) continue;
+      const own = L.glyphs.filter(g => !g.unproven && g.clip == null).map(g => ({ g, r: recordOf(L, g) })).filter(q => q.r).map(({ g, r }) => { const gx = Math.floor(g.pen) + r.dx; return { r, gx, x0: gx + r.inkLeft, x1: gx + inkLast(r) + 1 }; }).sort((a, b) => a.x0 - b.x0);
+      for (let n = 0; n < own.length && seen < SAMPLE; n++) {
+        const { r, gx } = own[n], from = own[n - 1]?.x1 ?? 0, to = own[n + 1]?.x0 ?? page.w;       // ink of two letters may meet beyond
+        for (let k = 0; k < r.inkC.length; k++) {
+          const x = gx + r.inkC[k], p = (L.baseline + r.dy + r.inkR[k]) * page.w + x; if (x < from || x >= to) continue;
+          seen++; if (!ACC.ok(p, r.inkB[k], 0) && ACC.ok(p, r.inkB[k], quant ? 40 : 2)) return true;
+        }
+      }
+      if (seen >= SAMPLE) return false;
+    }
+    return seen < SAMPLE / 5;
+  }
+
   /**
    * readCuts(page, lines, objects, { only, quant, kern }) → { lines, added, bars }.
    * `quant` is the page's gray map; left out, it is made if a line was read by one.
@@ -383,7 +402,7 @@
     page = inPens(page, lines, bars);
     lines = findLost(page, lines, objects, bars, quant); const out = lines.slice();
     // Are the page's bytes exact? Not if lines were read at a tolerance only, or many stay open far from every bar.
-    const far = lines.filter(L => L.set && L.baseline != null && ![...bars, ...others].some(b => b.y0 < L.baseline + 4 && b.y1 > L.baseline - L.set.sizePx)), loose = lines.some(L => L.set && L.tol) || 3 * far.filter(L => !L.clean).length > far.length;
+    const far = lines.filter(L => L.set && L.baseline != null && ![...bars, ...others].some(b => b.y0 < L.baseline + 4 && b.y1 > L.baseline - L.set.sizePx)), loose = lines.some(L => L.set && L.tol) || 3 * far.filter(L => !L.clean).length > far.length, worn = loose || isWorn(page, lines, quant);
     // A line under or through the text that runs on past the bar is no letter's ink. Every cell of it is dark.
     const bared = (x, y) => ![...bars, ...others].some(({ shape: m }) => x >= m.X && y >= m.Y && x < m.X + m.w && y < m.Y + m.h && m.state[(y - m.Y) * m.w + x - m.X]);
     const rules = objects.filter(o => { if (o.type !== 'rule' || o.y1 - o.y0 > 3) return false; let n = 0; for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) if (bared(x, y)) { if (page.gray[y * page.w + x] > 250) return false; n++; } return n >= 8 * (o.y1 - o.y0); });
@@ -394,7 +413,7 @@
       for (const bar of bars) {
         const L = out[n], s = L.set.sizePx;
         if (bar.y1 <= L.baseline - 0.75 * s || bar.y0 >= L.baseline + 0.25 * s) continue;
-        const ask = to => solve(page, out, L, to, { bars: [...bars.map(b => (b === bar ? to : b)), ...others], rules, quant, softSeen, dark, loose, fonts, kern: opts.kern, trace: opts.trace });
+        const ask = to => solve(page, out, L, to, { bars: [...bars.map(b => (b === bar ? to : b)), ...others], rules, quant, softSeen, dark, loose, worn, fonts, kern: opts.kern, trace: opts.trace });
         let got = ask(bar);
         // Black that was taken for a letter's stem and that no letter explains is a step of the bar.
         if (bar.stub && (!got || got.rough)) { bar.step ??= shapeOf(page, { ...bar, stub: false, step: null }, 8, true); const again = ask(bar.step); if (again && !again.rough) got = again; }
@@ -612,16 +631,16 @@
       const N = nodes.filter(q => use(q) && q.open + q.soft >= 3); if (!N.length || N.length > 160) return null;
       const links = [], into = N.map(() => []), outOf = N.map(() => []);
       for (let a = 0; a < N.length; a++) for (let b = a + 1; b < N.length; b++) {
-        const p = N[a], q = N[b]; if (q.pen <= p.pen + 0.5 || q.pen < p.end - Math.max(2.6, law.closest) || q.pen > p.end + 40) continue;
+        const p = N[a], q = N[b]; if (q.pen <= p.pen + 0.5 || q.pen < p.end - Math.max(2.6, law.closest)) continue;
         links.push([a, b, follows(p.end, q.pen) ? 0 : GAP]); into[b].push(links.length - 1); outOf[a].push(links.length - 1);
       }
       const opens = N.map(q => (!A || follows(A.g.pen + A.g.adv, q.pen) ? 0 : GAP) + inkIn(colsFrom, q.x0));
-      const ends = N.map(q => (!C || follows(q.end, C.g.pen) ? 0 : GAP) + inkIn(q.x1, colsTo));
-      const memo = new Map(), cost = (p, l) => { const key = (p + 1) * MOST_LINKS + l; let v = memo.get(key); if (v === undefined) { const [a, b, c] = links[l]; memo.set(key, v = c + missing(N[a].x0, N[b].x0, [p < 0 ? null : N[p], N[a], N[b]])); } return v; };
-      const tail = (p, a) => missing(N[a].x0, N[a].x1, [p < 0 ? null : N[p], N[a]]) + ends[a];
+      // What stays unexplained from the first column of `a` to column x, after `p`: past the last column of both it is all open ink
+      const memo = new Map(), upTo = (p, a, x) => { const m = Math.max(N[a].x1, p < 0 ? 0 : N[p].x1), e = Math.min(x, m), key = ((p + 1) * (N.length + 1) + a) * 4096 + Math.max(0, e - X0); let v = memo.get(key); if (v === undefined) memo.set(key, v = missing(N[a].x0, e, [p < 0 ? null : N[p], N[a]])); return v + inkIn(m, x); };
+      const cost = (p, l) => links[l][2] + upTo(p, links[l][0], N[links[l][1]].x0), tail = (p, a) => upTo(p, a, colsTo) + (!C || follows(N[a].end, C.g.pen) ? 0 : GAP);
       const order = links.map((_, i) => i).sort((i, j) => links[i][1] - links[j][1] || links[i][0] - links[j][0]), fw = new Float64Array(links.length).fill(Infinity), bw = new Float64Array(links.length).fill(Infinity);
-      for (const l of order) { const [a] = links[l]; fw[l] = opens[a] + cost(-1, l); for (const i of into[a]) fw[l] = Math.min(fw[l], fw[i] + cost(links[i][0], l)); }
-      for (const l of order.slice().reverse()) { const [a, b] = links[l]; bw[l] = tail(a, b); for (const j of outOf[b]) bw[l] = Math.min(bw[l], bw[j] + cost(a, j)); }
+      for (const l of order) { const [a] = links[l]; fw[l] = opens[a] + cost(-1, l); for (const i of into[a]) if (fw[i] < fw[l]) fw[l] = Math.min(fw[l], fw[i] + cost(links[i][0], l)); }
+      for (const l of order.slice().reverse()) { const [a, b] = links[l]; bw[l] = tail(a, b); for (const j of outOf[b]) if (bw[j] < bw[l]) bw[l] = Math.min(bw[l], bw[j] + cost(a, j)); }
       const own = N.map((_, a) => opens[a] + tail(-1, a)); let least = Math.min(...own); for (let l = 0; l < links.length; l++) least = Math.min(least, fw[l] + bw[l]);
       if (least > 0.5 * any) return null;
       const live = new Set(N.filter((_, a) => own[a] <= least + SLACK)); for (let l = 0; l < links.length; l++) if (fw[l] + bw[l] <= least + SLACK) { live.add(N[links[l][0]]); live.add(N[links[l][1]]); }
@@ -723,8 +742,9 @@
       const top = gy + r.inkR.reduce((a, b) => Math.min(a, b), 99); return all(r.ch === 'i' ? top : top - tall) || ('cC'.includes(r.ch) && all(gy + r.inkR.reduce((a, b) => Math.max(a, b), 0) + 1));
     };
     // Without a chain the distances prove nothing: letter-spaced, the top of a `J` is that of an `I`
-    // further right. Another character that has all of a letter's open ink puts it in doubt.
-    const twin = nd => rough && nodes.some(q => {
+    // further right. Another character that has all of a letter's open ink puts it in doubt. So it
+    // does where bytes can be off: the chain that is right may be missing for another letter.
+    const twin = nd => (rough || o.worn) && nodes.some(q => {
       if (!q.typed || q.r.ch === nd.r.ch || Math.abs(q.pen - nd.pen) > 0.75 * set.sizePx) return false;
       for (let k = 0; k < nd.r.inkC.length; k++) { const x = nd.gx + nd.r.inkC[k], y = nd.gy + nd.r.inkR[k]; if (need[at(x, y)] && inkAt(q, x, y) === 255) return false; }
       return true;
@@ -745,7 +765,7 @@
     // its neighbours it gives every open byte of its own columns and of those beside them. But then
     // no neighbour vouches for it (enough).
     const whole = nd => { const by = all.filter(q => q !== nd && q.x1 > nd.x0 - 2 && q.x0 < nd.x1 + 2 && Math.abs(q.pen - nd.pen) >= 0.6 * Math.min(q.r.adv, nd.r.adv)), left = [null, ...by.filter(q => q.pen < nd.pen)], right = [null, ...by.filter(q => q.pen > nd.pen)]; return left.some(p => right.some(q => given(nd.x0 - 1, nd.x1 + 1, [p, nd, q]))); };
-    const much = nd => nd.open + nd.soft >= 8 && !nd.wait, strong = nd => !rough || much(nd) || (whole(nd) && (nd.open + nd.soft >= 4 || tells(nd) >= 2)), proven = claims(all).filter(strong), only = nd => nd.typed || proven.includes(nd);
+    const much = nd => nd.open + nd.soft >= 8 && !nd.wait, strong = nd => !rough || much(nd) || (whole(nd) && (nd.open + nd.soft >= 6 || tells(nd) >= 3)), proven = claims(all).filter(strong), only = nd => nd.typed || proven.includes(nd);
     const typed = !nodes.some(nd => !nd.typed) ? all : rough ? leastOff(only) : answer(only);
     if (o.trace) o.trace({ L, bar, A, C, nodes, rough, live: all, typed, need, state, own, X0, X1, Y0, Y1, softSeen: o.softSeen });
     const res = proven.map(nd => ({ nd, sure: true }));
