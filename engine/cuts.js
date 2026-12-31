@@ -18,15 +18,16 @@
 // The chains err on the side of too many, so a doubt costs a letter and does not
 // make one up. What leaves no pixel outside the bar is never named.
 // A letter with a rival no keyboard has (`á` for `a` with the accent hidden) is
-// named and marked `unproven`, as is one with fewer than three open pixels.
+// named and marked `unproven`.
 // A letter the reader is sure of is marked `unproven` where a rival's other part can
 // lie under the bar, where no chain holds it, and where there is no answer and its own
 // pixels are too few.
 //
 // The hidden text may be of a font the line has not. A sliver of it can look like
-// one letter of this font by chance. Between different fonts this took at most four
-// pixels that differ from their neighbours (tools/cut-twins.mjs). So letters need five,
-// alone or as a run at their exact advances, and are `unproven` below that.
+// one letter of this font by chance. In most fonts such a sliver shows at most four pixels
+// that differ from their neighbours, in some up to eight (tools/cut-twins.mjs). So letters
+// need one more than that (cut-proof.js), each by itself: a font can change inside a word.
+// They are `unproven` below it.
 // So is a letter with ink above or below that no letter explains: its accent, where the
 // font has none. `accent` marks a letter in doubt only for an accent that may be hidden.
 // No line gets a certificate here. See docs/LAWS.md §8.
@@ -34,17 +35,19 @@
 // Not every page is black ink with a black bar. A bar has its own gray (toneOf), one or
 // more soft rows, or rounded corners. One that no reader finds, white on white, is taken
 // where the caller names it (namedBar). Coloured and gray ink is read by its pen near a bar
-// too (inPens). A line read at a tolerance is compared at it. Where the page's bytes are
-// known to be off somewhere, a letter is in doubt if another nearly fits (nearly).
+// too (inPens). A line read at a tolerance is compared at it. On a page with a palette, or
+// read at a tolerance, a letter is in doubt if another nearly fits (nearly). Where a byte of
+// the page is off, it is in doubt if another has all of its open ink (twin).
 //
-// Two things come first. missedBars finds black rectangles that have no box, and
-// letters read out of their black are dropped. findLost finds the lines that the
+// Three things come first. missedBars finds black rectangles that have no box. Letters
+// read out of a bar's own black are dropped (buried). findLost finds the lines that the
 // reader lost as a whole because a bar cuts the letters it looks at first.
 (function (root) {
   'use strict';
 
   const node = typeof module !== 'undefined' && module.exports;
   const Engine = node ? require('./ocr-engine.js') : root.OCREngine;
+  const { proofOf } = node ? require('./cut-proof.js') : root.OCRCutProof;
 
   const STEM = 0.85;                   // of the type size: a shorter edge can lie under one stroke of a letter from end to end
   const DARK = 20;                     // a soft edge below this byte is too dark to show ink
@@ -55,12 +58,12 @@
   const GAP = 6, SLACK = 3;            // open pixels: price of an odd gap, and how much worse a chain may be to count as a rival
   const NEAR = 0.32;                   // px: two pens on quarter pixels against the unrounded advance
   const SLIP = 2, SLIPS = 0.1, LOOSE = 0.5; // gray levels a byte may be off in a near miss, the share of such bytes, and that on a page whose bytes are not exact
-  const PROOF = 5, TELL = 3;           // independent pixels a letter or a run of them needs, and what makes a byte different
+  const TELL = 3;                      // what makes a byte different from its neighbour (proofOf: how many such pixels a letter needs)
   const SAMPLE = 1500;                 // ink pixels of sure letters that say whether the page's bytes are exact
   const HIDDEN = 1, SOFT = 2, FOREIGN = 3, OPEN = 4, BAND = 5, WIDEST = 1200, STRIDE = WIDEST + 20;
   const SAME = Uint8Array.from({ length: 256 }, (_, v) => v);
   const under = (v, k, c) => (v * k + c * (256 - k)) >> 8;      // what is left of byte v under a bar of gray c
-  const typedChar = ch => ch >= ' ' && ch <= '~', inWord = ch => /[\p{L}\p{N}]/u.test(ch);
+  const typedChar = ch => ch >= ' ' && ch <= '~';
 
   /** Objects that touch and are drawn as bars, as one: { parts, x0, x1, y0, y1 } */
   function barsOf(objects) {
@@ -86,8 +89,8 @@
     const { gray, w: W, h: H } = page, out = []; let open = [];
     for (let y = 0; y <= H; y++) {
       const next = [];
-      for (let x = 0; y < H && x < W; x++) if (gray[y * W + x] <= 8) {
-        const a = x; while (x < W && gray[y * W + x] <= 8) x++;
+      for (let x = 0; y < H && x < W; x++) if (gray[y * W + x] <= BLACK) {
+        const a = x; while (x < W && gray[y * W + x] <= BLACK) x++;
         if (x - a < WIDE) continue;
         const up = open.find(o => Math.min(o.x1, x) - Math.max(o.x0, a) >= 0.9 * Math.max(x - a, o.x1 - o.x0));
         if (up) { up.on = true; next.push({ x0: Math.max(up.x0, a), x1: Math.min(up.x1, x), y0: up.y0 }); } else next.push({ x0: a, x1: x, y0: y });
@@ -95,7 +98,7 @@
       for (const { on, ...o } of open) if (!on && y - o.y0 >= 3 && y - o.y0 <= 24 && !objects.some(b => b.type === 'box' && b.x0 - 1 <= o.x0 && b.x1 + 1 >= o.x1 && b.y0 - 1 <= o.y0 && b.y1 + 1 >= y)) out.push({ type: 'box', ...o, y1: y });
       open = next;
     }
-    const inked = o => lines.reduce((n, L) => n + (L.set && L.baseline != null && L.baseline - L.set.maxAsc < o.y1 && L.baseline + L.set.maxDesc > o.y0 ? L.glyphs.reduce((m, g) => { const r = !g.unproven && g.pen < o.x1 + 8 && g.pen + g.adv > o.x0 - 8 ? recordOf(L, g) : null; return m + (r ? hiddenOf([o], r, g.pen, L.baseline, 0, 16) : 0); }, 0) : 0), 0);
+    const inked = o => lines.reduce((n, L) => n + (L.set && L.baseline != null && L.baseline - L.set.maxAsc < o.y1 && L.baseline + L.set.maxDesc > o.y0 ? L.glyphs.reduce((m, g) => { const r = !g.unproven && g.pen < o.x1 + 8 && g.pen + g.adv > o.x0 - 8 ? recordOf(L, g) : null; return m + (r ? hiddenOf([o], r, g.pen, L.baseline, 16) : 0); }, 0) : 0), 0);
     return out.filter(o => inked(o) < 0.9 * (o.x1 - o.x0) * (o.y1 - o.y0));
   }
 
@@ -196,7 +199,7 @@
    * White leaves no edge to see, so there the box itself tells what is covered.
    */
   function namedBar(page, b) {
-    const { w: W, h: H } = page, gray = grayOf(page), o = { type: 'box', x0: Math.max(0, Math.floor(b.x0)), x1: Math.min(W, Math.ceil(b.x1)), y0: Math.max(0, Math.floor(b.y0)), y1: Math.min(H, Math.ceil(b.y1)) };
+    const { w: W, h: H } = page, gray = grayOf(page), o = { type: b.type, x0: Math.max(0, Math.floor(b.x0)), x1: Math.min(W, Math.ceil(b.x1)), y0: Math.max(0, Math.floor(b.y0)), y1: Math.min(H, Math.ceil(b.y1)) };
     if (o.x1 - o.x0 < 4 || o.y1 - o.y0 < 3) return null;
     const core = { ...o, x0: o.x0 + 1, x1: o.x1 - 1, y0: o.y0 + 1, y1: o.y1 - 1 }, tone = toneOf(page, [core]); let same = 0;
     for (let y = core.y0; y < core.y1; y++) for (let x = core.x0; x < core.x1; x++) if (Math.abs(gray[y * W + x] - tone) <= BLACK) same++;
@@ -276,7 +279,7 @@
   }
 
   /** The bar's cells in a window. On a page that shows no edges, and in linear sets, a soft cell tells nothing. */
-  function cellsOf(page, bar, others, X0, X1, Y0, Y1, softSeen) {
+  function cellsOf(bar, others, X0, X1, Y0, Y1, softSeen) {
     const w = X1 - X0, state = new Uint8Array(w * (Y1 - Y0)), own = new Uint8Array(state.length);
     for (const b of [...others, bar]) {
       const m = b.shape;
@@ -288,16 +291,10 @@
     return { state, own, w };
   }
 
-  /** Does the bar touch the letter, or come within `rim` px of it? */
+  /** Does the bar or its edge cover a pixel of the letter, or come within `rim` px of one? The reader does not always say so. */
   const touched = ({ shape: m }, r, pen, baseline, rim) => {
     const gx = Math.floor(pen) + r.dx - m.X, gy = baseline + r.dy - m.Y; if (gx > m.w || gx + r.w < 0 || gy > m.h || gy + r.h < 0) return false;
     for (let k = 0; k < r.inkC.length; k++) for (let q = Math.max(0, gy + r.inkR[k] - rim); q <= Math.min(m.h - 1, gy + r.inkR[k] + rim); q++) for (let c = Math.max(0, gx + r.inkC[k] - rim); c <= Math.min(m.w - 1, gx + r.inkC[k] + rim); c++) if (m.state[q * m.w + c]) return true;
-    return false;
-  };
-  /** Does the bar or its edge cover a pixel of the letter? The reader does not always say so. */
-  const covers = ({ shape: m }, r, pen, baseline) => {
-    const gx = Math.floor(pen) + r.dx - m.X, gy = baseline + r.dy - m.Y;
-    for (let k = 0; k < r.inkC.length; k++) { const c = gx + r.inkC[k], q = gy + r.inkR[k]; if (c >= 0 && q >= 0 && c < m.w && q < m.h && m.state[q * m.w + c]) return true; }
     return false;
   };
   /**
@@ -319,10 +316,10 @@
     let page = book.get(L.phy); if (!page) { book.set(L.phy, page = new Map()); for (const r of L.set.byPhy.get(L.phy) ?? []) { const k = key(r.ch, r.phx); if (page.has(k)) page.get(k).push(r); else page.set(k, [r]); } }
     return page.get(key(g.ch, g.pen - Math.floor(g.pen)))?.find(r => !g.src || !r.src || r.src === g.src) ?? null;
   };
-  /** How many pixels of a glyph (those no lighter than `most`) lie under these bars, or within `rim` px of one */
-  const hiddenOf = (parts, r, pen, baseline, rim = 0, most = 255) => {
+  /** How many pixels of a glyph (those no lighter than `most`) lie under these bars */
+  const hiddenOf = (parts, r, pen, baseline, most = 255) => {
     const gx = Math.floor(pen) + r.dx, gy = baseline + r.dy; let n = 0;
-    for (let k = 0; k < r.inkC.length; k++) { const x = gx + r.inkC[k], y = gy + r.inkR[k]; if (r.inkB[k] <= most && parts.some(p => x >= p.x0 - rim && x < p.x1 + rim && y >= p.y0 - rim && y < p.y1 + rim)) n++; }
+    for (let k = 0; k < r.inkC.length; k++) { const x = gx + r.inkC[k], y = gy + r.inkR[k]; if (r.inkB[k] <= most && parts.some(p => x >= p.x0 && x < p.x1 && y >= p.y0 && y < p.y1)) n++; }
     return n;
   };
   /** A line without the glyphs that `drop` names. A □ stands for each until it is read again. */
@@ -356,7 +353,7 @@
   };
   const inkLast = g => g._last ??= g.inkC.reduce((a, c) => Math.max(a, c), 0);
 
-  /** Is a byte a little off somewhere in the sure letters? Then the page has noise, or was saved again with fewer shades. */
+  /** Is a byte a little off somewhere in the sure letters? Then the page has noise, or was saved again with fewer shades. Too few letters to tell count as yes. */
   function isWorn(page, lines, quant) {
     const ACC = Engine.acceptor(page, quant); let seen = 0;
     for (const L of lines) {
@@ -375,37 +372,40 @@
   }
 
   /**
-   * readCuts(page, lines, objects, { only, quant, kern }) → { lines, added, bars }.
-   * `quant` is the page's gray map; left out, it is made if a line was read by one.
+   * readCuts(page, lines, objects, { only, trace }) → { lines, added, bars }.
    * `only` lists the bars to read at, as { x0, x1, y0, y1 }: the caller must name
    * them, and no other bar of the page is read. Lines keep their objects, those with
    * new letters are copies. Added glyphs carry `under: true`, `clip` (hidden pixels)
    * and `visible` (open ones), like the reader's own. `also` lists what else fits an
-   * unproven one.
+   * unproven one. `bars` counts the questions, one for each line at each bar. The tools
+   * give `trace`, a function that is told what came of each.
+   * Lines and bars are asked in the order given, and what one names counts for the next: in
+   * another order other letters can be in doubt.
    */
   function readCuts(page, lines, objects, opts = {}) {
     const { only } = opts; if (!Array.isArray(only)) throw new Error('readCuts: name the bars to read at in `only`');
+    printed.delete(page.rgb ?? page.shown);                                           // painted on since the last call?
     const named = o => only.some(b => o.x0 < b.x1 + 1 && o.x1 > b.x0 - 1 && o.y0 < b.y1 + 1 && o.y1 > b.y0 - 1);
     const typed = bar => { const near = lines.filter(L => L.set && L.baseline != null && L.baseline - L.set.sizePx < bar.y1 && L.baseline + 0.3 * L.set.sizePx > bar.y0); return near.length ? { ...bar, type: Math.max(...near.map(L => L.set.sizePx)) } : bar; };      // the size of the text beside it
     const missed = missedBars(page, lines, objects), shaped = list => { const one = new Map(); for (const b of barsOf(list)) { const bar = shapeOf(page, typed(b)); one.set([bar.x0, bar.x1, bar.y0, bar.y1].join(), bar); } return [...one.values()]; };      // a bar found in pieces is one
     const bars = shaped([...objects, ...missed].filter(named)); let added = 0, asked = 0;
     // A bar the caller names is one even where no object was found for it, as for a short or a white one.
     const over = (q, b) => Math.max(0, Math.min(q.x1, b.x1) - Math.max(q.x0, b.x0)) * Math.max(0, Math.min(q.y1, b.y1) - Math.max(q.y0, b.y0));
-    for (const b of only) if (bars.reduce((n, q) => n + over(q, b), 0) < 0.5 * (b.x1 - b.x0) * (b.y1 - b.y0)) { const own = namedBar(page, typed(b)); if (own) bars.push(own); }
+    for (const b of only) if (bars.reduce((n, q) => n + over(q, b), 0) < 0.5 * over({ x0: 0, x1: page.w, y0: 0, y1: page.h }, b)) { const own = namedBar(page, typed(b)); if (own) bars.push(own); }
     if (!bars.length) return { lines, added, bars: 0 };
     const others = shaped([...objects, ...missed].filter(o => !named(o)));             // not read, but their black is no letter's ink
     const has = new Uint8Array(256); for (let i = 0; i < page.gray.length; i++) has[page.gray[i]] = 1;
-    const levels = has.reduce((a, b) => a + b, 0), quant = opts.quant ?? (lines.some(L => L.quant) ? graysOf(page, [...bars, ...others]) : null), softSeen = quant || levels >= 200;
+    const levels = has.reduce((a, b) => a + b, 0), quant = lines.some(L => L.quant) ? graysOf(page, [...bars, ...others]) : null, softSeen = quant || levels >= 200;
     // How dark a cell of a bar's edge may be with no ink there: the palette step can move it to the next gray
     const grays = quant ? [...new Set(quant)].sort((a, b) => a - b) : [], dark = Int16Array.from({ length: 256 }, (_, v) => Math.min(v - 3, grays.findLast(q => q < v) ?? 255));
     lines = lines.map(L => (L.set && L.baseline != null ? without(L, (r, g) => bars.some(b => buried(page, b, r, g, L.baseline, dark, quant ? quant.indexOf(255) : 254))) : L));      // read out of a bar's own black
-    page = inPens(page, lines, bars);
+    for (const b of bars) if (b.stub) b.step = shapeOf(page, { ...b }, 8, true);      // before inPens, which changes the shapes it is given
+    page = inPens(page, lines, bars.flatMap(b => (b.step ? [b, b.step] : [b])));
     lines = findLost(page, lines, objects, bars, quant); const out = lines.slice();
     // Are the page's bytes exact? Not if lines were read at a tolerance only, or many stay open far from every bar.
     const far = lines.filter(L => L.set && L.baseline != null && ![...bars, ...others].some(b => b.y0 < L.baseline + 4 && b.y1 > L.baseline - L.set.sizePx)), loose = lines.some(L => L.set && L.tol) || 3 * far.filter(L => !L.clean).length > far.length, worn = loose || isWorn(page, lines, quant);
     // A line under or through the text that runs on past the bar is no letter's ink. Every cell of it is dark.
-    const bared = (x, y) => ![...bars, ...others].some(({ shape: m }) => x >= m.X && y >= m.Y && x < m.X + m.w && y < m.Y + m.h && m.state[(y - m.Y) * m.w + x - m.X]);
-    const rules = objects.filter(o => { if (o.type !== 'rule' || o.y1 - o.y0 > 3) return false; let n = 0; for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) if (bared(x, y)) { if (page.gray[y * page.w + x] > 250) return false; n++; } return n >= 8 * (o.y1 - o.y0); });
+    const rules = objects.filter(o => { if (o.type !== 'rule' || o.y1 - o.y0 > 3) return false; let n = 0; for (let y = o.y0; y < o.y1; y++) for (let x = o.x0; x < o.x1; x++) if (!barred([...bars, ...others], x, y)) { if (page.gray[y * page.w + x] > 250) return false; n++; } return n >= 8 * (o.y1 - o.y0); });
     // Fonts of lines that are read without a doubt. A bar may hide a word in bold.
     const fonts = new Set(lines.filter(L => L.set && L.clean).flatMap(L => L.glyphs.map(g => g.src ?? L.font)));
     for (let n = 0; n < lines.length; n++) {
@@ -413,10 +413,10 @@
       for (const bar of bars) {
         const L = out[n], s = L.set.sizePx;
         if (bar.y1 <= L.baseline - 0.75 * s || bar.y0 >= L.baseline + 0.25 * s) continue;
-        const ask = to => solve(page, out, L, to, { bars: [...bars.map(b => (b === bar ? to : b)), ...others], rules, quant, softSeen, dark, loose, worn, fonts, kern: opts.kern, trace: opts.trace });
+        const ask = to => solve(page, out, L, to, { bars: [...bars.map(b => (b === bar ? to : b)), ...others], rules, quant, softSeen, dark, loose, worn, fonts, trace: opts.trace });
         let got = ask(bar);
         // Black that was taken for a letter's stem and that no letter explains is a step of the bar.
-        if (bar.stub && (!got || got.rough)) { bar.step ??= shapeOf(page, { ...bar, stub: false, step: null }, 8, true); const again = ask(bar.step); if (again && !again.rough) got = again; }
+        if (bar.step && (!got || got.rough)) { const again = ask(bar.step); if (again && !again.rough) got = again; }
         asked++;
         const next = merge(L, bar.blank ? doubtedAt(L, bar, got ?? []) : got ?? []);
         if (next !== L) { added += next.glyphs.filter(g => g.under).length - L.glyphs.filter(g => g.under).length; out[n] = next; }
@@ -443,7 +443,7 @@
   function findLost(page, lines, objects, bars, quant) {
     const sure = lines.filter(L => L.set && L.clean), rows = lines.filter(L => !L.set && L.fails.length && bars.some(b => b.y0 < L.bot && b.y1 > L.top));
     if (!sure.length || !rows.length) return lines;
-    const { gray, w: W, h: H } = page, mask = page._det.mask, taken = new Uint8Array(W * H), out = lines.slice();
+    const { gray, w: W, h: H } = page, { mask } = page._det ?? Engine.detectObjects(page), taken = new Uint8Array(W * H), out = lines.slice();
     const take = L => { for (const g of L.glyphs) { const r = recordOf(L, g); if (r) for (let k = 0; k < r.inkC.length; k++) { const x = Math.floor(g.pen) + r.dx + r.inkC[k], y = L.baseline + r.dy + r.inkR[k]; if (x >= 0 && x < W && y >= 0 && y < H) taken[y * W + x] = 1; } } };
     for (const L of lines) if (L.set && L.baseline != null) take(L);
     // Pooled fonts first, and the phases the certified lines have
@@ -454,7 +454,7 @@
     const ys = [...new Set(lines.filter(L => L.set && L.baseline != null).map(L => L.baseline))].sort((a, b) => a - b), pitch = new Map(); ys.forEach((y, i) => { if (i) pitch.set(y - ys[i - 1], (pitch.get(y - ys[i - 1]) ?? 0) + 1); });
     const inStep = yb => { const a = ys.findLast(y => y < yb), b = ys.find(y => y > yb); return pitch.get(yb - a) >= 2 || pitch.get(b - yb) >= 2; };
     for (const row of rows) {
-      const { top, bot } = row, near = bars.filter(b => b.y0 < bot && b.y1 > top), ink = new Uint8Array(W);
+      const { top, bot } = row, near = bars.filter(b => b.y0 < bot && b.y1 > top).sort((a, b) => a.x0 - b.x0), ink = new Uint8Array(W);
       for (let y = top; y < bot; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (gray[i] < 255 && !mask[i] && !taken[i]) ink[x] = 1; }
       const x0 = ink.indexOf(1), x1 = ink.lastIndexOf(1) + 1; if (x0 < 0) continue;
       // What the bars leave free, from blank column to blank column if there is one
@@ -498,8 +498,8 @@
     // `h` for an `i`. A letter with such ink in its columns, or darker than its own, is no sure one.
     const inked = new Map(), beside = g => g.pen + g.adv > bar.x0 - s && g.pen < bar.x1 + s, s = set.sizePx, mask = page._det?.mask;
     for (const M of lines) if (M.set && M.baseline != null && Math.abs(M.baseline - baseline) < 3 * s) for (const g of M.glyphs) if (g.pen > bar.x0 - 3 * s && g.pen < bar.x1 + 2 * s) { const r = recordOf(M, g); if (r) for (let k = 0; k < r.inkC.length; k++) { const p = (M.baseline + r.dy + r.inkR[k]) * W + Math.floor(g.pen) + r.dx + r.inkC[k]; inked.set(p, (inked.get(p) ?? 0) + 1); } }
-    const seen = (x, y) => !(mask?.[y * W + x] && !near(bar, x, y)) && !o.bars.some(({ shape: m }) => x >= m.X && y >= m.Y && x < m.X + m.w && y < m.Y + m.h && m.state[(y - m.Y) * m.w + x - m.X]);
-    const open = (x, y) => { const p = y * W + x; return !ACC.ok(p, 255, 0) && !inked.has(p) && seen(x, y); };
+    const seen = (x, y) => !(mask?.[y * W + x] && !near(bar, x, y)) && !barred(o.bars, x, y);
+    const open = (x, y) => { const p = y * W + x; return x >= 0 && x < W && !ACC.ok(p, 255, 0) && !inked.has(p) && seen(x, y); };
     const half = ({ g, r }) => {
       if (!beside(g)) return false; const gx = Math.floor(g.pen) + r.dx, x0 = gx + r.inkLeft, x1 = gx + inkLast(r); let n = 0;
       for (let k = 0; k < r.inkC.length; k++) { const x = gx + r.inkC[k], y = baseline + r.dy + r.inkR[k], p = y * W + x; if (inked.get(p) === 1 && !ACC.ok(p, r.inkB[k], Math.max(1, L.tol || 0)) && seen(x, y) && ++n >= 2) return true; }
@@ -513,9 +513,9 @@
     if (!A && !C) { sure = sureAt(0); A = before(sure); C = after(sure); }         // a letter that only touches the bar, if there is no other
     const end = q => Math.floor(q.g.pen) + q.r.dx + inkLast(q.r) + 1, start = q => Math.floor(q.g.pen) + q.r.dx + q.r.inkLeft;
     const from = A ? A.g.pen + A.g.adv - Math.max(2.5, 0.129 * set.sizePx + 0.25) : Math.max(0, bar.x0 - REACH), to = C ? C.g.pen : Math.min(W, bar.x1 + REACH);
-    if (to - from > WIDEST) return no('too wide');
+    if (to - from > WIDEST) { no('too wide'); return doubtedAt(L, bar, []); }
     const X0 = Math.max(0, Math.floor(from) - 6), X1 = Math.min(W, Math.ceil(to) + 8);
-    const { state, own, w } = cellsOf(page, bar, o.bars.filter(b => b !== bar), X0, X1, Y0, Y1, o.softSeen && !set.linear);
+    const { state, own, w } = cellsOf(bar, o.bars.filter(b => b !== bar), X0, X1, Y0, Y1, o.softSeen && !set.linear);
     const at = (x, y) => (y - Y0) * w + x - X0;
     // Ink of the letters on both sides, of other lines and of other bars proves nothing here.
     const beyond = new Set(), foreign = (r, pen, base) => { const gx = Math.floor(pen) + r.dx, gy = base + r.dy; if (gx >= X1 || gx + r.w <= X0) return; for (let k = 0; k < r.inkC.length; k++) { const x = gx + r.inkC[k], y = gy + r.inkR[k]; if (y < Y0 || y >= Y1) beyond.add(y * W + x); else if (x >= X0 && x < X1 && state[at(x, y)] !== HIDDEN) state[at(x, y)] = FOREIGN; } };
@@ -576,7 +576,7 @@
           if (s !== FOREIGN) { if ((s === BAND ? v : share[v]) <= most[j]) open++; else wait++; }
         }
         if (n < size || !(open + soft) || wait > Math.max(2, 0.35 * (open + soft + wait))) continue;
-        nodes.push({ r, pen, pi, gx, gy, open, soft, wait, hid, x0: gx + r.inkLeft, x1: gx + inkLast(r) + 1, end: pen + r.adv, typed: typedChar(r.ch) });
+        nodes.push({ r, pen, gx, gy, open, soft, wait, hid, x0: gx + r.inkLeft, x1: gx + inkLast(r) + 1, end: pen + r.adv, typed: typedChar(r.ch) });
         if (nodes.length > MOST) break fill;
       }
     }
@@ -656,7 +656,7 @@
         for (const nd of list) got.set(nd, (got.get(nd) ?? 0) + 1);
       }
       // one node a place: the one with the most open pixels of its own
-      const best = []; for (const [nd, n] of [...got].sort((a, b) => b[1] - a[1] || (b[0].open + b[0].soft) - (a[0].open + a[0].soft))) if (!best.some(q => Math.abs(q.pen - nd.pen) < 0.6 * Math.min(q.r.adv, nd.r.adv))) best.push(nd);
+      const best = []; for (const [nd] of [...got].sort((a, b) => b[1] - a[1] || (b[0].open + b[0].soft) - (a[0].open + a[0].soft))) if (!best.some(q => Math.abs(q.pen - nd.pen) < 0.6 * Math.min(q.r.adv, nd.r.adv))) best.push(nd);
       return best;
     };
     // The hidden text may be of a font this line has not. A few pixels of it can look like
@@ -681,9 +681,9 @@
       const p = y * W + x; return !exactly(p, 255) && !mask?.[p] && !beyond.has(p) && !o.bars.some(q => x >= q.x0 - 2 && x <= q.x1 + 1 && y >= q.y0 - 2 && y <= q.y1 + 1);
     };
     const bare = nd => {
-      let n = 0; const from = Math.max(X0, Math.min(nd.x0, Math.floor(nd.pen))), to = Math.min(X1, Math.max(nd.x1, Math.ceil(nd.end))), wide = Math.max(8, 1.5 * (to - from));
+      let n = 0; const from = Math.max(X0, Math.min(nd.x0, Math.floor(nd.pen))), to = Math.min(X1, Math.max(nd.x1, Math.ceil(nd.end))), wide = Math.max(8, 1.5 * (to - from)), top = nd.gy + nd.r.inkR.reduce((a, b) => Math.min(a, b), 99), foot = nd.gy + nd.r.inkR.reduce((a, b) => Math.max(a, b), 0), tall = Math.round(0.19 * set.sizePx) + 1;      // a mark over an `h` or under a `y` stands farther out than a line's letters reach
       const known = [nd, ...all.filter(q => Math.abs(q.pen - nd.pen) >= 0.6 * Math.min(q.r.adv, nd.r.adv))];       // not what a rival at its place would explain
-      for (let y = Math.max(0, Math.min(Y0, baseline - Math.ceil(0.95 * set.sizePx))); y < Math.min(H, Math.max(Y1, baseline + Math.ceil(0.3 * set.sizePx))); y++) for (let x = from; x < to; x++) {
+      for (let y = Math.max(0, Math.min(Y0, baseline - Math.ceil(0.95 * set.sizePx), top - tall)); y < Math.min(H, Math.max(Y1, baseline + Math.ceil(0.3 * set.sizePx), foot + tall + 1)); y++) for (let x = from; x < to; x++) {
         if (!loose(x, y) || known.some(q => inkAt(q, x, y) < 255)) continue;
         let a = x, b = x; while (a > X0 && loose(a - 1, y)) a--; while (b < X1 - 1 && loose(b + 1, y)) b++;
         if (b - a + 1 < wide && ++n >= 2) return false;
@@ -696,17 +696,12 @@
       for (let k = 0; k < r.inkC.length; k++) if (round(nd.gx + r.inkC[k], nd.gy + r.inkR[k], (x, y) => odd(x, y) && round(x, y, odd))) return true;
       return false;
     };
-    // Letters that follow each other at their exact advance vouch for one another. The sure
-    // letter beside them does not: a font can change after a sign, or inside a word.
-    const vouched = list => {
-      const next = (a, b) => inWord(a.ch) === inWord(b.ch) && Math.abs(b.pen - a.end - (o.kern?.get?.(a.ch + b.ch) ?? 0)) <= NEAR, as = nd => ({ ch: nd.r.ch, pen: nd.pen, end: nd.end });
-      const runs = []; for (const nd of [...list].sort((a, b) => a.pen - b.pen)) if (runs.length && next(as(runs.at(-1).at(-1)), as(nd))) runs.at(-1).push(nd); else runs.push([nd]);
-      return new Set(runs.filter(run => run.reduce((n, nd) => n + tells(nd), 0) >= PROOF).flat());
-    };
+    // No neighbour vouches for a letter: a font can change after a sign, or inside a word.
+    const shown = nd => tells(nd) >= proofOf(nd.r.src ?? set.name);
     // A byte can be off by a level, by the palette step or a page saved again. Then the right
     // letter does not fit, and a wrong one may be all that is left. So ask for each letter
-    // whether another one fits as much ink, but for a few bytes that are nearly right. Where the
-    // page has shown no such byte the question is idle.
+    // whether another one fits as much ink, but for a few bytes that are nearly right. On a
+    // page without a palette whose lines are read byte for byte the question is idle.
     const steps = qu ? [...new Set(qu)].sort((a, b) => a - b) : null, nexts = new Map(), next = v => { let r = nexts.get(v); if (!r) { const k = steps.indexOf(qu[v]); nexts.set(v, r = [steps[Math.max(0, k - 1)], steps[Math.min(steps.length - 1, k + 1)]]); } return r; };
     // 0: nearly right, 1: darker than the glyph, 9: too light for it
     const slipOf = (i, p, v) => {
@@ -734,11 +729,10 @@
     };
     // Most sets have no accented letters, so no rival tells that an accent may lie under the
     // bar. Three rows over the letter hold one, over an `i` those of its dot, a cedilla three below.
-    const barred = (x, y) => o.bars.some(({ shape: m }) => x >= m.X && y >= m.Y && x < m.X + m.w && y < m.Y + m.h && m.state[(y - m.Y) * m.w + x - m.X]);
     const accents = new Set(recs.filter(r => r.ch.normalize('NFD').length > 1).map(r => plain(r.ch) + (r.src ?? ''))), tall = Math.max(2, Math.round(0.19 * set.sizePx));
     const mayHide = ({ r, gx, gy }) => {
       if (!ACCENTED.includes(r.ch) || accents.has(r.ch + (r.src ?? ''))) return false;
-      const mid = gx + Math.round((r.inkLeft + inkLast(r)) / 2), hid = (y, x0) => { for (let k = 0; k < tall; k++) for (let x = x0; x < x0 + 3; x++) if (!barred(x, y + k)) return false; return true; }, all = y => hid(y, mid - 1) || hid(y, mid - 2);      // a grave accent stands left of the middle
+      const mid = gx + Math.round((r.inkLeft + inkLast(r)) / 2), hid = (y, x0) => { for (let k = 0; k < tall; k++) for (let x = x0; x < x0 + 3; x++) if (!barred(o.bars, x, y + k)) return false; return true; }, all = y => hid(y, mid - 1) || hid(y, mid - 2);      // a grave accent stands left of the middle
       const top = gy + r.inkR.reduce((a, b) => Math.min(a, b), 99); return all(r.ch === 'i' ? top : top - tall) || ('cC'.includes(r.ch) && all(gy + r.inkR.reduce((a, b) => Math.max(a, b), 0) + 1));
     };
     // Without a chain the distances prove nothing: letter-spaced, the top of a `J` is that of an `I`
@@ -749,10 +743,10 @@
       for (let k = 0; k < nd.r.inkC.length; k++) { const x = nd.gx + nd.r.inkC[k], y = nd.gy + nd.r.inkR[k]; if (need[at(x, y)] && inkAt(q, x, y) === 255) return false; }
       return true;
     });
-    // The reader names a letter by itself, on three open pixels. It needs what the others need.
-    const between = L.glyphs.filter(g => !g.unproven && (!A || g.pen > A.g.pen) && (!C || g.pen < C.g.pen)), cut = between.map(g => ({ g, r: recordOf(L, g) })).filter(({ g, r }) => r && (g.clip != null || covers(bar, r, g.pen, baseline))).map(({ g, r }) => ({ g, r, pen: g.pen, end: g.pen + g.adv, gx: Math.floor(g.pen) + r.dx, gy: baseline + r.dy, x0: Math.floor(g.pen) + r.dx + r.inkLeft, x1: Math.floor(g.pen) + r.dx + inkLast(r) + 1 }));
-    const weakOf = others => { const fine = vouched([...cut, ...others]); return halves.filter(({ g }) => between.includes(g)).map(({ g }) => ({ of: g, unproven: true })).concat(cut.map(q => { const also = fine.has(q) && bare(q) && !twin(q) ? nearly(q) : null; return also === null || also ? { of: q.g, unproven: true, ...(also ? { also } : {}) } : mayHide(q) ? { of: q.g, unproven: true, accent: true } : null; }).filter(Boolean)); };
-    const alone = why => { no(why); all = cut; rough = true; return Object.assign(weakOf([]), { rough: true }); };              // no answer: the reader's letters are judged by themselves
+    // The reader names a letter by itself, on three open pixels. It needs what the others need. One outside the stretch is another bar's.
+    const between = L.glyphs.filter(g => !g.unproven && (A ? g.pen > A.g.pen : g.pen + g.adv > lo) && (C ? g.pen < C.g.pen : g.pen < hi)), cut = between.map(g => ({ g, r: recordOf(L, g) })).filter(({ g, r }) => r && (g.clip != null || touched(bar, r, g.pen, baseline, 0))).map(({ g, r }) => ({ g, r, pen: g.pen, end: g.pen + g.adv, gx: Math.floor(g.pen) + r.dx, gy: baseline + r.dy, x0: Math.floor(g.pen) + r.dx + r.inkLeft, x1: Math.floor(g.pen) + r.dx + inkLast(r) + 1 }));
+    const weakOf = () => halves.filter(({ g }) => between.includes(g)).map(({ g }) => ({ of: g, unproven: true })).concat(cut.map(q => { const also = shown(q) && bare(q) && !twin(q) ? nearly(q) : null; return also === null || also ? { of: q.g, unproven: true, ...(also ? { also } : {}) } : mayHide(q) ? { of: q.g, unproven: true, accent: true } : null; }).filter(Boolean));
+    const alone = why => { no(why); all = cut; rough = true; return Object.assign(weakOf(), { rough: true }); };              // no answer: the reader's letters are judged by themselves
     let all = nodes.length > MOST ? null : answer(() => true), rough = false; if (all === null) return alone(nodes.length > MOST ? 'too many glyphs fit' : nodes.length ? 'too many links' : 'no glyph fits');
     if (!all.length) {
       // Ink no fitting glyph reaches belongs to something else. Above and below the letters that is another line.
@@ -762,8 +756,7 @@
     }
     if (!all.length) { if (!A && !C) return alone('no sure letter'); rough = true; all = leastOff(() => true); if (!all) return alone('no chain'); }
     // Something on the stretch is not as it should be. A letter counts if that is elsewhere: with
-    // its neighbours it gives every open byte of its own columns and of those beside them. But then
-    // no neighbour vouches for it (enough).
+    // its neighbours it gives every open byte of its own columns and of those beside them.
     const whole = nd => { const by = all.filter(q => q !== nd && q.x1 > nd.x0 - 2 && q.x0 < nd.x1 + 2 && Math.abs(q.pen - nd.pen) >= 0.6 * Math.min(q.r.adv, nd.r.adv)), left = [null, ...by.filter(q => q.pen < nd.pen)], right = [null, ...by.filter(q => q.pen > nd.pen)]; return left.some(p => right.some(q => given(nd.x0 - 1, nd.x1 + 1, [p, nd, q]))); };
     const much = nd => nd.open + nd.soft >= 8 && !nd.wait, strong = nd => !rough || much(nd) || (whole(nd) && (nd.open + nd.soft >= 6 || tells(nd) >= 3)), proven = claims(all).filter(strong), only = nd => nd.typed || proven.includes(nd);
     const typed = !nodes.some(nd => !nd.typed) ? all : rough ? leastOff(only) : answer(only);
@@ -771,8 +764,8 @@
       off: (i, x, y, gb) => { const p = y * W + x; return state[i] === SOFT ? gray[p] > span(own[i], gb)[1] : !fitsOpen(p, gb) && !ACC.darker(p, gb, tol); } });
     const res = proven.map(nd => ({ nd, sure: true }));
     for (const nd of claims(typed ?? []).filter(strong)) if (!proven.some(q => Math.abs(q.pen - nd.pen) < 0.6 * Math.min(q.r.adv, nd.r.adv))) res.push({ nd, sure: false });
-    const known = vouched(proven), knownTyped = vouched(res.map(q => q.nd)), enough = nd => nd.open + nd.soft >= 3 && bare(nd) && !torn(nd) && (!rough || much(nd) || tells(nd) >= PROOF);
-    const weak = weakOf(res.map(q => q.nd).filter(nd => !cut.some(q => Math.abs(q.pen - nd.pen) < 0.5)));
+    const enough = nd => shown(nd) && bare(nd) && !torn(nd);
+    const weak = weakOf();
     // A letter the reader is sure of can have a rival whose other part lies under the bar: `.` and `:`
     const contested = between.filter(g => !weak.some(q => q.of === g) && !proven.some(q => q.r.ch === g.ch && Math.abs(q.pen - g.pen) < 0.5)).map(g => {
       const at = all.filter(q => Math.abs(q.pen - g.pen) <= 0.5), also = at.filter(q => q.typed && (q.hid || g.clip) && q.r.ch !== g.ch);
@@ -782,12 +775,14 @@
       const chs = [...new Set(also.map(q => q.r.ch))], q = !typedChar(g.ch) && chs.length === 1 ? also[0] : null;      // of `î` and `i` the one a keyboard has
       return { of: g, unproven: true, also: q ? g.ch : chs.slice(0, 8).join(''), ...(q ? { ch: q.r.ch, pen: q.pen, adv: q.r.adv, clip: q.hid, visible: q.open, under: true } : {}) };
     }).filter(Boolean);
-    for (const q of res) if (q.sure && known.has(q.nd) && enough(q.nd)) q.near = nearly(q.nd);
-    const news = [...weak, ...contested].concat(res.filter(({ nd }) => nd.hid || nd.open + nd.soft).map(({ nd, sure, near }) => ({ ch: nd.r.ch, pen: nd.pen, adv: nd.r.adv, exact: nd.open, pending: nd.wait, ...(nd.r.src ? { src: nd.r.src } : {}), clip: nd.hid, visible: nd.open, under: true, rough,
-      ...(near ? { also: near } : sure ? {} : { also: [...new Set(all.filter(q => Math.abs(q.pen - nd.pen) <= 0.5 && q.r.ch !== nd.r.ch).map(q => q.r.ch))].slice(0, 8).join('') }), unproven: !sure || !known.has(nd) || !enough(nd) || !!near || mayHide(nd) || twin(nd), ...((!sure || mayHide(nd)) && !near && !twin(nd) && knownTyped.has(nd) && enough(nd) ? { accent: true } : {}), x0: nd.x0, x1: nd.x1 })));
+    for (const q of res) if (q.sure && enough(q.nd)) q.near = nearly(q.nd);
+    const news = [...weak, ...contested].concat(res.map(({ nd, sure, near }) => ({ ch: nd.r.ch, pen: nd.pen, adv: nd.r.adv, exact: nd.open, pending: nd.wait, ...(nd.r.src ? { src: nd.r.src } : {}), clip: nd.hid, visible: nd.open, under: true, rough,
+      ...(near ? { also: near } : sure ? {} : { also: [...new Set(all.filter(q => Math.abs(q.pen - nd.pen) <= 0.5 && q.r.ch !== nd.r.ch).map(q => q.r.ch))].slice(0, 8).join('') }), unproven: !sure || !enough(nd) || !!near || mayHide(nd) || twin(nd), ...((!sure || mayHide(nd)) && !near && !twin(nd) && enough(nd) ? { accent: true } : {}), x0: nd.x0, x1: nd.x1 })));
     return Object.assign(news, { rough });
   }
 
+  /** Does one of the bars or its edge cover the cell? */
+  const barred = (bars, x, y) => bars.some(({ shape: m }) => x >= m.X && y >= m.Y && x < m.X + m.w && y < m.Y + m.h && m.state[(y - m.Y) * m.w + x - m.X]);
   // Dark cells within the mask's margin of the bar are open page here.
   const near = (bar, x, y) => x >= bar.x0 - 8 && x < bar.x1 + 8 && y >= bar.y0 - 8 && y < bar.y1 + 8;
 

@@ -95,7 +95,7 @@ async function worker() {
       const page = sitePage(rec); page._det = Engine.detectObjects(page); let kept;
       if (job.given) kept = { objects: page._det.objects, lines: givenLines(lines, taken) };
       else kept = await keptRead(join(job.cache, job.key, `${job.set}.${createHash('sha256').update(rec.body).digest('hex').slice(0, 12)}.json`), async () => { const t = performance.now(), r = await readSitePage(sitePage(rec), library, { sampleMs: 4000 }); return { ...r, ms: performance.now() - t }; }, n => library.setOf(n));
-      const t0 = performance.now(), after = Cuts.readCuts(page, kept.lines, kept.objects, { only: taken.map(t => t.bar), quant: kept.lines.some(L => L.quant) ? page.rgbQuant ?? null : null });
+      const t0 = performance.now(), after = Cuts.readCuts(page, kept.lines, kept.objects, { only: taken.map(t => t.bar) });
       const boxes = taken.map(t => ({ kind: t.kind, y: t.baseline, line: createHash('sha256').update(t.letters.map(l => l.ch).join('')).digest('hex').slice(0, 10), ...t.bar })), found = lines.filter(l => kept.lines.some(L => L.set && Math.abs(L.baseline - l.baseline) <= 1)).length;
       process.send({ job, ...grade(taken, after.lines), boxes, found: [found, lines.length], ms: [0, Math.round(kept.ms ?? 0), Math.round(performance.now() - t0)] });
     } catch (e) { process.send({ job, error: String(e?.stack ?? e).slice(0, 500), letters: [] }); }

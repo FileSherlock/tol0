@@ -37,7 +37,7 @@ export const SHAPES = ['pair', 'stack', 'cross', 'underline', 'strike', 'first',
 /** The steps of a paper by the time they act */
 export function stepsOf(name) {
   const all = name.split('+').filter(s => s !== 'plain'), shape = all.find(s => SHAPES.includes(s)), of = re => all.filter(s => re.test(s));
-  const out = { before: of(/-before$/), ink: of(/^ink-[0-9a-f]{6}$/)[0]?.slice(4) ?? null, bar: of(/^(bar-(\d+|white)|round|soft2|corners)$/), ...(shape ? { shape } : {}), after: of(/-after$|^noise\d$|^specks$|^jpeg\d+$/) };
+  const out = { before: of(/^(gray|pal)\d+-before$/), ink: of(/^ink-[0-9a-f]{6}$/)[0]?.slice(4) ?? null, bar: of(/^(bar-(\d+|white)|round|soft2|corners)$/), ...(shape ? { shape } : {}), after: of(/^(gray|pal)\d+-after$|^noise\d$|^specks$|^jpeg\d+$/) };
   const known = out.before.length + (out.ink ? 1 : 0) + (out.shape ? 1 : 0) + out.bar.length + out.after.length; if (known !== all.length) throw new Error(`unknown paper ${name}`);
   return out;
 }

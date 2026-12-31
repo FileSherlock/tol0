@@ -1,13 +1,14 @@
 // The solver for cut letters (engine/cuts.js): gaps, edges and marks it must get right. Every page is drawn here with free fonts.
 import test from 'node:test';
 import assert from 'node:assert';
+import vm from 'node:vm';
 import Cuts from '../engine/cuts.js';
 import Engine from '../engine/ocr-engine.js';
 import Render from '../engine/render.js';
 import { coverAt, under } from '../tools/cut-bench.mjs';
 import { draw, freeSet } from '../tools/lookup/cases.mjs';
 
-const ROMAN = 'nimbusrom1024', MONO = 'nimbus791', LARGE = 'nimbussansbdlin1536', Y = 60;
+const ROMAN = 'nimbusrom1024', LARGE = 'nimbussansbdlin1536', Y = 60;
 /**
  * One line of words, each [text, x], under painted bars. The letters no bar touches are taken as read,
  * and those `given` names ({ index: character }) as the reader's own, not cut in its eyes if `whole`. → { truth, now, at(i) }
@@ -44,8 +45,8 @@ test('large type kerns by more pixels than small type', () => {
 
 test('one stem can darken all of a short soft edge', () => {
   let all = 0, read = 0;
-  for (const words of [[['minimum little hill', 30]], [['until the third bill', 30.5]]]) for (let i = 3; i < 12; i++) for (const f of [0.25, 0.45, 0.65]) {
-    const g = penOf(ROMAN, words, i), r = ask(ROMAN, words, [{ x0: Math.floor(g) + 3 - f, x1: Math.floor(g) + 30, y0: Y - 6, y1: Y - 2 }]);
+  for (const words of [[['minimum little hill', 30]], [['until the third bill', 30.5]]]) for (let i = 3; i < 12; i++) for (const f of [0.25, 0.45, 0.65]) for (const wide of [30, 9]) {      // 9: too short for an object, only the caller names it
+    const g = penOf(ROMAN, words, i), r = ask(ROMAN, words, [{ x0: Math.floor(g) + 3 - f, x1: Math.floor(g) + wide, y0: Y - 6, y1: Y - 2 }]);
     noneWrong(r); r.truth.forEach((t, k) => { if (t.hid) { all++; if (r.at(k)) read++; } });
   }
   assert.ok(read === all, `${read} of ${all}`);
@@ -93,4 +94,31 @@ test('without an answer the reader\'s own letters still need their five pixels',
   const own = { ch: '|', pen: 74, adv: 3.2, clip: 20, visible: 3 }, line = { set, font: ROMAN, phy: 0, baseline: Y, top: Y - 20, bot: Y + 8, clean: true, tol: 0, fails: [], residual: 0, spaceAdv: 4, glyphs: [...lay('house', 30), own, ...lay('there', 150)] };
   const now = Cuts.readCuts(page, [line], page._det.objects, { only: [{ x0: 76, x1: 118, y0: Y - 13, y1: Y + 5 }] }).lines[0].glyphs;
   assert.ok(!now.some(q => q.ch === '|' && !q.unproven));
+});
+
+test('letters cut by one bar stay sure when another bar far along the line is asked for too', () => {
+  const words = [['Subject', 20], ['meeting', 220], ['house', 300]], low = (from, to) => ({ x0: Math.floor(penOf(ROMAN, words, from)) - 1, x1: Math.floor(penOf(ROMAN, words, to)) + 9, y0: Y - 5, y1: Y + 5 }), bars = [low(0, 6), low(7, 13)];
+  const marks = r => r.now.filter(g => g.pen < 100).map(g => g.ch + (sure(g) ? '' : '?')).join(''), one = ask(ROMAN, words, bars, { only: [bars[0]] }), both = ask(ROMAN, words, bars);
+  assert.ok(one.truth.filter((t, i) => i < 7 && sure(one.at(i))).length >= 5, marks(one)); assert.strictEqual(marks(both), marks(one));
+});
+
+/** A line on a page of its own size: the letters no bar touches as read, and `own`. The search may take 20 s. */
+function lone(text, x, y, { w, h }, bar, { own = [], before = () => {} } = {}) {
+  const set = freeSet(ROMAN), { page } = draw([{ font: ROMAN, text, x, y }], { w, h }); before(page);
+  const glyphs = Render.layoutLine(set, text, x, { spaceAdv: 4 }).glyphs.map(({ ch, pen, adv }) => ({ ch, pen, adv })), b = bar(glyphs);
+  for (let r = b.y0; r < b.y1; r++) page.gray.fill(0, r * w + b.x0, r * w + b.x1); page._det = Engine.detectObjects(page);
+  const line = { set, font: ROMAN, phy: 0, baseline: y, top: y - 14, bot: y + 4, clean: true, tol: 0, fails: [], residual: 0, spaceAdv: 4, glyphs: [...glyphs.filter(g => g.pen + g.adv < b.x0 || g.pen > b.x1), ...own.map(f => f(glyphs))].sort((a, b) => a.pen - b.pen) };
+  return { glyphs, now: vm.runInNewContext('run()', { run: () => Cuts.readCuts(page, [line], page._det.objects, { only: [b] }).lines[0].glyphs }, { timeout: 20000 }) };
+}
+
+test('ink that runs along the first or the last row of the page ends at its side', () => {
+  for (const [y, h, row] of [[12, 60, 0], [40, 43, 42]]) {
+    const { glyphs, now } = lone('the small brown fox hats', 10, y, { w: 200, h }, g => ({ x0: Math.floor(g[8].pen) + 3, x1: Math.floor(g[13].pen), y0: y - 9, y1: y + 2 }), { before: page => { for (let x = 0; x < page.w; x++) if (page.gray[row * page.w + x] === 255) page.gray[row * page.w + x] = x % 3 ? 210 : 240; } });
+    for (const g of now) if (!g.unproven) assert.ok(glyphs.some(q => q.ch === g.ch && Math.abs(q.pen - g.pen) <= 0.5), `${g.ch} at ${g.pen} was not there`);
+  }
+});
+
+test('where a bar is too long to be asked about, the letter the reader made of its end is in doubt', () => {
+  const text = Array(24).fill('the house').join(' '), { glyphs, now } = lone(text, 20, Y, { w: 1700, h: 110 }, g => ({ x0: Math.floor(g[8].pen) + 2, x1: Math.floor(g[8].pen) + 1300, y0: Y - 14, y1: Y + 5 }), { own: [g => ({ ch: 'l', pen: g[8].pen, adv: 4.4, clip: 20, visible: 6 })] });
+  assert.strictEqual(glyphs[8].ch, 't'); assert.ok(now.find(g => g.pen === glyphs[8].pen).unproven);
 });

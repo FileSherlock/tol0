@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import Cuts from '../engine/cuts.js';
+import { coverAt, under } from '../tools/cut-bench.mjs';
 import { freeSet } from '../tools/lookup/cases.mjs';
 
 const SET = freeSet('nimbusrom1024'), RECS = SET.byPhy.get(0), W = 400, H = 60, Y = 40, SPACE = 4;
@@ -59,4 +60,26 @@ test('a whole letter beside a bar that the open pixels speak against is put in d
   const read = ch => { const rr = row([{ text: 'under' }, { text: 'hill' }, { text: 'words' }]); rr.line.glyphs[last] = { ch, pen: g[last].pen, adv: recAt(ch, g[last].pen).adv }; for (let y = bar.y0; y < bar.y1; y++) rr.page.gray.fill(0, y * W + bar.x0, y * W + bar.x1); rr.line.glyphs = rr.line.glyphs.slice(0, last + 1); return Cuts.readCuts(rr.page, [rr.line], [{ type: 'box', ...bar }], { only: [bar] }).lines[0].glyphs.filter(q => Math.abs(q.pen - g[last].pen) < 0.5); };
   assert.deepStrictEqual(read('l').map(q => [q.ch, !!q.unproven]), [['l', false]]);
   assert.ok(read('i').every(q => q.unproven || q.ch === 'l'));
+});
+
+test('a soft edge over gray ink tells nothing, also where two bars of different height touch', () => {
+  const of = pen => {
+    const r = row([{ text: 'some' }, { text: 'other' }, { text: 'people' }], { pen }), at = i => Math.floor(r.glyphs[i].pen), bars = [{ x0: at(5), x1: at(8), y0: Y - 6.5, y1: Y + 5 }, { x0: at(8) - 1, x1: at(8) + 2, y0: Y - 1.5, y1: Y + 5 }];
+    for (const b of bars) for (let y = Math.floor(b.y0); y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) r.page.gray[y * W + x] = under(r.page.gray[y * W + x], coverAt(b, x, y));
+    for (let v = 0; v < 256; v++) r.page.gray[v] = v;                    // all grays, or no edge is looked at
+    if (pen) r.line.inks = [[pen, pen, pen].join()]; r.line.glyphs = r.line.glyphs.filter((_, i) => i < 5 || i > 8);
+    return Cuts.readCuts(r.page, [r.line], bars.map(b => ({ type: 'box', x0: b.x0, x1: b.x1, y0: Math.ceil(b.y0), y1: b.y1 })), { only: bars }).lines[0].glyphs.filter(g => g.under && !g.unproven).map(g => g.ch).join('');
+  };
+  assert.ok(of(0).length >= 3, of(0)); assert.strictEqual(of(100), of(0));
+});
+
+test('a page that is painted on and asked again is looked at anew', () => {
+  const of = again => {
+    const r = row([{ text: 'under' }, { text: 'separate' }]), { page } = r, n = W * H; page.rgb = new Uint8Array(3 * n); for (const k of ['converted', 'bandLo', 'bandHi']) page[k] = new Uint8Array(n);
+    const bar = lower(r.glyphs, 5, 10), colour = () => { for (let i = 0; i < n; i++) page.rgb.fill(page.gray[i], 3 * i, 3 * i + 3); }; colour();
+    if (again) Cuts.readCuts(page, [r.line], [], { only: [bar] });
+    for (let y = bar.y0; y < bar.y1; y++) page.gray.fill(0, y * W + bar.x0, y * W + bar.x1); colour(); page._palette = undefined;
+    return Cuts.readCuts(page, [{ ...r.line, glyphs: r.line.glyphs.filter(g => g.pen + g.adv < bar.x0 || g.pen > bar.x1) }], [{ type: 'box', ...bar }], { only: [bar] }).lines[0].glyphs.map(g => g.ch + (g.unproven ? '?' : '')).join('');
+  };
+  assert.ok(of(false).length > 8, of(false)); assert.strictEqual(of(true), of(false));
 });

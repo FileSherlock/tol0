@@ -212,7 +212,7 @@ async function worker() {
   const mupdf = await import('mupdf'), { openLibrary, sitePage, readSitePage } = await import('./site-read.mjs'), { pageRecord } = await import('./rasterize-mupdf.mjs');
   const library = openLibrary(), cutsOn = process.env.CUTS !== '0';
   const cut = (page, r, only, trace) => { const t1 = performance.now(), c = Cuts.readCuts(page, r.lines, r.objects, { only, trace }); return { ...r, lines: cutsOn ? c.lines : r.lines, cutMs: performance.now() - t1 }; };
-  const read = async (rec, cuts = true) => { const page = sitePage(rec), t = performance.now(), r = await readSitePage(page, library, { sampleMs: +process.env.SAMPLE_MS || 4000 }); return { ...r, ms: performance.now() - t }; };
+  const read = async rec => { const page = sitePage(rec), t = performance.now(), r = await readSitePage(page, library, { sampleMs: +process.env.SAMPLE_MS || 4000 }); return { ...r, ms: performance.now() - t }; };
   process.on('message', async job => {
     if (!job) process.exit(0);
     try { process.send(await onePage(job, { mupdf, pageRecord, read, setOf: n => library.setOf(n), sitePage, cut })); } catch (e) { process.send({ job, error: String(e?.stack ?? e).slice(0, 400) }); }
@@ -362,7 +362,7 @@ export function grade(taken, lines, plain = true, why = null) {
 // ── the report ──
 export const BINS = [[0, 0], [1e-9, 0.05], [0.05, 0.1], [0.1, 0.2], [0.2, 0.3], [0.3, 0.4], [0.4, 0.5], [0.5, 0.65], [0.65, 0.8], [0.8, 1.01]];
 const pc = (n, of) => (of ? `${(100 * n / of).toFixed(1)}` : '–');
-export function table(rows, group) {
+export function table(rows) {
   const out = ['| visible ink | letters | could be told, any character | keyboard characters | and its place known | read right and sure | right, only an accent in doubt | right, marked doubtful | wrong | wrong, marked | left open |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'];
   const line = (name, R) => { if (!R.length) return; const n = f => R.filter(f).length; out.push(`| ${name} | ${R.length} | ${pc(n(r => r.alone), R.length)} | ${pc(n(r => r.typed), R.length)} | ${pc(n(r => r.typedPlaced), R.length)} | ${pc(n(r => r.verdict === 'right' && !r.doubt), R.length)} | ${pc(n(r => r.verdict === 'right' && r.accent), R.length)} | ${pc(n(r => r.verdict === 'right' && r.doubt && !r.accent), R.length)} | ${n(r => r.verdict === 'wrong' && !r.doubt)} | ${n(r => r.verdict === 'wrong' && r.doubt)} | ${pc(n(r => r.verdict === 'open'), R.length)} |`); };
   for (const [a, b] of BINS) if (a === b) { line('none', rows.filter(r => !r.share && !r.softInk)); line('only through a soft edge', rows.filter(r => !r.share && r.softInk)); } else line( `${a < 0.01 ? 'up to' : Math.round(100 * a) + '–'}${a < 0.01 ? ' ' : ''}${Math.min(100, Math.round(100 * b))} %`, rows.filter(r => r.share >= a && r.share < b && r.share > 0));
@@ -431,12 +431,12 @@ async function main(argv) {
   const used = new Set(existsSync(o.used) ? readFileSync(o.used, 'utf8').split(/\r?\n/).filter(l => l && l[0] !== '#') : []);
   const key = engineKey(), jobs = choosePages(readFileSync(o.list, 'utf8'), { ...o, pages: o.coloured ? 12 * o.pages : o.pages, used }).map((j, i) => ({ ...j, i, seed: o.seed, pdfs: o.pdfs, kinds: o.kinds, truth: o.truth, key, papers: o.papers, rounds: o.rounds, why: o.why, coloured: o.coloured })); let results = [], at = 0; const t0 = Date.now();
   await Promise.all(Array.from({ length: Math.min(o.workers, jobs.length) }, () => new Promise(res => {
-    let kid, now = null, late;
+    let kid, now = null, late, begun = false;
     // A page that takes minutes is given up and counted as failed, so that one page does not hold up a run.
     const give = () => { clearTimeout(late); now = o.coloured && results.filter(r => r.bars).length >= o.pages ? null : jobs[at++] ?? null; kid.send(now); if (!now) return res(); const own = kid; late = setTimeout(() => own.kill('SIGKILL'), 1000 * o.limit * o.papers.length); };
     const start = () => { kid = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'], execArgv: ['--max-old-space-size=900'] });
-      kid.on('message', m => { if (!m.ready) { results.push(m); now = null; } give(); });
-      kid.on('exit', c => { if (now) { results.push({ job: now, error: `the worker ended (${c ?? `after ${o.limit} s`})` }); now = null; start(); } }); };
+      kid.on('message', m => { begun = true; if (!m.ready) { results.push(m); now = null; } give(); });
+      kid.on('exit', c => { if (now) { results.push({ job: now, error: `the worker ended (${c ?? `after ${o.limit} s`})` }); now = null; start(); } else if (!begun) { console.error('A worker could not start. Is assets/glyphs there? See docs/CUT-LETTERS.md, "Repeat it".'); process.exit(1); } }); };
     start();
   })));
   results.sort((a, b) => a.job.i - b.job.i);

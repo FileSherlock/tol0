@@ -78,3 +78,25 @@ test('missedBars: a black rectangle, but no dash of a heading', () => {
   assert.deepStrictEqual(at([line], [{ type: 'box', x0: 100, x1: 130, y0: 38, y1: 45 }]), []);
   assert.deepStrictEqual(at([line], [{ type: 'box', x0: 100, x1: 130, y0: 38, y1: 41 }]), [[100, 130, 38, 45]], 'a box that ends too early');
 });
+
+test('a line lost beside two bars is found, also where the left one is known to the caller only', async () => {
+  let lost = 0, found = 0;
+  for (let n = 0; n < PROSE.length; n++) for (const [y0, y1] of [[-5, 4], [-13, -3]]) for (const from of [6, 9]) {
+    const { page, truth, baseline, only } = await cut(ROMAN, n, from, plain(PROSE[n]).length - 2, y0, y1), left = { ...only[0], x0: Math.floor(truth[0].pen), x1: Math.floor(truth[2].pen) };
+    for (let y = left.y0; y < left.y1; y++) page.gray.fill(255, y * page.w + left.x0, y * page.w + left.x1); page._det = null;      // white: no reader sees it
+    const read = await Engine.readPage(page, [freeSet(ROMAN)], { tol: 0 }), of = lines => lines.find(M => M.set && Math.abs(M.baseline - baseline) <= 1);
+    if (of(read.lines)) continue; lost++; if (of(Cuts.readCuts(page, read.lines, read.objects, { only: [left, ...only] }).lines)) found++;
+  }
+  assert.ok(lost >= 8 && found === lost, `${found} of ${lost}`);
+});
+
+test('a bar that reaches past the side of the page is asked for once', async () => {
+  const { page, only: [b] } = await cut(ROMAN, 0, 0, 3, -5, 4); for (let y = b.y0; y < b.y1; y++) page.gray.fill(0, y * page.w, y * page.w + b.x1); page._det = null;
+  const read = await Engine.readPage(page, [freeSet(ROMAN)], { tol: 0 }), ask = x0 => Cuts.readCuts(page, read.lines, read.objects, { only: [{ ...b, x0 }] }), was = ask(0);
+  assert.strictEqual(was.bars, 1); assert.deepStrictEqual(ask(-100), was);
+});
+
+test('a page whose objects were not kept can have a row that was not read', async () => {
+  const { page, read, only } = await cut(ROMAN, 1, 12, 16, -5, 4), row = { set: null, baseline: null, glyphs: [], fails: [40], top: only[0].y0, bot: only[0].y1 }, ask = () => Cuts.readCuts(page, [...read.lines, row], read.objects, { only }).lines, was = ask();
+  page._det = null; assert.deepStrictEqual(ask(), was);
+});

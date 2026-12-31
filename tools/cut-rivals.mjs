@@ -52,7 +52,7 @@ const lastOf = r => r._right ??= r.inkC.reduce((a, c) => Math.max(a, c), 0);
  */
 export function question(page, quant, bars, bar, t, foreignInk, dark) {
   const { L, letters, baseline } = t, set = L.set, W = page.w, Hh = page.h;
-  const near = l => { const gx = Math.floor(l.pen) + l.rec.dx, gy = baseline + l.rec.dy; for (let k = 0; k < l.rec.inkC.length; k++) { const x = gx + l.rec.inkC[k], y = gy + l.rec.inkR[k]; if (x + 1 >= Math.floor(bar.x0) - 0 && x - 1 < Math.ceil(bar.x1) && y + 1 >= Math.floor(bar.y0) && y - 1 < Math.ceil(bar.y1)) return true; } return false; };
+  const near = l => { const gx = Math.floor(l.pen) + l.rec.dx, gy = baseline + l.rec.dy; for (let k = 0; k < l.rec.inkC.length; k++) { const x = gx + l.rec.inkC[k], y = gy + l.rec.inkR[k]; if (x + 1 >= Math.floor(bar.x0) && x - 1 < Math.ceil(bar.x1) && y + 1 >= Math.floor(bar.y0) && y - 1 < Math.ceil(bar.y1)) return true; } return false; };
   const free = letters.map(l => !near(l)), a = letters.reduce((m, l, i) => (free[i] && l.pen + l.adv / 2 < bar.x0 ? i : m), -1); let c = letters.findIndex((l, i) => free[i] && l.pen + l.adv / 2 > bar.x1); if (c < 0) c = letters.length;
   const A = letters[a] ?? null, C = letters[c] ?? null, before = letters.slice(0, a + 1), after = letters.slice(c);
   const X0 = Math.max(0, Math.floor(A ? A.pen - 12 : bar.x0 - 60)), X1 = Math.min(W, Math.ceil(C ? C.pen + 30 : bar.x1 + 60)), Y0 = Math.max(0, baseline - set.maxAsc), Y1 = Math.min(Hh, baseline + set.maxDesc), H = Y1 - Y0;
@@ -86,12 +86,12 @@ export function question(page, quant, bars, bar, t, foreignInk, dark) {
       let seen = 0, good = true;
       for (let k = 0; k < r.inkC.length; k++) { const i = (gx - X0 + r.inkC[k]) * H + gy - Y0 + r.inkR[k]; if (skip[i]) continue; const v = r.inkB[k]; if (!mayBe(i, v)) { good = false; break; } if (show(i, v) !== show(i, 255)) seen++; }
       if (!good) continue;
-      if (seen) nodes.push({ r, ch: r.ch, pen, q: Math.round(4 * (pen - X0)), gx, gy, x0: gx + r.inkLeft, x1: gx + lastOf(r) + 1, end: pen + r.adv, seen });
+      if (seen) nodes.push({ r, ch: r.ch, pen, q: Math.round(4 * (pen - X0)), gx, gy, x0: gx + r.inkLeft, x1: gx + lastOf(r) + 1, end: pen + r.adv });
       else { const q = Math.round(4 * (pen - X0)); if (!blind.has(q)) blind.set(q, []); if (!blind.get(q).some(b => b.ch === r.ch && b.adv === r.adv)) blind.get(q).push({ r, ch: r.ch, adv: r.adv, pen, q }); }
     }
   }
   nodes.sort((p, q) => p.pen - q.pen || p.x0 - q.x0);
-  return { page, L, set, A, C, before, after, X0, X1, Y0, Y1, H, ok, show, skip, cover, got, paper, colNeed, nodes, blind, baseline, bar, space: L.spaceAdv || 0.25 * set.sizePx };
+  return { L, set, A, C, before, after, X0, X1, Y0, H, ok, colNeed, nodes, blind, baseline, space: L.spaceAdv || 0.25 * set.sizePx };
 }
 
 // ── distances ──
@@ -125,11 +125,11 @@ function find(Q, law, ban, { fonts = null, most = 40000, time = 10000 } = {}) {
     return e => { const from = Math.max(0, Math.ceil(4 * (e - law.back - X0) - 1e-6)); let hit = memo.get(from); if (!hit) { hit = new Map(); for (let q = from; q < size; q++) hit.set(q, list); memo.set(from, hit); } return hit; };
   }
   function nextPair() {
-    const memo = new Map(), lo = -law.back, D = (e, ch) => { const out = []; for (let q = Math.max(0, Math.ceil(4 * (e + lo - X0) - 1e-6)); q < size; q++) { const d = X0 + q / 4 - e; if (d > 40) break; out.push([q, d]); } return out; };
+    const memo = new Map(), lo = -law.back, D = e => { const out = []; for (let q = Math.max(0, Math.ceil(4 * (e + lo - X0) - 1e-6)); q < size; q++) { const d = X0 + q / 4 - e; if (d > 40) break; out.push([q, d]); } return out; };
     return (e, ch) => {
       const key = Math.round(64 * (e - X0)) + '|' + plain(ch ?? ''); let hit = memo.get(key); if (hit) return hit;
       const pens = new Map(), stack = [[e, ch, null]], done = new Set();                 // pen → how to get there; a pair rule needs the letter before
-      while (stack.length) { if (performance.now() > stop) throw LATE; const [f, c, way] = stack.pop(); for (const [q, d] of D(f, c)) { const plainStep = c == null || law.step(c, '\u0000', d);
+      while (stack.length) { if (performance.now() > stop) throw LATE; const [f, c, way] = stack.pop(); for (const [q, d] of D(f)) { const plainStep = c == null || law.step(c, '\u0000', d);
         if (!pens.has(q)) pens.set(q, []); const list = pens.get(q); if (list.length < 12 && !list.some(o => o.c === c && o.d === d)) list.push({ c, d, way });
         for (const b of hidden(q)) { if (!plainStep && !law.step(c, b.ch, d)) continue; const g = b.pen + b.adv, k = Math.round(16 * (g - X0)) + plain(b.ch); if (done.has(k)) continue; done.add(k); stack.push([g, b.ch, { b, way }]); } } }
       memo.set(key, hit = pens); return hit;
@@ -222,7 +222,7 @@ async function onePage(job, x) {
     const hit = (l, q) => { let n = 0; const gx = Math.floor(l.pen) + l.rec.dx, gy = q.baseline + l.rec.dy; for (let k = 0; k < l.rec.inkC.length; k++) if (coverAt(q.bar, gx + l.rec.inkC[k], gy + l.rec.inkR[k])) n++; return n; };
     const again = job.real ? await keptRead(join(job.kept, job.key, `${id}.${createHash('sha256').update(Buffer.from(dark.body)).digest('hex').slice(0, 12)}.json`), () => read({ ...dark, body: Buffer.from(dark.body) }), setOf) : null;
     const kept = again?.lines ?? base.lines.map(L => { const q = taken.find(q => q.L === L); return q ? { ...L, fails: [], glyphs: q.letters.filter(l => !hit(l, q)).map(({ ch, pen, adv, src }) => ({ ch, pen, adv, src })) } : L; });
-    const seen = [], quant = kept.some(L => L.quant) ? page.rgbQuant ?? null : null, t0 = performance.now(), after = Cuts.readCuts(page, kept, again?.objects ?? page._det.objects, { only: taken.map(q => q.bar), quant, trace: q => seen.push(q) }).lines; t.cut += performance.now() - t0;
+    const seen = [], quant = kept.some(L => L.quant) ? page.rgbQuant ?? null : null, t0 = performance.now(), after = Cuts.readCuts(page, kept, again?.objects ?? page._det.objects, { only: taken.map(q => q.bar), trace: q => seen.push(q) }).lines; t.cut += performance.now() - t0;
     for (const q of taken) {
       bars++;
       const now = after.filter(M => M.baseline != null && Math.abs(M.baseline - q.baseline) <= 1 && M.set).flatMap(M => M.glyphs), foreign = new Set();
@@ -262,7 +262,7 @@ async function worker() {
 async function main(argv) {
   const o = { pages: 40, seed: '1', rounds: 3, few: 0, workers: 3, kinds: KINDS, truth: join(REPO, 'bulk-out', 'cut-bench', 'truth'), list: resolve(REPO, '../recto-eval/out/bars/perfect.tsv'), used: resolve(REPO, '../recto-eval/holdout-used.txt'), pdfs: '/mnt/fast/epstein' };
   for (let i = 0; i < argv.length; i++) { const k = argv[i].slice(2); if (['low', 'doubt', 'real'].includes(k)) o[k] = true; else if (k === 'kinds') o.kinds = argv[++i].split(','); else if (['pages', 'rounds', 'few', 'workers'].includes(k)) o[k] = +argv[++i]; else o[k] = argv[++i]; }
-  o.key = engineKey(); o.out ??= join(REPO, 'bulk-out', 'cut-rivals', o.seed); o.kept ??= join(REPO, 'bulk-out', 'cut-rivals', 'painted'); const used = new Set(readFileSync(o.used, 'utf8').split(/\r?\n/).filter(l => l && l[0] !== '#')), results = [], t0 = Date.now(); let at = 0;
+  o.key = engineKey(); o.out ??= join(REPO, 'bulk-out', 'cut-rivals', o.seed); o.kept ??= join(REPO, 'bulk-out', 'cut-rivals', 'painted'); const used = new Set((existsSync(o.used) ? readFileSync(o.used, 'utf8') : '').split(/\r?\n/).filter(l => l && l[0] !== '#')), results = [], t0 = Date.now(); let at = 0;
   const jobs = choosePages(readFileSync(o.list, 'utf8'), { ...o, used, aside: false }).map((j, i) => ({ ...j, i, ...Object.fromEntries(['seed', 'rounds', 'few', 'low', 'doubt', 'real', 'kept', 'key', 'kinds', 'truth', 'pdfs'].map(k => [k, o[k]])) }));
   await Promise.all(Array.from({ length: Math.min(o.workers, jobs.length) }, () => new Promise(res => {
     let kid, now = null; const give = () => { now = jobs[at++] ?? null; kid.send(now); if (!now) res(); };
