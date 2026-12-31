@@ -134,9 +134,9 @@ test('sync-recto: writes the library, is clean after it, and red on a stale one 
   try {
     mkdirSync(join(repo, 'assets', 'glyphs'), { recursive: true }); mkdirSync(join(repo, 'tools')); mkdirSync(plugin, { recursive: true }); mkdirSync(join(recto, 'tools'));
     for (const f of readdirSync(join(REPO, 'tools')).filter(f => f.endsWith('.mjs'))) cpSync(join(REPO, 'tools', f), join(repo, 'tools', f));
-    // (readlookup.js and the others as they are now; the two that matter here are read through the link)
-    symlinkSync(join(REPO, 'engine'), join(repo, 'engine')); symlinkSync(join(REPO, 'assets', 'fonts'), join(repo, 'assets', 'fonts'));
-    writeFileSync(join(plugin, 'plugin.json'), '{}'); writeFileSync(join(recto, 'tools', 'serve.mjs'), '');
+    cpSync(join(REPO, 'engine'), join(repo, 'engine'), { recursive: true }); symlinkSync(join(REPO, 'assets', 'fonts'), join(repo, 'assets', 'fonts'));
+    const loads = files => writeFileSync(join(plugin, 'plugin.json'), JSON.stringify({ scripts_after_app: files.map(f => `engine/${f}`) })), scripts = readdirSync(join(repo, 'engine')).filter(f => f.endsWith('.js'));
+    loads(scripts); writeFileSync(join(recto, 'tools', 'serve.mjs'), '');
     const bundleFile = join(repo, 'assets', 'glyphs', 'glyphs.bin'), indexDir = join(repo, 'assets', 'glyphs', 'lookup'), glyphs = join(plugin, 'glyphs'), file = join(glyphs, 'library.glz');
     const sync = (...args) => { const r = spawnSync(process.execPath, [join(repo, 'tools', 'sync-recto.mjs'), '--allow-partial', '--recto', recto, ...args], { encoding: 'utf8' }); return { code: r.status, out: r.stdout + r.stderr }; };
     writeFileSync(bundleFile, bin);
@@ -152,6 +152,11 @@ test('sync-recto: writes the library, is clean after it, and red on a stale one 
     for (const f of ['lookup.js', 'library.js', 'readlookup.js']) assert.ok(existsSync(join(plugin, 'engine', f)), f);
     r = sync('--check'); assert.strictEqual(r.code, 0, r.out); assert.match(r.out, /in sync/);
     r = sync(); assert.match(r.out, /nothing to do/);
+
+    // a script Recto has and does not load, and one of engine/ that the tool was never told of
+    loads(scripts.filter(f => f !== 'cuts.js')); r = sync('--check'); assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /does not load engine\/cuts\.js/); assert.doesNotMatch(r.out, /Recto is in sync/); loads(scripts);
+    writeFileSync(join(repo, 'engine', 'new-reader.js'), ''); for (const args of [[], ['--check']]) { r = sync(...args); assert.strictEqual(r.code, 2, r.out); assert.match(r.out, /does not know: new-reader\.js/); }
+    rmSync(join(repo, 'engine', 'new-reader.js'));
 
     // the same content compressed another way is no difference; other content, a cut file or none is
     writeFileSync(file, gzipSync(raw, { level: 1 })); r = sync('--check'); assert.strictEqual(r.code, 0, r.out);

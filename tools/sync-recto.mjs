@@ -13,6 +13,9 @@
 // Reopen the packed library and compare its contents before copying.
 // Compare uncompressed data because gzip output varies by Node version.
 //
+// Every script of engine/ must be named here, copied or not, and Recto's
+// plugin.json must load what is copied. Otherwise the tool says so and fails.
+//
 // recto-layout.mjs selects the static or Django plugin directory.
 // Copy ENGINE_FILES, library.glz and the fallback glyphs.bin with its
 // index.json listing. Static sites also receive WORD modules for installed
@@ -48,7 +51,15 @@ if (!layout) {
 }
 console.log(`Recto (${layout.kind}) — ${layout.plugin}`);
 
-const ENGINE_FILES = ['core.js', 'ocr.js', 'ocr-engine.js', 'blindocr.js', 'lookup.js', 'library.js', 'readlookup.js', 'render.js', 'set-fonts.js', 'hypothesis.js', 'ftraster.js', 'producer-rule.js'];
+const ENGINE_FILES = ['core.js', 'ocr.js', 'ocr-engine.js', 'blindocr.js', 'lookup.js', 'library.js', 'readlookup.js', 'cut-proof.js', 'cuts.js', 'render.js', 'set-fonts.js', 'hypothesis.js', 'ftraster.js', 'producer-rule.js'];
+// The portable Word modules. Added text must also work in a static build with
+// only baseline plugins, and an optional plugin must go with its folder, so
+// each has the files it needs; word_source is skipped where it is not there.
+const WORD = {
+  text_tool: ['word-layout.mjs', 'word-line.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-text.mjs'],
+  word_source: ['word-layout.mjs', 'word-line.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-rows.mjs', 'word-gap.mjs', 'word-source.mjs', 'word-docx.mjs'],
+};
+const STAYS = ['word-composite.mjs', 'word-kerning.mjs'];      // only this repository's tests use them
 const { engineDir, glyphDir } = layout;
 
 const hash8 = buf => createHash('sha256').update(buf).digest('hex').slice(0, 8);
@@ -64,6 +75,16 @@ function place(src, dst) {
 }
 
 // the guards, before anything is written
+
+// A file of engine/ that no list names would be missing in Recto, and --check would call it in sync.
+const known = new Set([...ENGINE_FILES, ...Object.values(WORD).flat(), ...STAYS]);
+const unknown = readdirSync(join(REPO, 'engine')).filter(f => /\.m?js$/.test(f) && !known.has(f));
+if (unknown.length) {
+  console.error(`engine/ has files this tool does not know: ${unknown.join(', ')}`);
+  console.error('Name each in ENGINE_FILES or WORD if Recto needs it, in STAYS if not.');
+  process.exit(2);
+}
+
 const bundlePath = join(REPO, 'assets', 'glyphs', 'glyphs.bin');
 if (!existsSync(bundlePath)) {
   console.error('no assets/glyphs/glyphs.bin — run: node tools/export-glyphs.mjs'); process.exit(2);
@@ -105,13 +126,6 @@ const library = Buffer.from(await Library.pack(new Uint8Array(readFileSync(bundl
   if (!fits) { console.error('The packed library does not give back glyphs.bin and its index. Refusing to sync: see engine/library.js'); process.exit(2); }
 }
 
-// The portable Word modules. Added text must also work in a static build with
-// only baseline plugins, and an optional plugin must go with its folder, so
-// each has the files it needs; word_source is skipped where it is not there.
-const WORD = {
-  text_tool: ['word-layout.mjs', 'word-line.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-text.mjs'],
-  word_source: ['word-layout.mjs', 'word-line.mjs', 'distiller-line.mjs', 'word-tables.mjs', 'word-rows.mjs', 'word-gap.mjs', 'word-source.mjs', 'word-docx.mjs'],
-};
 if (layout.kind === 'static') for (const [plugin, files] of Object.entries(WORD)) {
   const home = join(o.recto, 'web', 'plugins', plugin), dir = join(home, 'engine');
   if (!existsSync(home)) { console.log(`absent  ${plugin}`); continue; }
@@ -180,8 +194,15 @@ if (layout.toolPy) {
   }
 }
 
+// A copied script does nothing until Recto's page loads it.
+const idle = layout.kind === 'static' ? (scripts => ENGINE_FILES.filter(f => !scripts.includes(`engine/${f}`)))(JSON.parse(readFileSync(join(layout.plugin, 'plugin.json'), 'utf8')).scripts_after_app) : [];
+if (idle.length) {
+  console.error(`\nRecto does not load ${idle.map(f => `engine/${f}`).join(', ')}: add to scripts_after_app in ${join(layout.plugin, 'plugin.json')}`);
+  process.exitCode = 1;
+}
+
 if (o.check) {
-  console.log(stale ? `\n${stale} file(s) stale — run: npm run sync:recto` : '\nRecto is in sync');
-  process.exit(stale ? 1 : 0);
+  console.log(stale ? `\n${stale} file(s) stale — run: npm run sync:recto` : idle.length ? '\nThe files are in sync' : '\nRecto is in sync');
+  process.exit(stale || idle.length ? 1 : 0);
 }
 console.log(synced ? `\nsynced ${synced} file(s) -> ${o.recto}` : '\nnothing to do — Recto already in sync');
