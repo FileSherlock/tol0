@@ -324,8 +324,8 @@ test('a name of the same width with one word wider and one narrower does not pas
   assert.ok(told >= 12, `${told} of 18 told apart`);
 });
 
-test('a text whose place is known is tried nowhere else', async () => {
-  // a pixel further right it would stand on the printed letters, but both neighbours are measured
+test('a text that is said to stand in one place only is tried nowhere else', async () => {
+  // a pixel further right it would stand on the printed letters
   const { ask } = await openPage([['Karen Vance', 61]], -14, -5, undefined, { penLeft: 56, penRight: null }), { ask: sure } = await openPage([['Karen Vance', 61]], -14, -5, undefined, { penLeft: 56, penRight: null, placed: true });
   assert.strictEqual(ask('Karen Vance').verdict, 'consistent'); assert.strictEqual(sure('Karen Vance').verdict, 'contradicted');
 });

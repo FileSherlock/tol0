@@ -133,8 +133,9 @@
   //                      the error of the space between them (default PEN_TOL)
   //           spaceTol = the error of the line's space between two words (default SPACE_TOL)
   //           spaces   = [px, …] what to add to each space of the text: kerning with it
-  //           placed   = both neighbours are measured and the text fits between
-  //                      them: it stands where they put it, and nowhere else
+  //           placed   = both neighbours are measured, the text fits between them
+  //                      and a rule lays the page: it stands where they put it,
+  //                      and nowhere else (a printer's grid would move letters)
   //           widthUnproven = a neighbour was too thin to use. The remaining
   //                      pen can locate a pixel test but cannot prove a width.
   //           pen0     = where the name starts, when the caller knows it —

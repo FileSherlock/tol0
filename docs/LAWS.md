@@ -333,9 +333,13 @@ survived. A tie or a single match cannot establish identity.
    and one for each word, which was live for an evening, `Liza Gomes` passed for
    `Lisa Gomez`. As it is, of 1,894 names of the same width one or two letters
    away 658 pass, and 655 of them show the same pixels at the true place.
-   If the width is exact (`placed`), that is all. Otherwise search the first
-   and last pen within 1¼ px as well, on the quarters, and round the best of
-   them the sixteenths. Prefer a testable pen over one the set cannot draw.
+   At an exact width on a page laid by a rule (§10) the text stands there and
+   nowhere else (`placed`). Otherwise, where that finds nothing, search the
+   first and last pen within 1¼ px as well, on the quarters, and round the best
+   of them the sixteenths. On pages Word printed each letter is moved to the
+   printer's grid, and `placed` cost 3 of 131 right texts there. Such a page
+   gets 0.15 px more for the text and for each word instead; one step for each
+   letter would be the right model. Prefer a testable pen over one the set cannot draw.
    Reject a right overrun beyond 1¼ px including the gap (`width`). Report an
    early end in `penFit` because double spaces and justification can leave extra
    room.
