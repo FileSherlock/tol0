@@ -33,7 +33,7 @@ export function shareChart(now, before) {
     bins.forEach(([name, use], i) => {
       const S = L.filter(use), x = X + step * i + (step - wide) / 2; let at = 0; if (!S.length) return;
       for (const [, colour, is] of rows) { const v = 100 * S.filter(is).length / S.length; if (v) out.push(`<rect x="${x.toFixed(1)}" y="${(y(at + v) + (at ? 0 : 0)).toFixed(1)}" width="${wide}" height="${Math.max(0.8, y(at) - y(at + v) - (at + v < 99.9 ? 1.5 : 0)).toFixed(1)}" fill="${colour}"/>`); at += v; }
-      const good = 100 * S.filter(rows[0][2]).length / S.length; out.push(`<text x="${(x + wide / 2).toFixed(1)}" y="${(good > 9 ? y(good) + 15 : y(100 * S.filter(l => l.verdict === 'right').length / S.length) - 5).toFixed(1)}" font-size="11" fill="${good > 9 ? '#ffffff' : INK}" text-anchor="middle">${good.toFixed(0)}</text>`);
+      const good = 100 * S.filter(rows[0][2]).length / S.length; out.push(`<text x="${(x + wide / 2).toFixed(1)}" y="${(good > 9 ? y(good) + 15 : y(good) - 5).toFixed(1)}" font-size="11" fill="${good > 9 ? '#ffffff' : INK}" text-anchor="middle">${good.toFixed(0)}</text>`);
       out.push(`<text x="${(x + wide / 2).toFixed(1)}" y="${H - B + 17}" font-size="11" fill="${SOFT}" text-anchor="middle">${name}</text>`);
     });
     out.push(`<text x="${X + PW / 2}" y="${H - B + 40}" font-size="12.5" fill="${SOFT}" text-anchor="middle">Share of the letter's ink that stays visible, in %</text>`);

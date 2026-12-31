@@ -235,18 +235,23 @@ a rule cannot remove ink.
 
 ### Read several cut letters together (`engine/cuts.js`)
 
-`readCuts(page, lines, objects, { only })` reads letters that show no open column.
+`readCuts(page, lines, objects, { only })` reads letters the reader leaves open at a
+bar, and marks those of its letters that the open pixels do not settle.
 Only the test tools call it, and only at the bars they name. It takes the stretch
 between the last sure letter on each side of a bar as one question.
 
-- A glyph fits if every open pixel does. Those that fit form chains. A chain must
-  explain all open ink. Name a letter only if every chain holds it.
+- A glyph fits if no open pixel is lighter than it says. A darker one waits for a
+  neighbour. Those that fit form chains. A chain must explain all open ink. If none
+  does, take those that leave the least and ask more. Name a letter only if every chain holds it.
 - Do not ask how far apart letters stand. Kerning, tabs and letters that show nothing
   leave any gap, and such a rule loses right letters. In a font of one width the
   pens stand on a ladder: only that tells `i` from `j` when their tops show.
-- Leave a letter `unproven` unless five pixels speak for it that differ from the one
-  above and the one before. A letter at its exact distance may help. A pixel under a soft
-  edge counts half. Slivers of two fonts agree by chance on up to four.
+- Leave a letter `unproven` unless enough pixels speak for it that differ from the one
+  above and the one before. A pixel under a soft edge counts half. A neighbour does not
+  help: a font can change inside a word. Enough is one more than any sliver of another
+  font shows that looks like a wrong letter: five in most sets, up to nine in 15 of 119
+  (`engine/cut-proof.js`, made by `cut-twins.mjs --all --write`). A set that was not
+  compared needs nine.
 - `accent` marks a letter in doubt only because the bar can hide its accent.
 - Take the bar's shape, gray and soft rows from its own pixels, not from the box found.
   An edge shorter than 0.85 of the type size tells nothing: one stem can darken all of it.
