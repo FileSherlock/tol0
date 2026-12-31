@@ -1,7 +1,7 @@
 // The parts of the benchmark for cut letters that need no page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ceiling, coverAt, interval, paint, paletteOf, rngOf, score, under } from '../tools/cut-bench.mjs';
+import { byFont, ceiling, choosePages, coverAt, interval, paint, paletteOf, rngOf, score, setAside, under } from '../tools/cut-bench.mjs';
 
 test('a painted bar has the edge bytes counted on the archive\'s own bars', () => {
   const rows = (up, down) => [[100 - up, 100 - Math.ceil(up)], [100 + down, 100 + Math.floor(down)]].map(([, y]) => under(255, coverAt({ x0: 0, x1: 9, y0: 100 - up, y1: 100 + down }, 4, y)));
@@ -43,4 +43,18 @@ test('an interval draws pages, not letters', () => {
   const page = (right, n) => ({ letters: Array.from({ length: n }, (_, i) => ({ ok: i < right })) }), all = () => true, ok = l => l.ok;
   assert.equal(interval([page(5, 10), page(5, 10), page(5, 10)], all, ok), '50.0 % (50.0–50.0)');
   assert.match(interval([page(10, 10), page(0, 10)], all, ok), /^50\.0 % \(0\.0–100\.0\)$/);
+});
+
+test('pages by font: so many for each, none set aside, and a page of two fonts once', () => {
+  const name = i => `DOC${String(i).padStart(4, '0')}.pdf`, list = Array.from({ length: 200 }, (_, i) => `${name(i)}\t1\t${i % 2 ? 'arial16:9' : 'times16:30'}${i % 10 ? '' : '\tverdana16:2'}`).join('\n');
+  const jobs = choosePages(list, { pages: 12, seed: 'f', fonts: ['arial16', 'verdana16', 'times16'] }), has = f => jobs.filter(j => j.fonts.includes(f));
+  assert.equal(has('arial16').length, 12); assert.equal(has('verdana16').length, 12);
+  assert.ok(has('arial16').every(j => +j.file.slice(3, 7) % 2) && has('verdana16').every(j => +j.file.slice(3, 7) % 10 === 0));
+  assert.ok(jobs.every(j => !setAside(j.file))); assert.equal(new Set(jobs.map(j => j.file)).size, jobs.length);
+  assert.deepEqual(choosePages(list, { pages: 12, seed: 'f', fonts: ['arial16'] }).map(j => j.file), has('arial16').map(j => j.file));
+});
+
+test('the table by font has a row for each set, with its pages', () => {
+  const l = (set, verdict, doubt) => ({ set, size: 16, share: 0.5, verdict, doubt }), rows = byFont([{ letters: [l('a', 'right'), l('a', 'right', true), l('b', 'open')] }, { letters: [l('a', 'right'), l('a', 'wrong')] }]).split('\n').slice(2);
+  assert.equal(rows.length, 2); assert.match(rows[0], /^\| a \| 16 \| 2 \| 4 \| .* 50\.0 % .* \| 1 \| 0 \| 0\.0 \|$/); assert.match(rows[1], /^\| b \| 16 \| 1 \| 1 \| .*\| 100\.0 \|$/);
 });

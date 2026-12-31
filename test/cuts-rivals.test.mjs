@@ -1,0 +1,96 @@
+// The solver for cut letters (engine/cuts.js): gaps, edges and marks it must get right. Every page is drawn here with free fonts.
+import test from 'node:test';
+import assert from 'node:assert';
+import Cuts from '../engine/cuts.js';
+import Engine from '../engine/ocr-engine.js';
+import Render from '../engine/render.js';
+import { coverAt, under } from '../tools/cut-bench.mjs';
+import { draw, freeSet } from '../tools/lookup/cases.mjs';
+
+const ROMAN = 'nimbusrom1024', MONO = 'nimbus791', LARGE = 'nimbussansbdlin1536', Y = 60;
+/**
+ * One line of words, each [text, x], under painted bars. The letters no bar touches are taken as read,
+ * and those `given` names ({ index: character }) as the reader's own, not cut in its eyes if `whole`. → { truth, now, at(i) }
+ */
+function ask(font, words, bars, { given = {}, whole = false, only = bars, name = font } = {}) {
+  const set = freeSet(font), { page } = draw(words.map(([text, x]) => ({ font, text, x, y: Y })), { w: 420, h: 110 });
+  const truth = words.flatMap(([text, x]) => Render.layoutLine(set, text, x, { spaceAdv: 4 }).glyphs).map(g => ({ ...g, rec: set.byPhy.get(0).find(r => r.ch === g.ch && Math.abs(r.phx - (g.pen - Math.floor(g.pen))) < 1e-6) })).sort((a, b) => a.pen - b.pen);
+  for (const b of bars) for (let y = Math.floor(b.y0); y < b.y1; y++) for (let x = Math.floor(b.x0); x < b.x1; x++) page.gray[y * page.w + x] = under(page.gray[y * page.w + x], coverAt(b, x, y));
+  for (let v = 0; v < 256; v++) page.gray[page.gray.length - 1 - v] = v;                       // all grays, as a page has that is not reduced to a few
+  for (const g of truth) { g.hid = 0; for (let k = 0; k < g.rec.inkC.length; k++) if (bars.some(b => coverAt(b, Math.floor(g.pen) + g.rec.dx + g.rec.inkC[k], Y + g.rec.dy + g.rec.inkR[k]))) g.hid++; }
+  const glyphs = truth.flatMap((g, i) => (given[i] ? [{ ch: given[i], pen: g.pen, adv: Render.advanceOf(set, given[i]), ...(whole ? {} : { clip: g.hid, visible: g.rec.inkC.length - g.hid }) }] : g.hid ? [] : [{ ch: g.ch, pen: g.pen, adv: g.rec.adv }]));
+  const line = { set, font: name, phy: 0, baseline: Y, top: Y - 20, bot: Y + 8, clean: true, tol: 0, fails: [], residual: 0, spaceAdv: set.sizePx / 4, glyphs };
+  page._det = Engine.detectObjects(page);
+  const now = Cuts.readCuts(page, [line], page._det.objects, { only }).lines[0].glyphs;
+  return { truth, now, at: i => now.find(q => Math.abs(q.pen - truth[i].pen) <= 0.5 && q.ch === truth[i].ch) };
+}
+const sure = g => !!g && !g.unproven;
+const penOf = (font, words, i) => ask(font, words, []).truth[i].pen;
+function noneWrong({ truth, now }) { for (const q of now) if (!q.unproven) assert.ok(truth.some(g => g.ch === q.ch && Math.abs(g.pen - q.pen) <= 0.5), `${q.ch} at ${q.pen} was not there`); }
+
+test('letters may stand closer or wider than their advance, whatever the font is called', () => {
+  const set = freeSet(ROMAN), spaced = (text, x, more) => [...text].flatMap(ch => { const at = x; x += (ch === ' ' ? 4 : Render.advanceOf(set, ch)) + more; return ch === ' ' ? [] : [[ch, at]]; });
+  for (const more of [-0.75, 0.5, 1, 1.5]) for (const row of [-7, -6, -4]) {
+    const words = spaced('the small brown fox jumps', 30, more), r = ask(ROMAN, words, [{ x0: Math.floor(penOf(ROMAN, words, 4)), x1: Math.floor(penOf(ROMAN, words, 16)), y0: Y + row, y1: Y + 5 }], { name: 'times16' });
+    noneWrong(r); r.truth.forEach((t, i) => assert.ok(!t.hid || r.at(i), `${more} px wider, row ${row}: ${t.ch}`));
+  }
+});
+
+test('large type kerns by more pixels than small type', () => {
+  // 0.129 em of a 24 px font is 3.1 px
+  const words = [['nor', 30], ['A', 80], ['V', 80 + 17.33 - 3.1], ['E', 80 + 17.33 - 3.1 + 16]], a = penOf(LARGE, words, 3), r = ask(LARGE, words, [{ x0: Math.floor(a), x1: 125, y0: Y - 8, y1: Y + 7 }]);
+  noneWrong(r); assert.ok(sure(r.at(3)) && sure(r.at(4)), r.now.map(q => q.ch + (q.unproven ? '?' : '')).join(''));
+});
+
+test('one stem can darken all of a short soft edge', () => {
+  let all = 0, read = 0;
+  for (const words of [[['minimum little hill', 30]], [['until the third bill', 30.5]]]) for (let i = 3; i < 12; i++) for (const f of [0.25, 0.45, 0.65]) {
+    const g = penOf(ROMAN, words, i), r = ask(ROMAN, words, [{ x0: Math.floor(g) + 3 - f, x1: Math.floor(g) + 30, y0: Y - 6, y1: Y - 2 }]);
+    noneWrong(r); r.truth.forEach((t, k) => { if (t.hid) { all++; if (r.at(k)) read++; } });
+  }
+  assert.ok(read === all, `${read} of ${all}`);
+});
+
+test('a short bar no object is found for is read if the caller names it', () => {
+  const words = [['the third house', 30]], g = penOf(ROMAN, words, 4), bar = { x0: Math.floor(g) + 1, x1: Math.floor(g) + 9, y0: Y - 6, y1: Y - 1 }, r = ask(ROMAN, words, [bar]);
+  noneWrong(r); assert.ok(r.truth.every((t, i) => r.at(i)), r.now.map(q => q.ch).join(''));
+  // Paper the caller names by mistake is no bar.
+  const set = ask(ROMAN, words, []); assert.strictEqual(set.now.length, set.truth.length);
+});
+
+test('two bars of different height that touch are one bar with a step', () => {
+  const words = [['some other people', 30]], a = Math.floor(penOf(ROMAN, words, 5)), b = Math.floor(penOf(ROMAN, words, 8));
+  const r = ask(ROMAN, words, [{ x0: a, x1: b, y0: Y - 7, y1: Y + 5 }, { x0: b - 1, x1: b + 2, y0: Y - 2, y1: Y + 5 }]);
+  noneWrong(r); for (const i of [5, 6, 7]) assert.ok(r.at(i), r.truth[i].ch);
+});
+
+test('the reader\'s own letter is in doubt if the font has it with an accent the bar may hide', () => {
+  const words = [['one common house', 30]], bar = { x0: Math.floor(penOf(ROMAN, words, 2)), x1: Math.floor(penOf(ROMAN, words, 9)), y0: Y - 14, y1: Y - 7 };
+  assert.ok(freeSet(ROMAN).byPhy.get(0).some(r => r.ch === 'ó'));
+  const o = ask(ROMAN, words, [bar], { given: { 4: 'o' } }).at(4); assert.ok(o.unproven && o.accent, 'o or ó');
+  noneWrong(ask(ROMAN, words, [bar], { given: { 4: 'ó' } }));                                // the accent read as sure, though nothing of it shows
+});
+
+test('the reader\'s own letter is in doubt if no chain holds it, though they agree on no other', () => {
+  // Only the top of the 'h' is open: it is that of a 'b' and a 'k' too, but not of an 'x'
+  const words = [['one that house', 30]], bar = { x0: Math.floor(penOf(ROMAN, words, 3)), x1: Math.floor(penOf(ROMAN, words, 7)), y0: Y - 8, y1: Y + 5 };
+  noneWrong(ask(ROMAN, words, [bar], { given: { 4: 'x' } }));
+});
+
+test('the open half of an `h` read as a whole `i` or `l` beside a bar is no sure letter', () => {
+  for (const [text, i, ch] of [['one that house', 4, 'i'], ['one that house', 4, 'l'], ['my old book', 5, 'l'], ['my old bark is', 8, 'i']]) for (const show of [5, 7]) {
+    const words = [[text, 30]], r = ask(ROMAN, words, [{ x0: Math.floor(penOf(ROMAN, words, i)) + show, x1: Math.floor(penOf(ROMAN, words, i + 2)), y0: Y - 14, y1: Y + 5 }], { given: { [i]: ch }, whole: true });
+    noneWrong(r); assert.ok(sure(r.at(i)), `${r.truth[i].ch} for ${ch}`);
+  }
+});
+
+test('without an answer the reader\'s own letters still need their five pixels', () => {
+  // The hidden word is of another font, so no chain fits. One column of the reader's letter is open.
+  const set = freeSet(ROMAN), { page } = draw([{ font: ROMAN, text: 'house', x: 30, y: Y }, { font: 'dejavuserif786', text: 'WQ@', x: 74, y: Y }, { font: ROMAN, text: 'there', x: 150, y: Y }], { w: 420, h: 110 });
+  const lay = (text, x) => Render.layoutLine(set, text, x, { spaceAdv: 4 }).glyphs.map(({ ch, pen, adv }) => ({ ch, pen, adv }));
+  for (let y = Y - 13; y < Y + 5; y++) page.gray.fill(0, y * page.w + 76, y * page.w + 118);
+  page._det = Engine.detectObjects(page);
+  const own = { ch: '|', pen: 74, adv: 3.2, clip: 20, visible: 3 }, line = { set, font: ROMAN, phy: 0, baseline: Y, top: Y - 20, bot: Y + 8, clean: true, tol: 0, fails: [], residual: 0, spaceAdv: 4, glyphs: [...lay('house', 30), own, ...lay('there', 150)] };
+  const now = Cuts.readCuts(page, [line], page._det.objects, { only: [{ x0: 76, x1: 118, y0: Y - 13, y1: Y + 5 }] }).lines[0].glyphs;
+  assert.ok(!now.some(q => q.ch === '|' && !q.unproven));
+});
