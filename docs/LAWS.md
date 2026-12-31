@@ -264,8 +264,12 @@ between the last sure letter on each side of a bar as one question.
   an open comma there was lost, and every `<` beside an address was in doubt.
 - Whoever goes on working with the lines asks with `apart`, as Recto does. Letters of
   the hidden text then stand in `cut` and not in the line, where their ink would count
-  as explained in a string test (below). A letter of which more shows than is hidden is
-  open text and stays: a bar measured past an open comma is 3.3 px too wide.
+  as explained in a string test (below). A letter beside the bars of which more shows than
+  they hide is open text and stays: a bar measured past an open comma is 3.3 px too wide.
+  A letter whose body a bar covers never stays, however much of its foot shows.
+- Count what is hidden of a letter over all bars. With bars on two lines set close, the
+  question about the lower one sees the feet of the upper line. It once called those
+  letters open text: five on 4 of 570 real pages.
 
 [CUT-LETTERS.md](CUT-LETTERS.md) has the measurements and the limits.
 

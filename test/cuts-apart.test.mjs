@@ -72,6 +72,38 @@ test('two stray pixels over an open `<` or `>` do not put it in doubt: the page 
   }
 });
 
+// letters of the line that the reader did not have and whose body stands under one of the bars
+const leaked = (now, was, bars) => now.glyphs.filter(g => !was?.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.6) && bars.some(b => g.pen + g.adv / 2 > b.x0 && g.pen + g.adv / 2 < b.x1 && b.y0 < now.baseline - 5 && b.y1 >= now.baseline - 3));
+
+test('a letter whose foot shows between two bars is not open text: what the other bar hides counts too', async () => {
+  // e-mail headers: a bar on each of two lines set close, and between them two rows in which the tails of the upper line show
+  let named = 0;
+  for (const dx of [0, 0.25, 0.5, 0.75]) for (const gap of [1, 2]) {
+    const font = 'nimbus791', y = 40, own = freeSet(font), { page } = draw([{ font, text: 'write to jiggy.pop@muster.org at noon', x: 30 + dx, y }, { font, text: 'copy for somebody else at noon today', x: 30, y: y + 14 }, { font, text: TEXT[1], x: 30, y: 80 }], { w: 560, h: 110 });
+    const truth = at((await Engine.readPage(page, [own], { tol: 0 })).lines, y).glyphs, from = truth.find(g => g.ch === 'j'), end = truth.filter(g => g.ch === 'g').at(-1), upper = { x0: Math.floor(from.pen), x1: Math.ceil(end.pen + end.adv), y0: y - 9, y1: y + 2 }, lower = { x0: upper.x0 - 40, x1: upper.x1 + 20, y0: y + 2 + gap, y1: y + 15 };
+    for (const bar of [upper, lower]) for (let r = bar.y0; r < bar.y1; r++) for (let c = bar.x0; c < bar.x1; c++) page.gray[r * page.w + c] = 0;
+    page._det = null;
+    const read = await Engine.readPage(page, [own], { tol: 0 }), was = at(read.lines, y), now = at(Cuts.readCuts(page, read.lines, read.objects, { only: [upper, lower], apart: true }).lines, y);
+    assert.deepStrictEqual(leaked(now, was, [upper, lower]).map(name), [], `${dx} ${gap}`);
+    named += now.cut?.length ?? 0;
+  }
+  assert.ok(named, 'some letters are named, apart from the line');
+});
+
+test('a letter with its body under the bar is hidden text, also when more of it shows than is hidden', async () => {
+  let named = 0;
+  for (const dx of [0, 0.25, 0.5, 0.75]) for (const foot of [-2, -1, 0]) {      // the loop of a Times `g` has more ink than the rest of it
+    const y = 40, { page } = draw([{ font: FONT, text: 'He met a gang of eggs, who was late', x: 30 + dx, y }, { font: FONT, text: TEXT[1], x: 30, y: 70 }], { w: 560, h: 100 });
+    const truth = at((await Engine.readPage(page, [set], { tol: 0 })).lines, y).glyphs, g = truth.filter(q => q.ch === 'g'), bar = { x0: Math.floor(g[0].pen), x1: Math.ceil(g.at(-1).pen + g.at(-1).adv), y0: y - 14, y1: y + foot };
+    for (let r = bar.y0; r < bar.y1; r++) for (let c = bar.x0; c < bar.x1; c++) page.gray[r * page.w + c] = 0;
+    page._det = null;
+    const read = await Engine.readPage(page, [set], { tol: 0 }), was = at(read.lines, y), now = at(Cuts.readCuts(page, read.lines, read.objects, { only: [bar], apart: true }).lines, y);
+    assert.deepStrictEqual(leaked(now, was, [bar]).map(name), [], `${dx} ${foot}`);
+    named += now.cut?.length ?? 0;
+  }
+  assert.ok(named, 'some letters are named, apart from the line');
+});
+
 test('a letter that shows beside the black says how far out: the hidden text starts there', async () => {
   let seen = 0;
   for (const [n, from] of [[0, 4], [0, 7], [0, 10], [1, 5], [1, 9], [2, 9]]) for (const show of [1, 2, 3]) {
