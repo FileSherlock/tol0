@@ -286,7 +286,10 @@ between the last sure letter on each side of a bar as one question.
   a letter the reader doubts stays in doubt, or it passes for the open word beside the bar.
   A letter dropped as the bar's own black comes back in doubt if none is found in its place, or
   the line has an unread place and loses its certificate. A sure letter keeps its word if only its
-  accent could be hidden. Half a comma beside the bar is open text in doubt.
+  accent could be hidden. A comma that shows beside the bar is open text, also where the bar of the
+  next line hides its foot: kept apart, it left the word before it a comma too narrow (4 px).
+  In the corner between two bars their shapes claim more than they cover. A cell that shows the
+  sign's own byte, or white paper, is open there.
 - `shows` tells how far a hidden letter reaches past the black, within its own width. The overhang
   of a `j` belongs to the letter before: taken for the start of the text, one space was counted for two.
 - Look at all bars, not only the one a question is about. With bars on two lines set

@@ -204,7 +204,22 @@ test('the overhang of a letter is not where the hidden text starts', async () =>
   assert.ok(g, 'the j is named'); assert.ok(!g.shows || g.shows[0] >= bar.x0, `it shows from ${g.shows}`); assert.ok(!(L.tips ?? []).some(([a]) => a < bar.x0), JSON.stringify(L.tips));
 });
 
-test('half a comma beside the bar is open text in doubt, not the hidden text\'s last sign', async () => {
+test('a comma whose foot the next line\'s bar covers stays in a line that is found again', async () => {
+  // The bar takes the start of the line, and the reader had none of the rest (it is handed on unread here). The comma was
+  // kept apart, and the word before it came out a comma too narrow.
+  let found = 0;
+  for (const [font, dx] of [[FONT, 0], [FONT, 0.5], ['nimbusromlin942', 0.25], ['nimbusrombd1024', 0]]) for (const foot of [2.28, 3.28]) {
+    const y = 40, own = freeSet(font), { page } = draw([{ font, text: 'Wednesday, and the clerk was late', x: 45 + dx, y }, { font, text: TEXT[1], x: 30, y: y + 18 }, { font, text: TEXT[0], x: 30, y: y + 60 }], { w: 560, h: 120 });
+    const truth = at((await Engine.readPage(page, [own], { tol: 0 })).lines, y).glyphs, comma = truth.find(g => g.ch === ','), upper = { x0: 43.95, x1: comma.pen - 0.05, y0: y - 8.38, y1: y + 4.16 }, lower = { x0: comma.pen - 10.5, x1: comma.pen + 107, y0: y + foot, y1: y + 17 };
+    for (const bar of [upper, lower]) for (let r = Math.floor(bar.y0); r < bar.y1; r++) for (let c = Math.floor(bar.x0); c < bar.x1; c++) page.gray[r * page.w + c] = under(page.gray[r * page.w + c], coverAt(bar, c, r));
+    page._det = null; const read = await Engine.readPage(page, [own], { tol: 0 }), lines = read.lines.map(L => (L.baseline === y ? { glyphs: [], fails: [Math.floor(comma.pen) + 12], top: L.top, bot: L.bot, objects: L.objects, boxes: L.boxes } : L));
+    const L = at(Cuts.readCuts(page, lines, read.objects, { only: [upper, lower], apart: true }).lines, y), of = l => (l ?? []).find(g => g.ch === ',' && Math.abs(g.pen - comma.pen) <= 0.5), what = `${font} ${dx} foot ${foot}`;
+    if (!L) continue; found++; assert.ok(!of(L.cut), `${what}: kept apart`); assert.ok(of(L.glyphs), `${what}: the comma is gone`);
+  }
+  assert.ok(found >= 6, `${found} lines found: the test shows nothing`);
+});
+
+test('half a comma beside the bar is open text, not the hidden text\'s last sign', async () => {
   let seen = 0;
   for (const [font, x] of [[FONT, 30], ['dejavuserif786', 48], ['nimbusromlin768', 30.5]]) for (const over of [1, 2]) for (const top of [-13, -6]) {
     const y = 40, own = freeSet(font), { page } = draw([{ font, text: 'He met Greta Vance, who came late', x, y }, { font, text: TEXT[1], x: 30, y: 70 }], { w: 560, h: 100 });
