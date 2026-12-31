@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import Cuts from '../engine/cuts.js';
 import Engine from '../engine/ocr-engine.js';
+import Render from '../engine/render.js';
 import { draw, evenGrays, freeSet } from '../tools/lookup/cases.mjs';
 
 const ROMAN = 'nimbusrom1024', MONO = 'nimbus791';
@@ -112,4 +113,18 @@ test('a bar that reaches past the side of the page is asked for once', async () 
 test('a page whose objects were not kept can have a row that was not read', async () => {
   const { page, read, only } = await cut(ROMAN, 1, 12, 16, -5, 4), row = { set: null, baseline: null, glyphs: [], fails: [40], top: only[0].y0, bot: only[0].y1 }, ask = () => Cuts.readCuts(page, [...read.lines, row], read.objects, { only }).lines, was = ask();
   page._det = null; assert.deepStrictEqual(ask(), was);
+});
+
+test('what a bar leaves of a letter in a font nobody has is no certain letter of a line that is found again', async () => {
+  // of a bold `É` a gray bar takes the top. Its stem was read twice, as an `í` and an `i` of the line's font, and each left ink unexplained
+  const font = 'nimbussanslin853', other = 'nimbusrombd1024', own = freeSet(font), bold = freeSet(other); let found = 0, right = 0;
+  for (const tone of [0, 85]) for (const word of ['QW!dÜrwÉ.', 'THE FILM', 'Hill Dr. É', 'ÜbEÉlIL']) for (const dx of [0, 0.25, 0.5, 0.75]) {
+    const rows = [{ font, text: 'Bright oak', x: 7, y: 40 }, { font: other, text: word, x: 110.5 + dx, y: 40 }, { font, text: 'more sun', x: 235, y: 40 }, { font, text: 'Rainy days okzLkw9,8 in May', x: 19, y: 53 }, { font, text: 'Quiet hills', x: 18, y: 90 }], { page } = draw(rows, { w: 350, h: 104 });
+    for (let y = 24; y < 30; y++) page.gray.fill(tone, y * page.w + 121, y * page.w + 213); page._det = null;
+    const at = lines => lines.find(L => L.set && L.baseline === 40), read = await Engine.readPage(page, [own], { tol: 0 }), L = at(Cuts.readCuts(page, read.lines, read.objects, { only: read.objects.filter(o => o.type === 'box') }).lines);
+    if (!L || at(read.lines)) continue; found++;
+    const truth = rows.slice(0, 3).flatMap(r => Render.layoutLine(r.font === other ? bold : own, r.text, r.x, { spaceAdv: r.font === other ? 4 : null }).glyphs);
+    for (const g of L.glyphs) if (!g.unproven) { const ok = truth.some(q => same(g, q)); right += ok; assert.ok(ok || (g.pen < 100 || g.pen >= 234), `gray ${tone}, ${word} ${dx}: ${g.ch}@${g.pen} is certain and wrong`); }
+  }
+  assert.ok(found >= 4 && right > 8 * found, `${found} lines found, ${right} letters right`);
 });

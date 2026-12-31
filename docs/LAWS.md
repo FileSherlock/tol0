@@ -281,6 +281,9 @@ between the last sure letter on each side of a bar as one question.
   reader took that foot for a comma, the comma goes and the letter stands in `cut`. Do not take
   out every letter a bar reaches into: under a bar drawn too high the reader has some letters of a
   word, without the others it falls into pieces, and a piece passes for the word beside the bar.
+- A line found again is not counted against the page's ink a second time. So a letter of it that
+  left ink unexplained (`pending`) needs its own proof, or it is in doubt: what a bar left of a
+  bold `É`, in a font nobody had, was read twice, as an `í` and an `i`.
 - With `apart` the reader's word stands where nothing better is known. These cost right widths before
   they were rules (found with Carbon's pages, `recto-eval/tools/label-bars.mjs`):
   a letter the reader doubts stays in doubt, or it passes for the open word beside the bar.
