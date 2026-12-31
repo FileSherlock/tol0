@@ -251,7 +251,10 @@ between the last sure letter on each side of a bar as one question.
   help: a font can change inside a word. Enough is one more than any sliver of another
   font shows that looks like a wrong letter: five in most sets, up to nine in 15 of 119
   (`engine/cut-proof.js`, made by `cut-twins.mjs --all --write`). A set that was not
-  compared needs nine.
+  compared needs nine. On a page with a palette compare the grays the page shows: in four
+  grays most neighbours are one shade, and a corner of a bold `S7` was a certain `J` (found by Carbon).
+- Where no chain gives every byte, none tells of a rival whose other part the bar hides. Ask
+  for it at the letter's place: a `.` there can be the foot of a `:` (found by Carbon).
 - `accent` marks a letter in doubt only because the bar can hide its accent.
 - Take the bar's shape, gray and soft rows from its own pixels, not from the box found.
   An edge shorter than 0.85 of the type size tells nothing: one stem can darken all of it.
@@ -260,6 +263,8 @@ between the last sure letter on each side of a bar as one question.
   over four rows. The edge of a bar aslant tells nothing at all. Taken for stems, such
   rows made an `à` a certain `ò` (found by Astra).
 - Look for no lost line on a page of fewer than 16 grays: dots and colons fit anything there.
+  With a palette of more, each letter of a line found that way needs its own proof: the dot in an `a`
+  passed for a full stop.
 - Beside a bar the reader can take half an `h` for an `i`. A letter with two pixels
   that speak against it is no anchor. Not so a letter the reader took whole if the page
   shows enough of its own bytes to prove it by the rule above: stray ink beside a `<`
@@ -271,9 +276,19 @@ between the last sure letter on each side of a bar as one question.
   the hidden text then stand in `cut` and not in the line, where their ink would count
   as explained in a string test (below). A letter beside the bars of which over half
   shows is open text and stays: a bar measured past an open comma is 3.3 px too wide.
-  A letter whose body a bar covers never stays, however much of its foot shows. Ask the page
+  A letter whose body a bar covers by half never stays, however much of its foot shows. Ask the page
   too, not only the shapes of the bars: is it black where the letter has no ink? Where the
-  reader took that foot for a comma, the comma goes and the letter stands in `cut`.
+  reader took that foot for a comma, the comma goes and the letter stands in `cut`. Do not take
+  out every letter a bar reaches into: under a bar drawn too high the reader has some letters of a
+  word, without the others it falls into pieces, and a piece passes for the word beside the bar.
+- With `apart` the reader's word stands where nothing better is known. These cost right widths before
+  they were rules (found with Carbon's pages, `recto-eval/tools/label-bars.mjs`):
+  a letter the reader doubts stays in doubt, or it passes for the open word beside the bar.
+  A letter dropped as the bar's own black comes back in doubt if none is found in its place, or
+  the line has an unread place and loses its certificate. A sure letter keeps its word if only its
+  accent could be hidden. Half a comma beside the bar is open text in doubt.
+- `shows` tells how far a hidden letter reaches past the black, within its own width. The overhang
+  of a `j` belongs to the letter before: taken for the start of the text, one space was counted for two.
 - Look at all bars, not only the one a question is about. With bars on two lines set
   close, the question about the lower one sees the feet of the upper line: count what
   every bar hides of a letter. And the gray under another bar is that bar's, so any ink

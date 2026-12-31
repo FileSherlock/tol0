@@ -118,7 +118,25 @@ test('ink that runs along the first or the last row of the page ends at its side
   }
 });
 
-test('where a bar is too long to be asked about, the letter the reader made of its end is in doubt', () => {
-  const text = Array(24).fill('the house').join(' '), { glyphs, now } = lone(text, 20, Y, { w: 1700, h: 110 }, g => ({ x0: Math.floor(g[8].pen) + 2, x1: Math.floor(g[8].pen) + 1300, y0: Y - 14, y1: Y + 5 }), { own: [g => ({ ch: 'l', pen: g[8].pen, adv: 4.4, clip: 20, visible: 6 })] });
-  assert.strictEqual(glyphs[8].ch, 't'); assert.ok(now.find(g => g.pen === glyphs[8].pen).unproven);
+test('a bar across a very wide page is asked about, and one too long for that leaves the letter at its end in doubt', () => {
+  // the reader made an `l` of the end of a `t`
+  const at = (words, w, long) => { const { glyphs, now } = lone(Array(words).fill('the house').join(' '), 20, Y, { w, h: 110 }, g => ({ x0: Math.floor(g[8].pen) + 2, x1: Math.floor(g[8].pen) + long, y0: Y - 14, y1: Y + 5 }), { own: [g => ({ ch: 'l', pen: g[8].pen, adv: 4.4, clip: 20, visible: 6 })] }); return { t: glyphs[8], now: now.filter(g => Math.abs(g.pen - glyphs[8].pen) < 3) }; };
+  const wide = at(24, 1700, 1300), long = at(66, 4500, 4200); assert.strictEqual(wide.t.ch, 't');
+  assert.ok(!wide.now.some(g => g.ch !== 't' && !g.unproven), JSON.stringify(wide.now)); assert.ok(wide.now.some(g => g.ch === 't'), 'the t is found');
+  assert.ok(long.now.length && long.now.every(g => g.unproven), JSON.stringify(long.now));
 });
+
+test('an open letter beside a bar as wide as a scan stays certain', () => {
+  const { glyphs, now } = lone('Start', 20, Y, { w: 1480, h: 110 }, () => ({ x0: 70, x1: 1290, y0: Y - 14, y1: Y + 5 }), { own: Render.layoutLine(freeSet(ROMAN), 'End of the line here', 1290, { spaceAdv: 4 }).glyphs.map(({ ch, pen, adv }) => () => ({ ch, pen, adv })), before: page => Render.paste(page, Render.renderLine(freeSet(ROMAN), Render.layoutLine(freeSet(ROMAN), 'End of the line here', 1290, { spaceAdv: 4 }).glyphs, Y, {}), freeSet(ROMAN)) });
+  assert.ok(glyphs.length); const E = now.find(g => g.ch === 'E'); assert.ok(E && !E.unproven, JSON.stringify(E));
+});
+
+test('where the text does not add up, a `.` whose upper half could lie under the bar is in doubt', async () => {
+  // a field printed over the end of its label, off the grid of this font: no chain holds, and no chain told of the `:` (Carbon's example)
+  const font = 'nimbus791', own = freeSet(font), page = draw([{ font, text: 'Account ID:', x: 20, y: 40 }, { font, text: 'E4829', x: 95.75, y: 40 }, { font, text: 'Status: active record on file', x: 20, y: 70 }], { w: 380, h: 95 }).page;
+  for (let y = 24; y < 35; y++) for (let x = 91; x < 161; x++) page.gray[y * page.w + x] = x === 91 ? Math.round(0.75 * page.gray[y * page.w + x]) : 0; page._det = null;
+  const read = await Engine.readPage(page, [own], { tol: 0 }), dot = L => L.glyphs.find(g => '.:'.includes(g.ch) && Math.abs(g.pen - 94.25) <= 0.5), row = lines => lines.find(L => L.set && L.baseline === 40);
+  assert.strictEqual(dot(row(read.lines))?.ch, '.', 'the reader takes the colon for a full stop');
+  const now = dot(row(Cuts.readCuts(page, read.lines, read.objects, { only: read.objects.filter(o => o.type === 'box') }).lines)); assert.ok(now.ch === ':' || now.unproven, JSON.stringify(now));
+});
+

@@ -24,7 +24,9 @@ test('new letters leave the line with their marks, and the letters of the line s
   let kept = 0;
   for (const n of [0, 1, 2]) for (const [y0, y1] of [[-6, 4], [-13, -4]]) {
     const { read, cut, y } = await barred(n, 10, 18, y0, y1), was = at(read.lines, y), all = at(cut(), y), now = at(cut(true), y);
-    assert.deepStrictEqual([...now.glyphs, ...now.cut ?? []].sort((a, b) => a.pen - b.pen), all.glyphs, 'nothing lost, nothing twice');
+    const both = [...now.glyphs, ...now.cut ?? []].sort((a, b) => a.pen - b.pen); assert.deepStrictEqual(both.map(name), all.glyphs.map(name), 'nothing lost, nothing twice');
+    // each as readCuts has it, or as the reader does: where that doubts it, and where only its accent could be hidden
+    both.forEach((g, i) => { const q = was.glyphs.find(q => name(q) === name(g)); if (g !== q) assert.deepStrictEqual(g, all.glyphs[i]); else assert.ok(q.unproven || !all.glyphs[i].unproven || all.glyphs[i].accent, name(g)); });
     for (const g of now.glyphs) assert.ok(was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5 * q.adv) || g.visible > g.clip, `${name(g)} is hidden text`);
     for (const g of now.cut ?? []) { kept++; assert.ok(g.clip, `${name(g)}: nothing of it is hidden`); assert.ok(g.under && !was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5), name(g)); assert.ok(now.frags.includes(Math.floor(g.pen))); }
     for (const c of was.fails) assert.ok(now.fails.includes(c) || now.cut.some(g => Math.abs(g.pen - c) < 12), `the open mark at ${c} went without a letter`);
@@ -163,6 +165,51 @@ test('a pixel that the next letter darkens takes no proof from an open letter', 
   const read = await Engine.readPage(page, [own], { tol: 0 }), g = L => L.glyphs.find(q => q.ch === 'g'), was = at(read.lines, 60), now = at(Cuts.readCuts(page, read.lines, read.objects, { only: read.objects.filter(o => o.type === 'box'), apart: true }).lines, 60);
   assert.ok(g(was) && !g(was).unproven, 'the reader is sure of it');
   assert.ok(g(now) && !g(now).unproven);
+});
+
+test('a line keeps its certificate and gets no new unread place, and what the reader doubts stays in doubt', async () => {
+  // The bar starts late or ends early, so part of the first or last letter shows. The reader's guess at it was dropped
+  // as the bar's own black, or became certain and passed for the word beside the bar. Both cost the right width (found with Carbon's pages).
+  let doubted = 0, partly = 0;
+  for (const n of [0, 1, 2]) for (const [from, to] of [[4, 9], [10, 18], [13, 20], [19, 26]]) for (const dx of [1, 2, 3, 4]) for (const [y0, y1] of [[-13, 4], [-13, -4], [-6, 4]]) {
+    const { page, bar, read, y } = await barred(n, from, to, y0, y1, dx), what = `row ${n}, letters ${from} to ${to}, ${dx} px late, ${y0} to ${y1}`; if (!at(read.lines, y)) continue;
+    const lines = read.lines.map(L => (L.baseline === y ? { ...L, glyphs: L.glyphs.map(g => (g.clip ? { ...g, unproven: true } : g)) } : L));      // as the lookup marks a letter at a bar that has a rival
+    const was = at(lines, y), now = at(Cuts.readCuts(page, lines, read.objects, { only: [bar], apart: true }).lines, y);
+    assert.ok(now.fails.every(c => was.fails.includes(c)), `${what}: ${was.fails} became ${now.fails}`); assert.ok(now.clean || !was.clean, `${what}: the certificate is gone`);
+    for (const q of was.glyphs) if (q.unproven) { doubted++; const g = now.glyphs.find(g => name(g) === name(q)); assert.ok(!g || g.unproven, `${what}: ${name(q)} was in doubt`); }
+    for (const g of now.cut ?? []) if (g.shows) { partly++; assert.ok(g.shows[0] >= Math.floor(g.pen) && g.shows[1] <= Math.ceil(g.pen + g.adv), `${what}: ${name(g)} shows in ${g.shows}`); }
+  }
+  assert.ok(doubted > 5 && partly > 50, `${doubted} in doubt, ${partly} that show`);
+});
+
+test('the overhang of a letter is not where the hidden text starts', async () => {
+  // `From:  jill`: the `j` begins a pixel before its own place. Taken for the start, one space was counted and not two, and the right name no longer fitted.
+  const font = 'nimbusromlin768', own = freeSet(font), y = 54, { page } = draw([{ font, text: 'To: Jane Doe at the main office today', x: 48, y: 40 }, { font, text: 'From:  jill miller today at noon', x: 48, y }, { font, text: TEXT[1], x: 48, y: 80 }], { w: 300, h: 100 });
+  const truth = at((await Engine.readPage(page, [own], { tol: 0 })).lines, y).glyphs, j = truth[5], bar = { x0: Math.floor(j.pen), x1: Math.floor(truth[14].pen + truth[14].adv), y0: y - 11, y1: y + 3 }, upper = { x0: 62, x1: 116, y0: 29, y1: y - 7 }; assert.strictEqual(j.ch, 'j');
+  cover(page, [bar, upper]); const read = await Engine.readPage(page, [own], { tol: 0 }), L = at(Cuts.readCuts(page, read.lines, read.objects, { only: [bar, upper], apart: true }).lines, y), g = L.cut?.find(g => g.ch === 'j' && Math.abs(g.pen - j.pen) <= 0.5);
+  assert.ok(g, 'the j is named'); assert.ok(!g.shows || g.shows[0] >= bar.x0, `it shows from ${g.shows}`); assert.ok(!(L.tips ?? []).some(([a]) => a < bar.x0), JSON.stringify(L.tips));
+});
+
+test('half a comma beside the bar is open text in doubt, not the hidden text\'s last sign', async () => {
+  let seen = 0;
+  for (const [font, x] of [[FONT, 30], ['dejavuserif786', 48], ['nimbusromlin768', 30.5]]) for (const over of [1, 2]) for (const top of [-13, -6]) {
+    const y = 40, own = freeSet(font), { page } = draw([{ font, text: 'He met Greta Vance, who came late', x, y }, { font, text: TEXT[1], x: 30, y: 70 }], { w: 560, h: 100 });
+    const truth = at((await Engine.readPage(page, [own], { tol: 0 })).lines, y).glyphs, comma = truth.find(g => g.ch === ','), bar = { x0: Math.floor(truth[5].pen), x1: Math.floor(comma.pen) + over, y0: y + top, y1: y + 4 };
+    cover(page, [bar]); const read = await Engine.readPage(page, [own], { tol: 0 }), L = at(Cuts.readCuts(page, read.lines, read.objects, { only: [bar], apart: true }).lines, y), of = list => (list ?? []).find(g => g.ch === ',' && Math.abs(g.pen - comma.pen) <= 0.5);
+    assert.ok(!of(L.cut)?.shows || of(L.cut).shows[0] < bar.x1, `${font} ${over} ${top}: kept apart`); if (of(L.glyphs)) { seen++; assert.ok(of(L.glyphs).unproven || of(L.glyphs).visible > of(L.glyphs).clip || of(at(read.lines, y).glyphs), `${font} ${over} ${top}: certain`); }
+  }
+  assert.ok(seen >= 3, `${seen} commas in the line`);
+});
+
+test('the line below a bar that reaches down to its letters is handed on as it was', async () => {
+  // only an accent could be hidden there, and an accent changes neither a letter's place nor its width
+  for (const font of ['dejavusansmonolin1024', FONT, 'nimbusromlin768']) {
+    const own = freeSet(font), y = 55, { page } = draw([{ font, text: 'Upper line with secret word here', x: 20, y: 40 }, { font, text: 'we see more warm sun now', x: 20, y }, { font, text: 'Third clean line with four words', x: 20, y: 85 }], { w: 460, h: 105 });
+    const top = Math.min(...at((await Engine.readPage(page, [own], { tol: 0 })).lines, y).glyphs.map(g => { const r = own.byPhy.get(0).find(r => r.ch === g.ch); return y + r.dy + Math.min(...r.inkR); })), bar = { x0: 60, x1: 210, y0: 25, y1: top };
+    cover(page, [bar]); const read = await Engine.readPage(page, [own], { tol: 0 }), i = read.lines.findIndex(L => L.set && L.baseline === y);
+    assert.ok(Cuts.readCuts(page, read.lines, read.objects, { only: [bar] }).lines[i].glyphs.some(g => g.accent), `${font}: without apart the doubt is told`);
+    assert.strictEqual(Cuts.readCuts(page, read.lines, read.objects, { only: [bar], apart: true }).lines[i], read.lines[i], font);
+  }
 });
 
 test('a letter that shows beside the black says how far out: the hidden text starts there', async () => {

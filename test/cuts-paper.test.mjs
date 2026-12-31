@@ -46,3 +46,14 @@ test('the steps of a paper', () => {
   assert.deepStrictEqual(stepsOf('ink-0563c1+pal256-after'), { before: [], ink: '0563c1', bar: [], after: ['pal256-after'] });
   assert.throws(() => stepsOf('gray64'), /unknown/);
 });
+
+test('on a page with a handful of grays a sliver of bold text is no certain letter', async () => {
+  // two bars leave a corner of `S74eNT` in bold. In four grays it looks like a `J` of the line's font; pixels of one shade on the page tell nothing (Carbon's example)
+  const font = 'dejavuserif786', bold = 'nimbusrombd1024', own = freeSet(font);
+  for (const levels of [3, 4, 6]) for (const dx of [0, 0.25, 0.5, 0.75]) {
+    const Q = evenGrays(levels), { page } = draw([{ font, text: 'Bright oak', x: 14, y: 42 }, { font: bold, text: 'S74eNT', x: 115 + dx, y: 44 }, { font, text: 'warm sun', x: 225, y: 42 }, { font, text: 'Quiet hills in the morning', x: 14, y: 74 }], { w: 360, h: 96, Q });
+    for (const [x0, x1, y0, y1] of [[107, 192, 23, 38], [120, 186, 26, 45]]) for (let y = y0; y < y1; y++) page.gray.fill(0, y * page.w + x0, y * page.w + x1);
+    page.rgbQuant = Q; page._det = null; const read = await Engine.readPage(page, [own], { tol: 0, quant: Q }); for (const L of read.lines) L.quant = true;
+    for (const L of Cuts.readCuts(page, read.lines, read.objects, { only: read.objects.filter(o => o.type === 'box') }).lines) for (const g of L.glyphs) if (g.under && L.baseline < 50) assert.ok(g.unproven, `${levels} grays, ${dx}: ${g.ch} at ${g.pen}`);
+  }
+});
