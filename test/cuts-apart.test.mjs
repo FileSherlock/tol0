@@ -1,0 +1,96 @@
+// readCuts with `apart`: the letters it names, for whoever goes on working with the lines (engine/cuts.js). Every page is drawn here with free fonts.
+import test from 'node:test';
+import assert from 'node:assert';
+import Blind from '../engine/blindocr.js';
+import Cuts from '../engine/cuts.js';
+import Engine from '../engine/ocr-engine.js';
+import { coverAt, under } from '../tools/cut-bench.mjs';
+import { draw, freeSet } from '../tools/lookup/cases.mjs';
+
+const FONT = 'nimbusrom1024', TEXT = ['The quick brown fox jumps over the lazy dog', 'while five wizards box and judge my vow', 'see page 17 for the list of 2,358 items sold'], set = freeSet(FONT);
+const name = g => `${g.ch}${g.pen}`, at = (lines, y) => lines.find(L => L.set && L.baseline === y);
+
+/** Row `n` with a bar from `dx0` px after the start of letter `from` to the end of letter `to`, rows y0 … y1 about its baseline. */
+async function barred(n, from, to, y0, y1, dx0 = 0) {
+  const y = 40 + 30 * n, { page } = draw(TEXT.map((text, i) => ({ font: FONT, text, x: 30, y: 40 + 30 * i })), { w: 560, h: 140 });
+  const truth = at((await Engine.readPage(page, [set], { tol: 0 })).lines, y).glyphs, bar = { x0: Math.floor(truth[from].pen) + dx0, x1: Math.floor(truth[to + 1].pen), y0: y + y0, y1: y + y1 };
+  for (let r = bar.y0; r < bar.y1; r++) for (let c = bar.x0; c < bar.x1; c++) page.gray[r * page.w + c] = under(page.gray[r * page.w + c], coverAt(bar, c, r));
+  page._det = null;
+  const read = await Engine.readPage(page, [set], { tol: 0 });
+  return { page, y, truth, bar, read, cut: apart => Cuts.readCuts(page, read.lines, read.objects, { only: [bar], apart }).lines };
+}
+
+test('new letters leave the line with their marks, and the letters of the line stay where they were', async () => {
+  let kept = 0;
+  for (const n of [0, 1, 2]) for (const [y0, y1] of [[-6, 4], [-13, -4]]) {
+    const { read, cut, y } = await barred(n, 10, 18, y0, y1), was = at(read.lines, y), all = at(cut(), y), now = at(cut(true), y);
+    assert.deepStrictEqual([...now.glyphs, ...now.cut ?? []].sort((a, b) => a.pen - b.pen), all.glyphs, 'nothing lost, nothing twice');
+    for (const g of now.glyphs) assert.ok(was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5 * q.adv) || g.visible > g.clip, `${name(g)} is hidden text`);
+    for (const g of now.cut ?? []) { kept++; assert.ok(g.clip >= g.visible, name(g)); assert.ok(g.under && !was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5), name(g)); assert.ok(now.frags.includes(Math.floor(g.pen))); }
+    for (const c of was.fails) assert.ok(now.fails.includes(c) || now.cut.some(g => Math.abs(g.pen - c) < 12), `the open mark at ${c} went without a letter`);
+    const { text } = Blind.shape([{ ...now }], read.objects, L => L.font).lines[0], before = Blind.shape([{ ...was }], read.objects, L => L.font).lines[0].text;
+    const bare = new Set(now.glyphs.filter(g => g.visible > g.clip && !was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5 * q.adv)).map(g => g.ch));
+    assert.ok([...text.replace(/[\s□]/g, '')].filter(ch => !bare.has(ch)).join('') === [...before.replace(/[\s□]/g, '')].filter(ch => !bare.has(ch)).join(''), 'the text says what it said, and what is open');
+  }
+  assert.ok(kept > 20, `${kept} letters kept apart`);
+});
+
+test('a comma that touches the bar is open text, also where the reader had left it open', async () => {
+  const y = 40, { page } = draw([{ font: FONT, text: 'He met Miller, who was late', x: 30, y }, { font: FONT, text: TEXT[1], x: 30, y: 70 }], { w: 560, h: 100 });
+  const truth = at((await Engine.readPage(page, [set], { tol: 0 })).lines, y).glyphs, comma = truth.find(g => g.ch === ','), bar = { x0: Math.floor(truth[5].pen), x1: Math.floor(comma.pen), y0: y - 14, y1: y + 4 };
+  for (let r = bar.y0; r < bar.y1; r++) for (let c = bar.x0; c < bar.x1; c++) page.gray[r * page.w + c] = 0;
+  page._det = null;
+  const read = await Engine.readPage(page, [set], { tol: 0 }), lines = read.lines.map(L => (L.baseline === y ? { ...L, glyphs: L.glyphs.filter(g => g.ch !== ','), fails: [Math.floor(comma.pen) + 1], clean: false } : L));
+  const L = at(Cuts.readCuts(page, lines, read.objects, { only: [bar], apart: true }).lines, y);
+  assert.ok(L.glyphs.some(g => name(g) === name(comma)) && !L.cut?.some(g => g.ch === ',') && !L.fails.length, JSON.stringify([L.cut, L.fails]));
+});
+
+test('an open comma in the corner of two bars that touch is neither lost nor put in doubt', async () => {
+  // bars over two lines set close, as in the archive: the lower one reaches further, and its edge meets the upper one's beside the comma
+  for (const [font, dx, soft] of [[FONT, 0, 0], [FONT, 0, 0.08], [FONT, 0, 0.3], [FONT, 0.25, 0.6], [FONT, 0.5, 0], ['nimbus791', 0.25, 0.08], ['nimbus791', 0.5, 0.3]]) {
+    const y = 40, own = freeSet(font), { page } = draw([{ font, text: 'He met Miller, who was late', x: 30 + dx, y }, { font, text: TEXT[1], x: 30, y: y + 17 }], { w: 560, h: 100 });
+    const truth = at((await Engine.readPage(page, [own], { tol: 0 })).lines, y).glyphs, comma = truth.find(g => g.ch === ','), upper = { x0: truth[5].pen - soft, x1: comma.pen + soft, y0: y - 14.3, y1: y + 3.4 }, lower = { x0: upper.x0 - 20, x1: upper.x1 + 40, y0: y + 2.7, y1: y + 20.4 };
+    for (const bar of [upper, lower]) for (let r = Math.floor(bar.y0); r < bar.y1; r++) for (let c = Math.floor(bar.x0); c < bar.x1; c++) page.gray[r * page.w + c] = under(page.gray[r * page.w + c], coverAt(bar, c, r));
+    page._det = null;
+    const read = await Engine.readPage(page, [own], { tol: 0 }), was = at(read.lines, y), now = at(Cuts.readCuts(page, read.lines, read.objects, { only: [upper, lower], apart: true }).lines, y), what = `${font} ${dx} ${soft}`;
+    assert.ok(was.glyphs.some(g => name(g) === name(comma) && !g.unproven), `${what}: the reader has it`);
+    assert.ok(now.glyphs.some(g => name(g) === name(comma) && !g.unproven), what);
+    assert.strictEqual(now.clean, was.clean, what);
+  }
+});
+
+test('two stray pixels over an open `<` or `>` do not put it in doubt: the page proves it', async () => {
+  for (const sign of ['<', '>']) {
+    const y = 40, { page } = draw([{ font: FONT, text: 'Write to <anna@muster.org> by noon', x: 30, y }, { font: FONT, text: TEXT[1], x: 30, y: 70 }], { w: 560, h: 100 }), truth = at((await Engine.readPage(page, [set], { tol: 0 })).lines, y).glyphs;
+    const open = truth.find(g => g.ch === '<'), close = truth.find(g => g.ch === '>'), g = sign === '<' ? open : close, bar = { x0: Math.floor(open.pen + open.adv), x1: Math.floor(close.pen), y0: y - 14, y1: y + 4 };
+    for (let r = bar.y0; r < bar.y1; r++) for (let c = bar.x0; c < bar.x1; c++) page.gray[r * page.w + c] = 0;
+    const read = await Engine.readPage(page, [set], { tol: 0 });                       // the line as the reader has it, then two pixels of a hidden letter that reach out over the sign
+    for (const [dx, dy] of [[4, -11], [4, -10]]) page.gray[(y + dy) * page.w + Math.floor(g.pen) + dx] = 120;
+    page._det = null;
+    const now = at(Cuts.readCuts(page, read.lines, read.objects, { only: [bar], apart: true }).lines, y).glyphs.find(q => name(q) === name(g));
+    assert.ok(now && !now.unproven, `${sign}: ${JSON.stringify(now)}`);
+  }
+});
+
+test('a letter that shows beside the black says how far out: the hidden text starts there', async () => {
+  let seen = 0;
+  for (const [n, from] of [[0, 4], [0, 7], [0, 10], [1, 5], [1, 9], [2, 9]]) for (const show of [1, 2, 3]) {
+    const { cut, y, bar, truth } = await barred(n, from, from + 5, -13, 5, show), L = at(cut(true), y), g = L?.cut?.find(q => name(q) === name(truth[from])); if (!g) continue;
+    if (!g.shows) { assert.ok(!L.tips && g.visible < 3, name(g)); continue; }      // paler than the reader counts (gray over 244)
+    seen++; assert.ok(L.tips.some(([a, b]) => a >= Math.floor(truth[from].pen) - 1 && a < bar.x0 && b <= bar.x0), `${name(g)}: ${JSON.stringify(L.tips)}, black from ${bar.x0}`);
+  }
+  assert.ok(seen >= 3, `${seen} such letters`);
+});
+
+test('a line without a new letter is what readCuts gives, and a page the reader copied gets the same answer', async () => {
+  const { page, read, cut, y } = await barred(0, 10, 18, -6, 4), lines = cut(true);
+  lines.forEach((L, i) => { if (L.baseline !== y) assert.strictEqual(L, read.lines[i]); });
+  const say = list => JSON.stringify(list.map(L => [L.glyphs, L.cut].map(l => (l ?? []).map(g => [g.ch, g.pen, !!g.unproven])))), was = say(lines); delete page._det;
+  assert.strictEqual(say(cut(true)), was);
+});
+
+test('an entry says why its letter is in doubt', () => {
+  const L = { set, font: FONT, baseline: 40, fails: [], boxes: [], glyphs: [{ ch: 'e', pen: 10, adv: 7, unproven: true, accent: true, also: 'é' }, { ch: 'i', pen: 17, adv: 4, unproven: true, also: 'j' }, { ch: 'n', pen: 21, adv: 8 }] };
+  const { entries } = Blind.shape([L], [], () => FONT).lines[0];
+  assert.deepStrictEqual(entries.map(({ unproven, accent, also }) => ({ unproven, accent, also })), [{ unproven: true, accent: true, also: 'é' }, { unproven: true, accent: undefined, also: 'j' }, { unproven: undefined, accent: undefined, also: undefined }]);
+});

@@ -35,8 +35,8 @@ right side. One leaves the **tops** of the letters open, one the **feet**. The f
 most bars in the archive, the collection of PDF files these pages are from: it covers the line, and
 only tails (`g`, `p`, `y`) and the outer letters darken its gray edge.
 
-Only the test tools call this step, and only at bars they painted. No line beside a bar of the
-document itself is used.
+All numbers here are from bars the test tools painted. No line beside a bar of the document
+itself is used.
 
 One document in eight was put aside before the work began. The first table comes from those. That
 run was made three times on the same pages, because the program was corrected twice after the first:

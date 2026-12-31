@@ -39,6 +39,9 @@
 // read at a tolerance, a letter is in doubt if another nearly fits (nearly). Where a byte of
 // the page is off, it is in doubt if another has all of its open ink (twin).
 //
+// `apart` is for whoever goes on working with the lines, as Recto does: the letters of the
+// hidden text are then no part of the line. Its doubts, open signs and the lines found stay.
+//
 // Three things come first. missedBars finds black rectangles that have no box. Letters
 // read out of a bar's own black are dropped (buried). findLost finds the lines that the
 // reader lost as a whole because a bar cuts the letters it looks at first.
@@ -189,9 +192,13 @@
       const rgb = page.rgb ?? page.shown, tint = i => Math.max(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]) > Math.min(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]), near = i => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const j = i + dy * page.w + dx; if (page.converted?.[j] || page.whitened?.[j]) return true; } return false; };
       for (let i = 0; i < w * h; i++) if (state[i] === SOFT) { const p = (Y + Math.floor(i / w)) * page.w + X + i % w; if (tint(p) || (gray[p] < own[i] - 1 && near(p))) state[i] = HIDDEN; }
     }
-    let x0 = w, x1 = 0, y0 = h, y1 = 0; size = 0;
+    return measured(Object.assign(bar, { shape: { X, Y, w, h, state, own, tone } }));
+  }
+  /** A bar with its extent and size from the cells it hides */
+  function measured(bar) {
+    const { X, Y, w, h, state } = bar.shape; let x0 = w, x1 = 0, y0 = h, y1 = 0, size = 0;
     for (let i = 0; i < w * h; i++) if (state[i] === HIDDEN) { const x = i % w, y = Math.floor(i / w); size++; if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; y1 = y + 1; }
-    return Object.assign(bar, { shape: { X, Y, w, h, state, own, tone }, size }, size ? { x0: X + x0, x1: X + x1, y0: Y + y0, y1: Y + y1 } : {});
+    return Object.assign(bar, { size }, size ? { x0: X + x0, x1: X + x1, y0: Y + y0, y1: Y + y1 } : {});
   }
 
   /**
@@ -298,6 +305,35 @@
     return false;
   };
   /**
+   * The pixels by which the page itself proves a letter the reader took whole, or null. A bar's
+   * shape is taken from black and from its edges, and may claim ink that only touches it, most
+   * of all in the corner of two bars. So the page is asked: a pixel that shows the letter's own
+   * byte is the letter's, unless a bar claims it and it is as dark as the bar. Enough of them
+   * (proofOf) are in no part of another letter, whatever else stands in its columns.
+   */
+  function openPixels(page, ACC, L, g, bars) {
+    const r = g.unproven || g.clip != null ? null : recordOf(L, g); if (!r) return null;
+    const tol = L.tol || 0, X = Math.floor(g.pen) + r.dx, Y = L.baseline + r.dy, own = []; let tells = 0;
+    for (let k = 0; k < r.inkC.length; k++) {
+      const c = r.inkC[k], q = r.inkR[k], v = r.inkB[k], x = X + c, y = Y + q, p = y * page.w + x, claimed = bars.filter(b => b.shape.state[cellOf(b, x, y)]);
+      if (!ACC.ok(p, v, tol)) { if (claimed.length) continue; return null; }
+      if (claimed.some(b => Math.abs(page.gray[p] - b.shape.tone) <= DARK)) continue;
+      own.push([x, y]);
+      if (Math.abs(v - (q ? r.bytes[(q - 1) * r.w + c] : 255)) > TELL + 2 * tol && Math.abs(v - (c ? r.bytes[q * r.w + c - 1] : 255)) > TELL + 2 * tol) tells++;
+    }
+    return tells >= proofOf(g.src ?? L.set.name) ? own : null;
+  }
+  const cellOf = ({ shape: m }, x, y) => (x >= m.X && y >= m.Y && x < m.X + m.w && y < m.Y + m.h ? (y - m.Y) * m.w + x - m.X : -1);
+  /** The bars give back what such letters show: a comma, a `<`, the tail of a `p` in the line above. */
+  function giveBack(page, lines, bars, quant) {
+    const ACC = Engine.acceptor(page, quant), changed = new Set(); bars = bars.filter(b => !b.blank);
+    for (const L of lines) if (L.set && L.baseline != null) for (const g of L.glyphs) {
+      const r = recordOf(L, g); if (!r || !bars.some(b => touched(b, r, g.pen, L.baseline, 0))) continue;
+      for (const [x, y] of openPixels(page, ACC, L, g, bars) ?? []) for (const b of bars) { const i = cellOf(b, x, y); if (b.shape.state[i]) { b.shape.state[i] = 0; changed.add(b); } }
+    }
+    for (const b of changed) measured(b);
+  }
+  /**
    * Was the letter read out of the bar? The reader can take a bar's black or its edge for
    * a dash or a stroke. It has no pixel of its own (`pale` ink shows as paper), or the reader calls it whole (no
    * `clip`) while half of it is hidden.
@@ -372,19 +408,21 @@
   }
 
   /**
-   * readCuts(page, lines, objects, { only, trace }) → { lines, added, bars }.
+   * readCuts(page, lines, objects, { only, apart, trace }) → { lines, added, bars }.
    * `only` lists the bars to read at, as { x0, x1, y0, y1 }: the caller must name
    * them, and no other bar of the page is read. Lines keep their objects, those with
    * new letters are copies. Added glyphs carry `under: true`, `clip` (hidden pixels)
    * and `visible` (open ones), like the reader's own. `also` lists what else fits an
    * unproven one. `bars` counts the questions, one for each line at each bar. The tools
-   * give `trace`, a function that is told what came of each.
+   * give `trace`, a function that is told what came of each. With `apart` letters of the
+   * hidden text stand in a line's `cut` and not among its glyphs.
    * Lines and bars are asked in the order given, and what one names counts for the next: in
    * another order other letters can be in doubt.
    */
   function readCuts(page, lines, objects, opts = {}) {
     const { only } = opts; if (!Array.isArray(only)) throw new Error('readCuts: name the bars to read at in `only`');
-    printed.delete(page.rgb ?? page.shown);                                           // painted on since the last call?
+    const given = lines; printed.delete(page.rgb ?? page.shown);                      // painted on since the last call?
+    page._det ??= Engine.detectObjects(page);                                         // the reader may have looked at a copy of the page
     const named = o => only.some(b => o.x0 < b.x1 + 1 && o.x1 > b.x0 - 1 && o.y0 < b.y1 + 1 && o.y1 > b.y0 - 1);
     const typed = bar => { const near = lines.filter(L => L.set && L.baseline != null && L.baseline - L.set.sizePx < bar.y1 && L.baseline + 0.3 * L.set.sizePx > bar.y0); return near.length ? { ...bar, type: Math.max(...near.map(L => L.set.sizePx)) } : bar; };      // the size of the text beside it
     const missed = missedBars(page, lines, objects), shaped = list => { const one = new Map(); for (const b of barsOf(list)) { const bar = shapeOf(page, typed(b)); one.set([bar.x0, bar.x1, bar.y0, bar.y1].join(), bar); } return [...one.values()]; };      // a bar found in pieces is one
@@ -398,8 +436,10 @@
     const levels = has.reduce((a, b) => a + b, 0), quant = lines.some(L => L.quant) ? graysOf(page, [...bars, ...others]) : null, softSeen = quant || levels >= 200;
     // How dark a cell of a bar's edge may be with no ink there: the palette step can move it to the next gray
     const grays = quant ? [...new Set(quant)].sort((a, b) => a - b) : [], dark = Int16Array.from({ length: 256 }, (_, v) => Math.min(v - 3, grays.findLast(q => q < v) ?? 255));
+    giveBack(page, lines, [...bars, ...others], quant);
     lines = lines.map(L => (L.set && L.baseline != null ? without(L, (r, g) => bars.some(b => buried(page, b, r, g, L.baseline, dark, quant ? quant.indexOf(255) : 254))) : L));      // read out of a bar's own black
     for (const b of bars) if (b.stub) b.step = shapeOf(page, { ...b }, 8, true);      // before inPens, which changes the shapes it is given
+    giveBack(page, lines, bars.map(b => b.step).filter(Boolean), quant);
     page = inPens(page, lines, bars.flatMap(b => (b.step ? [b, b.step] : [b])));
     lines = findLost(page, lines, objects, bars, quant); const out = lines.slice();
     // Are the page's bytes exact? Not if lines were read at a tolerance only, or many stay open far from every bar.
@@ -422,7 +462,7 @@
         if (next !== L) { added += next.glyphs.filter(g => g.under).length - L.glyphs.filter(g => g.under).length; out[n] = next; }
       }
     }
-    return { lines: out, added, bars: asked };
+    return { lines: opts.apart ? out.map((L, i) => apart(L, given[i])) : out, added, bars: asked };
   }
 
   /** White on white: the reader saw no bar. What it reads of a letter there stands only if the solver names it too. */
@@ -443,7 +483,7 @@
   function findLost(page, lines, objects, bars, quant) {
     const sure = lines.filter(L => L.set && L.clean), rows = lines.filter(L => !L.set && L.fails.length && bars.some(b => b.y0 < L.bot && b.y1 > L.top));
     if (!sure.length || !rows.length) return lines;
-    const { gray, w: W, h: H } = page, { mask } = page._det ?? Engine.detectObjects(page), taken = new Uint8Array(W * H), out = lines.slice();
+    const { gray, w: W, h: H } = page, { mask } = page._det, taken = new Uint8Array(W * H), out = lines.slice();
     const take = L => { for (const g of L.glyphs) { const r = recordOf(L, g); if (r) for (let k = 0; k < r.inkC.length; k++) { const x = Math.floor(g.pen) + r.dx + r.inkC[k], y = L.baseline + r.dy + r.inkR[k]; if (x >= 0 && x < W && y >= 0 && y < H) taken[y * W + x] = 1; } } };
     for (const L of lines) if (L.set && L.baseline != null) take(L);
     // Pooled fonts first, and the phases the certified lines have
@@ -496,12 +536,13 @@
     const Y0 = Math.max(0, baseline - set.maxAsc), Y1 = Math.min(H, baseline + set.maxDesc);
     // Beside a bar the reader forgives ink it cannot explain and may take the open half of an
     // `h` for an `i`. A letter with such ink in its columns, or darker than its own, is no sure one.
-    const inked = new Map(), beside = g => g.pen + g.adv > bar.x0 - s && g.pen < bar.x1 + s, s = set.sizePx, mask = page._det?.mask;
+    const inked = new Map(), beside = g => g.pen + g.adv > bar.x0 - s && g.pen < bar.x1 + s, s = set.sizePx, { mask } = page._det;
     for (const M of lines) if (M.set && M.baseline != null && Math.abs(M.baseline - baseline) < 3 * s) for (const g of M.glyphs) if (g.pen > bar.x0 - 3 * s && g.pen < bar.x1 + 2 * s) { const r = recordOf(M, g); if (r) for (let k = 0; k < r.inkC.length; k++) { const p = (M.baseline + r.dy + r.inkR[k]) * W + Math.floor(g.pen) + r.dx + r.inkC[k]; inked.set(p, (inked.get(p) ?? 0) + 1); } }
-    const seen = (x, y) => !(mask?.[y * W + x] && !near(bar, x, y)) && !barred(o.bars, x, y);
+    const seen = (x, y) => !(mask[y * W + x] && !near(bar, x, y)) && !barred(o.bars, x, y);
     const open = (x, y) => { const p = y * W + x; return x >= 0 && x < W && !ACC.ok(p, 255, 0) && !inked.has(p) && seen(x, y); };
+    const proofs = new Map(), proves = g => { if (!proofs.has(g)) proofs.set(g, !!openPixels(page, ACC, L, g, o.bars)); return proofs.get(g); };
     const half = ({ g, r }) => {
-      if (!beside(g)) return false; const gx = Math.floor(g.pen) + r.dx, x0 = gx + r.inkLeft, x1 = gx + inkLast(r); let n = 0;
+      if (!beside(g) || proves(g)) return false; const gx = Math.floor(g.pen) + r.dx, x0 = gx + r.inkLeft, x1 = gx + inkLast(r); let n = 0;
       for (let k = 0; k < r.inkC.length; k++) { const x = gx + r.inkC[k], y = baseline + r.dy + r.inkR[k], p = y * W + x; if (inked.get(p) === 1 && !ACC.ok(p, r.inkB[k], Math.max(1, L.tol || 0)) && seen(x, y) && ++n >= 2) return true; }
       for (let y = Y0; y < Y1; y++) for (let x = x0; x <= x1; x++) if (open(x, y)) { let a = x, b = x; while (open(a - 1, y)) a--; while (open(b + 1, y)) b++; if (b - a < Math.max(8, 1.5 * (x1 - x0)) && ++n >= 2) return true; }      // a longer line is a rule
       return false;
@@ -521,7 +562,7 @@
     const beyond = new Set(), foreign = (r, pen, base) => { const gx = Math.floor(pen) + r.dx, gy = base + r.dy; if (gx >= X1 || gx + r.w <= X0) return; for (let k = 0; k < r.inkC.length; k++) { const x = gx + r.inkC[k], y = gy + r.inkR[k]; if (y < Y0 || y >= Y1) beyond.add(y * W + x); else if (x >= X0 && x < X1 && state[at(x, y)] !== HIDDEN) state[at(x, y)] = FOREIGN; } };
     for (const q of sure) if ((A && q.g.pen <= A.g.pen) || (C && q.g.pen >= C.g.pen)) foreign(q.r, q.g.pen, baseline);
     for (const M of lines) if (M !== L && M.set && M.baseline != null && Math.abs(M.baseline - baseline) < 3 * set.sizePx) for (const g of M.glyphs) { if (g.pen > X1 + 8 || g.pen < X0 - 3 * set.sizePx) continue; const r = recordOf(M, g); if (r) foreign(r, g.pen, M.baseline); }
-    if (mask) for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { const i = at(x, y), m = mask[y * W + x]; if (!state[i] && m && gray[y * W + x] < 255 && !near(bar, x, y)) state[i] = FOREIGN; }
+    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { const i = at(x, y), m = mask[y * W + x]; if (!state[i] && m && gray[y * W + x] < 255 && !near(bar, x, y)) state[i] = FOREIGN; }
     for (const q of o.rules) for (let y = Math.max(Y0, q.y0); y < Math.min(Y1, q.y1); y++) for (let x = Math.max(X0, q.x0); x < Math.min(X1, q.x1); x++) { const i = at(x, y); state[i] = state[i] === SOFT || state[i] === HIDDEN ? HIDDEN : FOREIGN; }
     const { tone } = bar.shape;
     // Under a soft edge a byte is rounded by the bar, and on a page with a palette
@@ -678,7 +719,7 @@
     // font has none and its rows end lower. A line along the row is a rule.
     const stray = new Uint8Array(need.length), loose = (x, y) => {
       if (y >= Y0 && y < Y1) return need[at(x, y)] || stray[at(x, y)];
-      const p = y * W + x; return !exactly(p, 255) && !mask?.[p] && !beyond.has(p) && !o.bars.some(q => x >= q.x0 - 2 && x <= q.x1 + 1 && y >= q.y0 - 2 && y <= q.y1 + 1);
+      const p = y * W + x; return !exactly(p, 255) && !mask[p] && !beyond.has(p) && !o.bars.some(q => x >= q.x0 - 2 && x <= q.x1 + 1 && y >= q.y0 - 2 && y <= q.y1 + 1);
     };
     const bare = nd => {
       let n = 0; const from = Math.max(X0, Math.min(nd.x0, Math.floor(nd.pen))), to = Math.min(X1, Math.max(nd.x1, Math.ceil(nd.end))), wide = Math.max(8, 1.5 * (to - from)), top = nd.gy + nd.r.inkR.reduce((a, b) => Math.min(a, b), 99), foot = nd.gy + nd.r.inkR.reduce((a, b) => Math.max(a, b), 0), tall = Math.round(0.19 * set.sizePx) + 1;      // a mark over an `h` or under a `y` stands farther out than a line's letters reach
@@ -745,7 +786,7 @@
     });
     // The reader names a letter by itself, on three open pixels. It needs what the others need. One outside the stretch is another bar's.
     const between = L.glyphs.filter(g => !g.unproven && (A ? g.pen > A.g.pen : g.pen + g.adv > lo) && (C ? g.pen < C.g.pen : g.pen < hi)), cut = between.map(g => ({ g, r: recordOf(L, g) })).filter(({ g, r }) => r && (g.clip != null || touched(bar, r, g.pen, baseline, 0))).map(({ g, r }) => ({ g, r, pen: g.pen, end: g.pen + g.adv, gx: Math.floor(g.pen) + r.dx, gy: baseline + r.dy, x0: Math.floor(g.pen) + r.dx + r.inkLeft, x1: Math.floor(g.pen) + r.dx + inkLast(r) + 1 }));
-    const weakOf = () => halves.filter(({ g }) => between.includes(g)).map(({ g }) => ({ of: g, unproven: true })).concat(cut.map(q => { const also = shown(q) && bare(q) && !twin(q) ? nearly(q) : null; return also === null || also ? { of: q.g, unproven: true, ...(also ? { also } : {}) } : mayHide(q) ? { of: q.g, unproven: true, accent: true } : null; }).filter(Boolean));
+    const weakOf = () => halves.filter(({ g }) => between.includes(g)).map(({ g }) => ({ of: g, unproven: true })).concat(cut.map(q => { const also = proves(q.g) && (bare(q) || !ACCENTED.includes(q.r.ch)) ? '' : shown(q) && bare(q) && !twin(q) ? nearly(q) : null; return also === null || also ? { of: q.g, unproven: true, ...(also ? { also } : {}) } : mayHide(q) ? { of: q.g, unproven: true, accent: true } : null; }).filter(Boolean));
     const alone = why => { no(why); all = cut; rough = true; return Object.assign(weakOf(), { rough: true }); };              // no answer: the reader's letters are judged by themselves
     let all = nodes.length > MOST ? null : answer(() => true), rough = false; if (all === null) return alone(nodes.length > MOST ? 'too many glyphs fit' : nodes.length ? 'too many links' : 'no glyph fits');
     if (!all.length) {
@@ -765,6 +806,8 @@
     const res = proven.map(nd => ({ nd, sure: true }));
     for (const nd of claims(typed ?? []).filter(strong)) if (!proven.some(q => Math.abs(q.pen - nd.pen) < 0.6 * Math.min(q.r.adv, nd.r.adv))) res.push({ nd, sure: false });
     const enough = nd => shown(nd) && bare(nd) && !torn(nd);
+    // the columns in which a letter shows outside the bar and its soft edge, [from, to), as the reader's `tips`
+    const columns = ({ r, gx, gy }) => { let a = W, b = 0; for (let k = 0; k < r.inkC.length; k++) { const x = gx + r.inkC[k]; if (!state[at(x, gy + r.inkR[k])] && r.inkB[k] <= 244) { a = Math.min(a, x); b = Math.max(b, x + 1); } } return b ? [a, b] : null; };
     const weak = weakOf();
     // A letter the reader is sure of can have a rival whose other part lies under the bar: `.` and `:`
     const contested = between.filter(g => !weak.some(q => q.of === g) && !proven.some(q => q.r.ch === g.ch && Math.abs(q.pen - g.pen) < 0.5)).map(g => {
@@ -776,11 +819,13 @@
       return { of: g, unproven: true, also: q ? g.ch : chs.slice(0, 8).join(''), ...(q ? { ch: q.r.ch, pen: q.pen, adv: q.r.adv, clip: q.hid, visible: q.open, under: true } : {}) };
     }).filter(Boolean);
     for (const q of res) if (q.sure && enough(q.nd)) q.near = nearly(q.nd);
-    const news = [...weak, ...contested].concat(res.map(({ nd, sure, near }) => ({ ch: nd.r.ch, pen: nd.pen, adv: nd.r.adv, exact: nd.open, pending: nd.wait, ...(nd.r.src ? { src: nd.r.src } : {}), clip: nd.hid, visible: nd.open, under: true, rough,
+    const news = [...weak, ...contested].concat(res.map(({ nd, sure, near }) => ({ ch: nd.r.ch, pen: nd.pen, adv: nd.r.adv, exact: nd.open, pending: nd.wait, ...(nd.r.src ? { src: nd.r.src } : {}), clip: nd.hid, visible: nd.open, under: true, shows: columns(nd), rough,
       ...(near ? { also: near } : sure ? {} : { also: [...new Set(all.filter(q => Math.abs(q.pen - nd.pen) <= 0.5 && q.r.ch !== nd.r.ch).map(q => q.r.ch))].slice(0, 8).join('') }), unproven: !sure || !enough(nd) || !!near || mayHide(nd) || twin(nd), ...((!sure || mayHide(nd)) && !near && !twin(nd) && enough(nd) ? { accent: true } : {}), x0: nd.x0, x1: nd.x1 })));
     return Object.assign(news, { rough });
   }
 
+  // Do two letters stand in one place?
+  const clash = (a, b) => Math.min(a.pen + a.adv, b.pen + b.adv) - Math.max(a.pen, b.pen) > 0.5 * Math.min(a.adv, b.adv);
   /** Does one of the bars or its edge cover the cell? */
   const barred = (bars, x, y) => bars.some(({ shape: m }) => x >= m.X && y >= m.Y && x < m.X + m.w && y < m.Y + m.h && m.state[(y - m.Y) * m.w + x - m.X]);
   // Dark cells within the mask's margin of the bar are open page here.
@@ -792,7 +837,7 @@
    * against the reader's: the other one stands there, in doubt.
    */
   function merge(L, got) {
-    const doubted = new Map(got.filter(n => n.of).map(({ of, ...n }) => [of, n])), glyphs = L.glyphs.map(g => ({ ...g, ...doubted.get(g) })), clash = (a, b) => Math.min(a.pen + a.adv, b.pen + b.adv) - Math.max(a.pen, b.pen) > 0.5 * Math.min(a.adv, b.adv), add = [];
+    const doubted = new Map(got.filter(n => n.of).map(({ of, ...n }) => [of, n])), glyphs = L.glyphs.map(g => ({ ...g, ...doubted.get(g) })), add = [];
     let changed = doubted.size > 0; got = got.filter(n => !n.of);
     for (const { x0, x1, rough, ...n } of got) {
       const own = glyphs.filter(g => clash(g, n));
@@ -806,6 +851,22 @@
     if (!changed) return L;
     const fails = L.fails.filter(c => !got.some(n => c >= n.x0 - 1 && c < n.x1 + 1));
     return { ...L, glyphs: [...glyphs, ...add].sort((a, b) => a.pen - b.pen), fails };
+  }
+
+  /**
+   * A line for whoever goes on working with it. A letter of the hidden text leaves `glyphs` for
+   * `cut`, a list by itself, with every mark it has. In the line it does harm: what stands between
+   * two such letters is not known, it passes for a visible letter beside the bar, and its ink no
+   * longer speaks against a wrong name. Like a letter the reader refuses at a bar, it leaves its
+   * place in `frags` and the columns it shows in in `tips`.
+   * Not so a letter of which more shows than the bar hides, as a comma that touches it: that is
+   * open text, and a bar measured past it would be too wide by its width. Nor one in a place
+   * where the reader's own line `was` has a letter.
+   */
+  function apart(L, was) {
+    const cut = L === was ? [] : L.glyphs.filter(g => g.under && g.clip >= g.visible && !was.glyphs.some(q => clash(q, g))); if (!cut.length) return L;
+    const tips = [...L.tips ?? [], ...cut.map(g => g.shows).filter(Boolean)], frags = new Set([...L.frags ?? [], ...cut.map(g => Math.floor(g.pen))]);
+    return { ...L, glyphs: L.glyphs.filter(g => !cut.includes(g)), cut, frags: [...frags].sort((a, b) => a - b), ...(tips.length ? { tips } : {}) };
   }
 
   const api = { readCuts, barsOf, missedBars, findLost };

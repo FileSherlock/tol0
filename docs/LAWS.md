@@ -237,7 +237,7 @@ a rule cannot remove ink.
 
 `readCuts(page, lines, objects, { only })` reads letters the reader leaves open at a
 bar, and marks those of its letters that the open pixels do not settle.
-Only the test tools call it, and only at the bars they name. It takes the stretch
+The caller names the bars. It takes the stretch
 between the last sure letter on each side of a bar as one question.
 
 - A glyph fits if no open pixel is lighter than it says. A darker one waits for a
@@ -256,7 +256,16 @@ between the last sure letter on each side of a bar as one question.
 - Take the bar's shape, gray and soft rows from its own pixels, not from the box found.
   An edge shorter than 0.85 of the type size tells nothing: one stem can darken all of it.
 - Beside a bar the reader can take half an `h` for an `i`. A letter with two pixels
-  that speak against it is no anchor.
+  that speak against it is no anchor. Not so a letter the reader took whole if the page
+  shows enough of its own bytes to prove it by the rule above: stray ink beside a `<`
+  says nothing against it. An accent can still be in doubt.
+- Ink that only touches a bar passes for its edge or its body, most of all in the corner
+  of two bars that touch. The bars give back what such a proven letter shows. Before that
+  an open comma there was lost, and every `<` beside an address was in doubt.
+- Whoever goes on working with the lines asks with `apart`, as Recto does. Letters of
+  the hidden text then stand in `cut` and not in the line, where their ink would count
+  as explained in a string test (below). A letter of which more shows than is hidden is
+  open text and stays: a bar measured past an open comma is 3.3 px too wide.
 
 [CUT-LETTERS.md](CUT-LETTERS.md) has the measurements and the limits.
 
