@@ -16,16 +16,16 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const load = dir => readFileSync(join(dir, 'letters.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(r => r.bars);
 const cut = rs => rs.flatMap(r => r.letters.filter(l => !l.beside));
 
-const SURE = '#1d5fb0', MARKED = '#9cc3f2', OPEN = '#e9e9e9', WRONG = '#ec4647';
+const SURE = '#1d5fb0', ACCENT = '#6ea6e8', MARKED = '#bfd9f7', OPEN = '#e9e9e9', WRONG = '#ec4647';
 
 /** Two panels, before and now: what becomes of the letters, by how much of their ink stays visible */
 export function shareChart(now, before) {
-  const W = 880, H = 440, T = 112, B = 84, PW = 372, xs = [56, 480], y = v => H - B - (H - T - B) * v / 100, out = [];
+  const W = 880, H = 456, T = 112, B = 100, PW = 372, xs = [56, 480], y = v => H - B - (H - T - B) * v / 100, out = [];
   const bins = [['edge', l => l.share === 0 && l.softInk > 0], ...[0, 5, 10, 20, 30, 40, 50, 65, 80].map((a, i, all) => { const b = all[i + 1] ?? 100; return [`${a}–${b}`, l => l.share > 0 && 100 * l.share >= a && (100 * l.share < b || b === 100)]; })];
-  const rows = [['right and sure', SURE, l => l.verdict === 'right' && !l.doubt], ['right, but marked as doubtful', MARKED, l => l.verdict === 'right' && l.doubt], ['left open', OPEN, l => l.verdict === 'open'], ['wrong', WRONG, l => l.verdict === 'wrong']];
+  const rows = [['right and certain', SURE, l => l.verdict === 'right' && !l.doubt], ['right, but an accent may be hidden', ACCENT, l => l.verdict === 'right' && !!l.accent], ['right, marked doubtful', MARKED, l => l.verdict === 'right' && l.doubt && !l.accent], ['left open', OPEN, l => l.verdict === 'open'], ['wrong', WRONG, l => l.verdict === 'wrong']];
   const N = cut(now).filter(l => l.share > 0 || l.softInk > 0).length;
   out.push(`<text x="${xs[0]}" y="26" font-size="17" font-weight="600" fill="${INK}">Letters cut by a black bar: what is read again</text><text x="${xs[0]}" y="46" font-size="13" fill="${SOFT}">${N.toLocaleString('en')} letters that still show something, on ${now.length} pages with painted bars. In % of the letters of each column.</text>`);
-  let k = xs[0]; for (const [name, colour] of rows) { out.push(`<rect x="${k}" y="60" width="11" height="11" rx="2" fill="${colour}"/><text x="${k + 17}" y="70" font-size="12.5" fill="${INK}">${name}</text>`); k += 38 + 6.6 * name.length; }
+  let k = xs[0]; for (const [name, colour] of rows) { out.push(`<rect x="${k}" y="60" width="11" height="11" rx="2" fill="${colour}"/><text x="${k + 17}" y="70" font-size="12.5" fill="${INK}">${name}</text>`); k += 34 + 6.4 * name.length; }
   [['Before', before], ['Now', now]].forEach(([title, pages], p) => {
     const X = xs[p], L = cut(pages), step = PW / bins.length, wide = 24;
     out.push(`<text x="${X}" y="98" font-size="14" font-weight="600" fill="${INK}">${title}</text>`);
@@ -38,7 +38,7 @@ export function shareChart(now, before) {
     });
     out.push(`<text x="${X + PW / 2}" y="${H - B + 40}" font-size="12.5" fill="${SOFT}" text-anchor="middle">Share of the letter's ink that stays visible, in %</text>`);
   });
-  out.push(`<text x="${xs[0]}" y="${H - 12}" font-size="11.5" fill="${SOFT}">Numbers in the columns: right and sure. “edge”: only the bar's half-transparent rim shows something of the letter.</text>`);
+  out.push(`<text x="${xs[0]}" y="${H - 28}" font-size="11.5" fill="${SOFT}">Numbers in the columns: right and certain. “edge”: only the bar's half-transparent rim shows something of the letter.</text><text x="${xs[0]}" y="${H - 12}" font-size="11.5" fill="${SOFT}">${[['Before', before], ['Now', now]].map(([t, R]) => { const w = cut(R).filter(l => l.verdict === 'wrong' && (l.share > 0 || l.softInk > 0)), m = w.filter(l => l.doubt).length; return w.length ? `Wrong ${t.toLowerCase()}: ${w.length}, ${m === w.length ? 'marked doubtful' : `${m} of them marked doubtful`}.` : ''; }).filter(Boolean).join(' ')}</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${FONT} role="img" aria-label="What becomes of cut letters by visible ink, before and now"><rect width="${W}" height="${H}" fill="#ffffff"/>${out.join('')}</svg>\n`;
 }
 

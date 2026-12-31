@@ -195,6 +195,7 @@ and the test document `EFTA00751637.pdf`.
 |---|---|
 | Understand the pixel rules | [LAWS](docs/LAWS.md), especially [redaction edges](docs/LAWS.md#8-redaction-boxes-a-black-body-and-edges-that-keep-the-glyph) and [coloured ink](docs/LAWS.md#9-coloured-ink-is-coverage) |
 | Investigate a failed match | [Nine checks](docs/METHOD.md) and [font lookup results](docs/lookup/REPORT.md) |
+| See how well cut letters are read | [Letters that a black bar cuts](docs/CUT-LETTERS.md) |
 | Reproduce a bug | [Build an example PDF](synth/README.md) |
 | Compare the reader and the site | [Gate results and recording instructions](fixtures/gate-ref/README.md) |
 

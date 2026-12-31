@@ -233,6 +233,28 @@ above the baseline to within three rows of it. Ink entirely within
 again as a rule. White under a rule refutes a dark stroke because
 a rule cannot remove ink.
 
+### Read several cut letters together (`engine/cuts.js`)
+
+`readCuts(page, lines, objects, { only })` reads letters that show no open column.
+Only the test tools call it, and only at the bars they name. It takes the stretch
+between the last sure letter on each side of a bar as one question.
+
+- A glyph fits if every open pixel does. Those that fit form chains. A chain must
+  explain all open ink. Name a letter only if every chain holds it.
+- Do not ask how far apart letters stand. Kerning, tabs and letters that show nothing
+  leave any gap, and such a rule loses right letters. In a font of one width the
+  pens stand on a ladder: only that tells `i` from `j` when their tops show.
+- Leave a letter `unproven` unless five pixels speak for it that differ from the one
+  above and the one before. A letter at its exact distance may help. A pixel under a soft
+  edge counts half. Slivers of two fonts agree by chance on up to four.
+- `accent` marks a letter in doubt only because the bar can hide its accent.
+- Take the bar's shape, gray and soft rows from its own pixels, not from the box found.
+  An edge shorter than 0.85 of the type size tells nothing: one stem can darken all of it.
+- Beside a bar the reader can take half an `h` for an `i`. A letter with two pixels
+  that speak against it is no anchor.
+
+[CUT-LETTERS.md](CUT-LETTERS.md) has the measurements and the limits.
+
 ### String hypotheses under a bar (`engine/hypothesis.js`)
 
 Test only supplied strings that fit the width. Draw each at the line's
