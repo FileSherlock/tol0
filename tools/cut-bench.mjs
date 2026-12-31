@@ -22,13 +22,15 @@
 //   node tools/cut-bench.mjs --list pages.tsv --pdfs <folder> [--pages 120]
 //        [--seed 1] [--aside] [--kinds start,end] [--workers 12] [--out <dir>] [--truth <dir>] [--used <file>]
 //        [--fonts arial16,calibri16] [--limit <seconds a page may take>]
-//        [--papers plain,gray16-after,ink-0563c1] [--coloured]
+//        [--papers plain,gray16-after,ink-0563c1,strike] [--coloured] [--fast <rounds>] [--why]
 //
 // --papers reads the same bars on the page as other programs would have left it
 // (tools/cut-papers.mjs names them, `all` takes every one). The report then has a row for each,
 // letters.<paper>.jsonl the letters. --coloured takes the lines that are not in black ink, and
 // goes on until --pages pages had one. SAMPLE_MS gives the reader more time for pages it can
 // only read at a tolerance.
+// --fast paints that many bars a line, one after the other, and takes every letter they do not
+// touch as read. --why notes for each letter where the solver dropped the right glyph.
 // --used names the documents set aside that were read before (recto-eval's list).
 // --fonts takes --pages pages for each font set named, and paints bars only on lines
 // with letters of it. The list says which fonts a page has, or its kept read does.
@@ -45,7 +47,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Engine from '../engine/ocr-engine.js';
 import Cuts from '../engine/cuts.js';
-import { PAPERS, barAs, paperOf } from './cut-papers.mjs';
+import { PAPERS, SHAPES, barAs, paperOf, placedAs } from './cut-papers.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = resolve(HERE, '..');
 export const KINDS = ['start', 'end', 'tops', 'feet', 'tails'];
@@ -201,7 +203,7 @@ export function score(letters, got, reach) {
   const take = (t, ok) => { let best = null; for (const g of left) if (ok(g) && (!best || off(g, t) < off(best, t))) best = g; if (best) left.delete(best); return best; };
   const hits = letters.map(t => take(t, g => g.ch === t.ch && off(g, t) <= 1));
   letters.forEach((t, i) => { const g = hits[i] ?? take(t, g => off(g, t) <= 1 || over(g, t)); out.push({ verdict: !g ? 'open' : hits[i] ? 'right' : 'wrong', as: g && !hits[i] ? g.ch : undefined, doubt: !!g?.unproven, under: !!g?.under, ...(g?.unproven && g.accent ? { accent: true } : {}) }); });
-  return { out, extra: [...left].filter(g => g.pen + g.adv > reach[0] && g.pen < reach[1]) };
+  return { out, extra: [...left].filter(g => g.under || (g.pen + g.adv > reach[0] && g.pen < reach[1])) };
 }
 
 // ── one page ──
@@ -209,7 +211,7 @@ const touches = (o, r, m) => o.x0 < r.x1 + m && o.x1 > r.x0 - m && o.y0 < r.y1 +
 async function worker() {
   const mupdf = await import('mupdf'), { openLibrary, sitePage, readSitePage } = await import('./site-read.mjs'), { pageRecord } = await import('./rasterize-mupdf.mjs');
   const library = openLibrary(), cutsOn = process.env.CUTS !== '0';
-  const cut = (page, r, only) => { const t1 = performance.now(), c = Cuts.readCuts(page, r.lines, r.objects, { only }); return { ...r, lines: cutsOn ? c.lines : r.lines, cutMs: performance.now() - t1 }; };
+  const cut = (page, r, only, trace) => { const t1 = performance.now(), c = Cuts.readCuts(page, r.lines, r.objects, { only, trace }); return { ...r, lines: cutsOn ? c.lines : r.lines, cutMs: performance.now() - t1 }; };
   const read = async (rec, cuts = true) => { const page = sitePage(rec), t = performance.now(), r = await readSitePage(page, library, { sampleMs: +process.env.SAMPLE_MS || 4000 }); return { ...r, ms: performance.now() - t }; };
   process.on('message', async job => {
     if (!job) process.exit(0);
@@ -232,6 +234,7 @@ export async function keptRead(at, read, setOf) {
     mkdirSync(dirname(at), { recursive: true }); writeFileSync(at + process.pid, JSON.stringify({ ms: r.ms, objects: r.objects, lines })); renameSync(at + process.pid, at);
   }
   const t = JSON.parse(readFileSync(at, 'utf8')), sets = new Map();
+  for (const L of t.lines) L.fails ??= [];                 // older kept reads lack it
   for (const L of t.lines) if (L.parts) {
     const key = L.parts.join('+');
     if (!sets.has(key)) sets.set(key, L.parts.length > 1 ? Engine.unionSets(L.parts.map(setOf)) : setOf(key));
@@ -272,12 +275,20 @@ export function inkOf(rec, l, baseline) {
 }
 
 /** → { job, papers: { name: { letters, made, bars, boxes, ms } } } and the first of them again at the top */
-export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, cut }) {
+export async function onePage(job, tools) {
+  if (!job.rounds) return drawnPage(job, tools);
+  let all = null; for (let round = 0; round < job.rounds; round++) {
+    const r = await drawnPage({ ...job, round }, tools); if (!r.papers) return r;
+    if (!all) all = r; else for (const [name, q] of Object.entries(r.papers)) { const a = all.papers[name]; for (const l of [...q.letters, ...q.made]) l.round = round; a.letters.push(...q.letters); a.made.push(...q.made); a.boxes.push(...q.boxes); a.bars += q.bars; a.ms[2] += q.ms[2]; }
+  }
+  return Object.assign(all, Object.values(all.papers)[0]);
+}
+async function drawnPage(job, { mupdf, pageRecord, read, setOf, sitePage, cut }) {
   const doc = mupdf.PDFDocument.openDocument(readFileSync(join(job.pdfs, job.file)), 'application/pdf'); let rec;
   try { rec = pageRecord(doc, job.page); } finally { doc.destroy?.(); }
   if (!rec) return { job, letters: [], why: 'no image' };
   if (job.coloured && rec.mode === 1 && !rec.body.some(v => v > 100 && v < 140)) return { job, letters: [], why: 'no line' };
-  const base = await truthOf(job, rec, read, setOf), rnd = rngOf(`${job.seed} ${nameOf(job.file)} ${job.page}`);
+  const base = await truthOf(job, rec, read, setOf), rnd = rngOf(`${job.seed} ${nameOf(job.file)} ${job.page}${job.round ? ` ${job.round}` : ''}`);
   const taken = []; let lines = freeLines(base, { framed: !!job.fonts, underlined: job.coloured }).filter(l => !job.fonts || l.letters.filter(q => job.fonts.includes(setOfLetter(q, l.L))).length > 2);
   for (const l of lines) for (const q of l.letters) q.in = inkOf(rec, q, l.baseline);
   if (job.coloured) lines = lines.filter(l => l.letters.filter(q => q.in !== 'black').length >= 4);
@@ -287,21 +298,39 @@ export async function onePage(job, { mupdf, pageRecord, read, setOf, sitePage, c
   }
   if (!taken.length) return { job, letters: [], why: 'no line' };
   const papers = {};
-  for (const name of job.papers ?? ['plain']) papers[name] = await onPaper(name, job, { rec, base, taken }, { mupdf, read, setOf, sitePage, cut });
+  for (const name of job.papers ?? ['plain']) papers[name] = await onPaper(name, job, { rec, base, taken, lines }, { mupdf, read, setOf, sitePage, cut });
   return { job, papers, ...Object.values(papers)[0] };
 }
 
-async function onPaper(name, job, { rec, base, taken }, { mupdf, read, setOf, sitePage, cut }) {
-  const rnd = rngOf(`${job.seed} ${nameOf(job.file)} ${job.page} ${name}`), black = taken.filter(t => t.letters.every(q => q.in === 'black'));
-  const P = paperOf(name, rec, black, { rnd, mupdf, solid: (x, y) => bars.some(b => coverAt(b, x, y) >= 255) }), bars = taken.map(t => barAs(P.steps, t.bar, rnd));
-  taken = taken.map((t, i) => ({ ...t, bar: bars[i] }));
+// Where the solver dropped the right glyph: the sound part of every answer is that it is still among what it holds possible.
+function whyLost(q, l, seen, page) {
+  const T = seen.filter(t => Math.abs(t.L.baseline - l.baseline) <= 1 && (t.nodes ? (!t.A || q.pen > t.A.g.pen) && (!t.C || q.pen < t.C.g.pen) : q.pen + q.adv > t.bar.x0 - 2 && q.pen < t.bar.x1 + 2));
+  if (!T.length) return 'not asked';
+  const out = T.map(t => {
+    if (!t.nodes) return t.why;
+    const own = t.nodes.find(n => n.r.ch === q.ch && Math.abs(n.pen - q.pen) < 0.1), near = t.live.some(n => Math.min(n.end, q.pen + q.adv) - Math.max(n.pen, q.pen) > 0.3 * Math.min(n.r.adv, q.adv)), how = `${t.rough ? 'rough' : 'exact'}${near ? ', others stand' : ''}`;
+    if (own) return t.live.includes(own) ? 'held' : `dropped, ${how}`;
+    const { w } = page, W = t.X1 - t.X0, gx = Math.floor(q.pen) + q.rec.dx, gy = l.baseline + q.rec.dy, bad = [];
+    for (let k = 0; k < q.rec.inkC.length; k++) { const x = gx + q.rec.inkC[k], y = gy + q.rec.inkR[k]; if (x < t.X0 || x >= t.X1 || y < t.Y0 || y >= t.Y1) continue; const i = (y - t.Y0) * W + x - t.X0; if (t.state[i] !== 1 && t.off(i, x, y, q.rec.inkB[k])) bad.push(`${['open', '', 'soft', 'other'][t.state[i]] ?? ''} ${page.gray[y * w + x]} for ${q.rec.inkB[k]}${t.state[i] === 2 ? ` under ${t.own[i]}` : ''}`); }
+    return `no glyph, ${how}: ${bad.length ? `${bad.length} off, ${bad.slice(0, 3).join('; ')}` : 'too little of it'}`;
+  });
+  return out.find(w => w === 'held') ?? out.find(w => /others stand/.test(w)) ?? out[0];
+}
+
+async function onPaper(name, job, { rec, base, taken, lines }, { mupdf, read, setOf, sitePage, cut }) {
+  const rnd = rngOf(`${job.seed} ${nameOf(job.file)} ${job.page} ${name}${job.round ? ` ${job.round}` : ''}`), black = taken.filter(t => t.letters.every(q => q.in === 'black'));
+  const P = paperOf(name, rec, black, { rnd, mupdf, solid: (x, y) => coverAt(bars, x, y) >= 255 }), second = new Set();
+  // A shape can take a bar where there is none of the document's, and to a second line
+  const drawn = taken.map(t => { const d = P.steps.shape ? placedAs(P.steps.shape, t, lines.filter(l => !second.has(l)), taken, rnd) : { rects: [t.bar] }; if (!d || (P.steps.shape && d.rects.some(r => base.objects.some(o => touches(o, r, 2))))) return null; if (d.also) second.add(d.also); return { ...t, ...d, rects: d.rects.map(r => barAs(P.steps, r, rnd)) }; }).filter(Boolean), bars = drawn.flatMap(t => t.rects);
   let dark = { ...P.page, palette: P.own ? paletteOf(P.page, bars) : null };
-  for (const b of bars) paint(dark, b);
+  for (const t of drawn) for (const b of [...(t.before ?? []), ...t.rects]) paint(dark, b);
   dark = { ...P.finish(dark), palette: null };
-  const kept = await keptRead(join(job.truth, '..', 'painted', job.key, `${nameOf(job.file)}.p${job.page}.${createHash('sha256').update(dark.body).digest('hex').slice(0, 10)}.json`), () => read(dark), setOf);
   const page = sitePage(dark); page._det = Engine.detectObjects(page);
-  const after = cut(page, kept, taken.map(t => t.bar));
-  return { ...grade(taken, after.lines, name === 'plain'), boxes: taken.map(t => ({ kind: t.kind, y: t.baseline, line: createHash('sha256').update(t.L.font + t.letters.map(l => l.ch).join('')).digest('hex').slice(0, 10), ...t.bar })), ms: [Math.round(base.ms), Math.round(after.ms), Math.round(after.cutMs ?? 0)] };
+  const cutAway = new Map(); if (job.rounds) for (const t of drawn) for (const l of t.also ? [t, t.also] : [t]) cutAway.set(l.L, new Set(l.letters.filter(q => q.rec.inkC.some((c, k) => coverAt(t.rects, Math.floor(q.pen) + q.rec.dx + c, l.baseline + q.rec.dy + q.rec.inkR[k]))).map(q => q.pen)));
+  const kept = job.rounds ? { ms: 0, objects: page._det.objects, lines: base.lines.map(L => ({ ...L, quant: L.quant || P.steps.after.length + P.steps.before.length > 0, glyphs: L.glyphs.filter(g => !cutAway.get(L)?.has(g.pen)) })) }
+    : await keptRead(join(job.truth, '..', 'painted', job.key, `${nameOf(job.file)}.p${job.page}.${createHash('sha256').update(dark.body).digest('hex').slice(0, 10)}.json`), () => read(dark), setOf);
+  const seen = [], after = cut(page, kept, bars, job.why ? t => seen.push(t) : undefined), all = drawn.flatMap(t => [{ ...t, bar: t.rects.length > 1 ? t.rects : t.rects[0] }, ...(t.also ? [{ ...t.also, kind: t.kind, bar: t.rects.length > 1 ? t.rects : t.rects[0] }] : [])]);
+  return { ...grade(all, after.lines, name === 'plain' && !job.rounds, job.why ? (q, t) => whyLost(q, t, seen, page) : null), boxes: all.map(t => ({ kind: t.kind, y: t.baseline, line: createHash('sha256').update(t.L.font + t.letters.map(l => l.ch).join('')).digest('hex').slice(0, 10), ...[t.bar].flat()[0] })), ms: [Math.round(base.ms), Math.round(after.ms), Math.round(after.cutMs ?? 0)] };
 }
 const setOfLetter = (l, L) => l.src ?? L.parts?.[0] ?? L.font;
 
@@ -309,23 +338,23 @@ const setOfLetter = (l, L) => l.src ?? L.parts?.[0] ?? L.font;
  * taken: painted bars with the letters of their line. lines: what was read. → a row for each
  * letter a bar touches, and for each lost beside one. The ceilings are for the page as it was (`plain`).
  */
-export function grade(taken, lines, plain = true) {
+export function grade(taken, lines, plain = true, why = null) {
   const rows = [], made = []; let count = 0;
   for (const t of taken) {
-    const r = t.bar, L = lines.filter(M => M.baseline != null && Math.abs(M.baseline - t.baseline) <= 1 && M.glyphs.length), got = L.flatMap(M => M.glyphs);
-    const cells = l => l.rec.inkC.reduce((n, c, k) => n + (coverAt(r, Math.floor(l.pen) + l.rec.dx + c, t.baseline + l.rec.dy + l.rec.inkR[k]) ? 1 : 0), 0);
+    const r = [t.bar].flat()[0], reach = [Math.min(...[t.bar].flat().map(b => b.x0)), Math.max(...[t.bar].flat().map(b => b.x1))], L = lines.filter(M => M.baseline != null && Math.abs(M.baseline - t.baseline) <= 1 && M.glyphs.length), got = L.flatMap(M => M.glyphs);
+    const cells = l => l.rec.inkC.reduce((n, c, k) => n + (coverAt(t.bar, Math.floor(l.pen) + l.rec.dx + c, t.baseline + l.rec.dy + l.rec.inkR[k]) ? 1 : 0), 0);
     const hit = t.letters.filter(l => (l.hid = cells(l)) > 0), rest = t.letters.filter(l => !l.hid);
     if (!hit.length) continue;
     count++;
-    const { out, extra } = score([...hit, ...rest], got, [r.x0 - 1, r.x1 + 1]);
+    const { out, extra } = score([...hit, ...rest], got, [reach[0] - 1, reach[1] + 1]);
     for (const g of extra) made.push({ kind: t.kind, as: g.ch, doubt: !!g.unproven, under: !!g.under, y: t.baseline, pen: g.pen });
     hit.forEach((l, i) => {
       const others = new Set(); for (const m of t.letters) if (m !== l && m.x1 > l.x0 - 16 && m.x0 < l.x1 + 16) for (let k = 0; k < m.rec.inkC.length; k++) others.add((t.baseline + m.rec.dy + m.rec.inkR[k]) * 65536 + Math.floor(m.pen) + m.rec.dx + m.rec.inkC[k]);
-      const own = t.recs.filter(q => !l.src || !q.src || q.src === l.src), c = ceiling(l, plain ? own : null, t, r, others);
+      const own = t.recs.filter(q => !l.src || !q.src || q.src === l.src), c = ceiling(l, plain ? own : null, t, t.bar, others);
       rows.push({ kind: t.kind, ch: l.ch, set: setOfLetter(l, t.L), size: t.sizePx, ...(!l.in || l.in === 'black' ? {} : { in: l.in }), soft: r.x0 % 1 !== 0 || r.x1 % 1 !== 0 || r.y0 % 1 !== 0 || r.y1 % 1 !== 0, row: t.kind === 'tops' ? t.baseline - r.y0 : t.kind === 'feet' ? t.baseline - r.y1 : undefined,
-        ink: c.ink, open: c.open, softInk: c.soft, share: +c.share.toFixed(4), alone: c.alone, placed: c.placed, typed: c.typed, typedPlaced: c.typedPlaced, rivals: c.rivals, ...out[i], bar: count, y: t.baseline, pen: l.pen });
+        ink: c.ink, open: c.open, softInk: c.soft, share: +c.share.toFixed(4), alone: c.alone, placed: c.placed, typed: c.typed, typedPlaced: c.typedPlaced, rivals: c.rivals, ...out[i], bar: count, y: t.baseline, pen: l.pen, ...(why && (c.open || c.soft) ? { why: why(l, t) } : {}) });
     });
-    rest.forEach((l, i) => { const o = out[hit.length + i]; if (o.verdict !== 'right') rows.push({ kind: t.kind, ch: l.ch, beside: true, near: l.x1 > r.x0 - 4 && l.x0 < r.x1 + 4, ...o, y: t.baseline, pen: l.pen }); });
+    rest.forEach((l, i) => { const o = out[hit.length + i]; if (o.verdict !== 'right') rows.push({ kind: t.kind, ch: l.ch, beside: true, near: l.x1 > reach[0] - 4 && l.x0 < reach[1] + 4, ...o, y: t.baseline, pen: l.pen }); });
   }
   return { letters: rows, made, bars: count };
 }
@@ -394,13 +423,13 @@ async function main(argv) {
     if (a === '--list') o.list = resolve(next()); else if (a === '--pdfs') o.pdfs = resolve(next()); else if (a === '--pages') o.pages = +next(); else if (a === '--seed') o.seed = next();
     else if (a === '--aside') o.aside = true; else if (a === '--kinds') o.kinds = next().split(','); else if (a === '--workers') o.workers = +next(); else if (a === '--truth') o.truth = resolve(next()); else if (a === '--out') o.out = resolve(next()); else if (a === '--used') o.used = resolve(next());
     else if (a === '--limit') o.limit = +next(); else if (a === '--fonts') o.fonts = next().split(',');
-    else if (a === '--papers') { const p = next(); o.papers = p === 'all' ? PAPERS : p.split(','); } else if (a === '--coloured') o.coloured = true;
+    else if (a === '--papers') { const p = next(); o.papers = p === 'all' ? [...PAPERS, ...SHAPES] : p.split(','); } else if (a === '--coloured') o.coloured = true; else if (a === '--fast') o.rounds = +next(); else if (a === '--why') o.why = true;
     else throw new Error(`unknown argument ${a}`);
   }
   o.out ??= join(REPO, 'bulk-out', 'cut-bench', `${o.aside ? 'aside-' : ''}${o.seed}`);
   if (!existsSync(o.used)) console.error(`no ${o.used}: name it with --used, or a seed draws other pages than elsewhere`);
   const used = new Set(existsSync(o.used) ? readFileSync(o.used, 'utf8').split(/\r?\n/).filter(l => l && l[0] !== '#') : []);
-  const key = engineKey(), jobs = choosePages(readFileSync(o.list, 'utf8'), { ...o, pages: o.coloured ? 12 * o.pages : o.pages, used }).map((j, i) => ({ ...j, i, seed: o.seed, pdfs: o.pdfs, kinds: o.kinds, truth: o.truth, key, papers: o.papers, coloured: o.coloured })); let results = [], at = 0; const t0 = Date.now();
+  const key = engineKey(), jobs = choosePages(readFileSync(o.list, 'utf8'), { ...o, pages: o.coloured ? 12 * o.pages : o.pages, used }).map((j, i) => ({ ...j, i, seed: o.seed, pdfs: o.pdfs, kinds: o.kinds, truth: o.truth, key, papers: o.papers, rounds: o.rounds, why: o.why, coloured: o.coloured })); let results = [], at = 0; const t0 = Date.now();
   await Promise.all(Array.from({ length: Math.min(o.workers, jobs.length) }, () => new Promise(res => {
     let kid, now = null, late;
     // A page that takes minutes is given up and counted as failed, so that one page does not hold up a run.

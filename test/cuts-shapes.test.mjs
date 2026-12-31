@@ -11,11 +11,12 @@ const PROSE = ['The quick brown fox jumps over the lazy dog', 'while five wizard
 const same = (g, q) => g.ch === q.ch && Math.abs(g.pen - q.pen) <= 0.5;
 
 /** Every row with a bar over the letters 12 … 20, read again. The letters the bar does not touch are taken as read. → [asked, right and sure, right] */
-async function ask({ rows: [y0, y1], bar: more = {}, after = () => {}, parts = b => [b] }) {
+async function ask({ rows: [y0, y1], bar: more = {}, before = () => {}, after = () => {}, parts = b => [b] }) {
   let all = 0, sure = 0, right = 0;
   for (let n = 0; n < PROSE.length; n++) {
     const { page } = draw(PROSE.map((text, i) => ({ font: ROMAN, text, x: 30, y: 40 + 30 * i })), { w: 560, h: 200 }), y = 40 + 30 * n, lines = (await Engine.readPage(page, [set], { tol: 0 })).lines, L = lines.find(L => L.baseline === y), truth = L.glyphs;
     const bars = parts({ x0: Math.floor(truth[12].pen), x1: Math.floor(truth[21].pen), y0: y + y0, y1: y + y1, ...more });
+    before(page, y, bars[0]);
     for (const b of bars) for (let r = Math.floor(b.y0); r < b.y1; r++) for (let c = Math.floor(b.x0); c < b.x1; c++) { const a = coverAt(b, c, r), i = r * page.w + c; if (a) page.gray[i] = under(page.gray[i], a, b.color); }
     after(page); page._det = Engine.detectObjects(page);
     const rec = g => set.byPhy.get(L.phy).find(r => r.ch === g.ch && Math.abs(r.phx - (g.pen - Math.floor(g.pen))) < 1e-6);
@@ -59,4 +60,14 @@ test('a small sign over a bar that nothing explains does not stay sure', async (
   const kept = { ...L, glyphs: [...L.glyphs.filter(g => g.pen + g.adv < from || g.pen > to), { ch: '.', pen: x, adv: dot.adv }].sort((a, b) => a.pen - b.pen) };
   const after = Cuts.readCuts(page, [kept], page._det.objects, { only: [{ x0: from, x1: to, y0: 25, y1: 44 }] }).lines[0].glyphs;
   assert.ok(!after.some(g => g.ch === '.' && g.pen === x && !g.unproven));
+});
+
+test('words with a line under them', async () => {
+  const line = (page, y, b) => page.gray.fill(0, (y + 2) * page.w + b.x0 - 12, (y + 2) * page.w + b.x1 + 12);
+  for (const rows of [[-5, 4], [-13, -4]]) { const r = await ask({ rows, before: line }); assert.ok(r.right >= 0.9 * r.all, `${r.right} of ${r.all}`); }
+});
+
+test('a speck on the stretch does not keep the other letters from being read', async () => {
+  const at = (page, y, x) => (y - 11) * page.w + x, speck = page => { for (let y = 40; y < 200; y += 30) for (const x of [118, 151]) page.gray[at(page, y, x)] = Math.min(page.gray[at(page, y, x)], 90); };
+  const r = await ask({ rows: [-5, 4], after: speck }); assert.ok(r.right >= 0.85 * r.all, `${r.right} of ${r.all}`);
 });

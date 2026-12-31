@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byFont, ceiling, choosePages, coverAt, interval, paint, paletteOf, rngOf, score, setAside, under } from '../tools/cut-bench.mjs';
+import { placedAs, stepsOf } from '../tools/cut-papers.mjs';
 
 test('a painted bar has the edge bytes counted on the archive\'s own bars', () => {
   const rows = (up, down) => [[100 - up, 100 - Math.ceil(up)], [100 + down, 100 + Math.floor(down)]].map(([, y]) => under(255, coverAt({ x0: 0, x1: 9, y0: 100 - up, y1: 100 + down }, 4, y)));
@@ -57,4 +58,18 @@ test('pages by font: so many for each, none set aside, and a page of two fonts o
 test('the table by font has a row for each set, with its pages', () => {
   const l = (set, verdict, doubt) => ({ set, size: 16, share: 0.5, verdict, doubt }), rows = byFont([{ letters: [l('a', 'right'), l('a', 'right', true), l('b', 'open')] }, { letters: [l('a', 'right'), l('a', 'wrong')] }]).split('\n').slice(2);
   assert.equal(rows.length, 2); assert.match(rows[0], /^\| a \| 16 \| 2 \| 4 \| .* 50\.0 % .* \| 1 \| 0 \| 0\.0 \|$/); assert.match(rows[1], /^\| b \| 16 \| 1 \| 1 \| .*\| 100\.0 \|$/);
+});
+
+test('a shape moves the bar and leaves the rest of the paper as it is', () => {
+  assert.deepStrictEqual(stepsOf('strike+bar-60'), { before: [], ink: null, bar: ['bar-60'], shape: 'strike', after: [] });
+  const letters = Array.from({ length: 12 }, (_, i) => ({ x0: 100 + 8 * i, x1: 107 + 8 * i, pen: 100 + 8 * i, adv: 8 })), line = { letters, sizePx: 16, baseline: 60, L: {}, bar: { x0: 124, x1: 164, y0: 45, y1: 64 } }, next = { ...line, L: {}, baseline: 80 };
+  const at = (shape, k) => placedAs(shape, line, [line, next], [line], rngOf(`${shape} ${k}`));
+  for (let k = 0; k < 40; k++) {
+    const [a, b] = at('pair', k).rects; assert.ok(b.x0 - a.x1 > 0 && b.x0 - a.x1 < 13 && a.x0 === 124 && b.x1 === 164);
+    const [thin] = at('strike', k).rects; assert.ok(thin.y1 - thin.y0 >= 3 && thin.y1 - thin.y0 <= 6 && thin.y1 <= 63 && thin.y0 >= 49);
+    const [up, low] = at('stack', k).rects; assert.ok(up.y1 === low.y0 && low.x0 > letters[0].x1 && low.x1 < letters.at(-1).x0);
+    const both = at('cross', k); assert.ok(both.also === next && both.rects[0].y1 > 69 && both.rects[0].y1 <= 80);
+    assert.ok(at('first', k).rects[0].x0 < 100 && at('last', k).rects[0].x1 > 195 && at('underline', k).before[0].y0 > 60);
+  }
+  assert.equal(coverAt([{ x0: 0, x1: 2, y0: 0, y1: 1 }, { x0: 1, x1: 3.5, y0: 0, y1: 1 }], 3, 0), 127);
 });

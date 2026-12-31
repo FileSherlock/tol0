@@ -767,7 +767,8 @@
     const whole = nd => { const by = all.filter(q => q !== nd && q.x1 > nd.x0 - 2 && q.x0 < nd.x1 + 2 && Math.abs(q.pen - nd.pen) >= 0.6 * Math.min(q.r.adv, nd.r.adv)), left = [null, ...by.filter(q => q.pen < nd.pen)], right = [null, ...by.filter(q => q.pen > nd.pen)]; return left.some(p => right.some(q => given(nd.x0 - 1, nd.x1 + 1, [p, nd, q]))); };
     const much = nd => nd.open + nd.soft >= 8 && !nd.wait, strong = nd => !rough || much(nd) || (whole(nd) && (nd.open + nd.soft >= 6 || tells(nd) >= 3)), proven = claims(all).filter(strong), only = nd => nd.typed || proven.includes(nd);
     const typed = !nodes.some(nd => !nd.typed) ? all : rough ? leastOff(only) : answer(only);
-    if (o.trace) o.trace({ L, bar, A, C, nodes, rough, live: all, typed, need, state, own, X0, X1, Y0, Y1, softSeen: o.softSeen });
+    if (o.trace) o.trace({ L, bar, A, C, nodes, rough, live: all, typed, need, state, own, X0, X1, Y0, Y1, any, softSeen: o.softSeen, loose: o.loose,
+      off: (i, x, y, gb) => { const p = y * W + x; return state[i] === SOFT ? gray[p] > span(own[i], gb)[1] : !fitsOpen(p, gb) && !ACC.darker(p, gb, tol); } });
     const res = proven.map(nd => ({ nd, sure: true }));
     for (const nd of claims(typed ?? []).filter(strong)) if (!proven.some(q => Math.abs(q.pen - nd.pen) < 0.6 * Math.min(q.r.adv, nd.r.adv))) res.push({ nd, sure: false });
     const known = vouched(proven), knownTyped = vouched(res.map(q => q.nd)), enough = nd => nd.open + nd.soft >= 3 && bare(nd) && !torn(nd) && (!rough || much(nd) || tells(nd) >= PROOF);

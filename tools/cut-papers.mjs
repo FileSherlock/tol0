@@ -11,9 +11,17 @@
 //     round            edges off the pixel grid, blended with ordinary rounding
 //     soft2            two soft rows above and below
 //     corners          rounded corners
+//   where the bar lies (SHAPES; one of them)
+//     pair             two bars 1 to 12 px apart
+//     stack            two bars on each other, of different width
+//     cross            it also cuts the line above or below
+//     underline        the words have a line under them, drawn before the bar
+//     strike           a bar of 3 to 6 rows through the middle
+//     first, last      it begins before the line, or runs on past its end
 //   after the bars are painted (the whole page is saved again)
 //     gray64-after, pal64-after
 //     noise1           every inked pixel off by −1, 0 or +1. noise2: by up to two
+//     specks           one pixel in a hundred off by one level, paper too
 //     jpeg95           saved as JPEG
 //
 // Where nothing is saved again, a page with a palette lends the bar's soft edge its
@@ -23,13 +31,14 @@ import Engine from '../engine/ocr-engine.js';
 export const PAPERS = ['plain',
   ...['before', 'after'].flatMap(when => ['gray', 'pal'].flatMap(k => [256, 64, 32, 16].map(n => `${k}${n}-${when}`))),
   'ink-0000ff', 'ink-0563c1', 'ink-808080', 'ink-0563c1+pal256-after', 'ink-808080+pal256-after',
-  'bar-20', 'bar-40', 'bar-60', 'bar-white', 'noise1', 'noise2', 'jpeg95', 'jpeg85', 'round', 'soft2', 'corners'];
+  'bar-20', 'bar-40', 'bar-60', 'bar-white', 'noise1', 'noise2', 'specks', 'jpeg95', 'jpeg85', 'round', 'soft2', 'corners'];
+export const SHAPES = ['pair', 'stack', 'cross', 'underline', 'strike', 'first', 'last'];
 
 /** The steps of a paper by the time they act */
 export function stepsOf(name) {
-  const all = name.split('+').filter(s => s !== 'plain'), of = re => all.filter(s => re.test(s));
-  const out = { before: of(/-before$/), ink: of(/^ink-[0-9a-f]{6}$/)[0]?.slice(4) ?? null, bar: of(/^(bar-(\d+|white)|round|soft2|corners)$/), after: of(/-after$|^noise\d$|^jpeg\d+$/) };
-  const known = out.before.length + (out.ink ? 1 : 0) + out.bar.length + out.after.length; if (known !== all.length) throw new Error(`unknown paper ${name}`);
+  const all = name.split('+').filter(s => s !== 'plain'), shape = all.find(s => SHAPES.includes(s)), of = re => all.filter(s => re.test(s));
+  const out = { before: of(/-before$/), ink: of(/^ink-[0-9a-f]{6}$/)[0]?.slice(4) ?? null, bar: of(/^(bar-(\d+|white)|round|soft2|corners)$/), ...(shape ? { shape } : {}), after: of(/-after$|^noise\d$|^specks$|^jpeg\d+$/) };
+  const known = out.before.length + (out.ink ? 1 : 0) + (out.shape ? 1 : 0) + out.bar.length + out.after.length; if (known !== all.length) throw new Error(`unknown paper ${name}`);
   return out;
 }
 
@@ -110,7 +119,14 @@ function noisy(rec, n, rnd, solid) {
   return out;
 }
 
-const saved = (rec, step, o) => { const [, kind, n] = step.match(/^(gray|pal|noise|jpeg)(\d+)/); return kind === 'gray' ? grays(rec, +n) : kind === 'pal' ? palette(rec, +n) : kind === 'noise' ? noisy(rec, +n, o.rnd, o.solid) : jpeg(rec, +n, o.mupdf); };
+/** One pixel in a hundred off by one level */
+function specked(rec, rnd) {
+  const out = { ...rec, body: Buffer.from(rec.body) }, ch = rec.mode === 1 ? 1 : 3;
+  for (let i = 0; i < rec.w * rec.h; i++) if (rnd() < 0.01) { const d = rnd() < 0.5 ? 1 : -1; for (let k = 0; k < ch; k++) out.body[i * ch + k] = Math.max(0, Math.min(255, rec.body[i * ch + k] + d)); }
+  return out;
+}
+
+const saved = (rec, step, o) => { if (step === 'specks') return specked(rec, o.rnd); const [, kind, n] = step.match(/^(gray|pal|noise|jpeg)(\d+)/); return kind === 'gray' ? grays(rec, +n) : kind === 'pal' ? palette(rec, +n) : kind === 'noise' ? noisy(rec, +n, o.rnd, o.solid) : jpeg(rec, +n, o.mupdf); };
 
 /** The bar as this paper draws it: a rectangle for cut-bench's coverAt and paint */
 export function barAs(steps, r, rnd) {
@@ -122,6 +138,35 @@ export function barAs(steps, r, rnd) {
     if (s === 'corners') b.corner = Math.min(2 + Math.floor(rnd() * 4), (b.y1 - b.y0) / 2, (b.x1 - b.x0) / 2);
   }
   return b;
+}
+/**
+ * Bar `t.bar` where this shape has it: { rects, before: rules drawn first, also: another line it
+ * cuts }, or null. `all`: the page's free lines, `taken`: those with a bar.
+ */
+export function placedAs(shape, t, all, taken, rnd) {
+  const r = t.bar, g = t.letters, n = g.length, s = t.sizePx, pick = (a, b) => a + Math.floor(rnd() * (b - a + 1)), f = rnd() < 0.5 ? rnd : () => 0;
+  if (shape === 'first') return { rects: [{ ...r, x0: g[0].x0 - pick(2, 20) }] };
+  if (shape === 'last') return { rects: [{ ...r, x1: g[n - 1].x1 + pick(2, 30) }] };
+  if (shape === 'pair') {
+    const gap = pick(1, 12), x = r.x0 + 6 + rnd() * (r.x1 - r.x0 - 12 - gap), a = f() ? x : Math.round(x);
+    if (r.x1 - r.x0 >= 24) return { rects: [{ ...r, x1: a }, { ...r, x0: a + gap + f() }] };
+    const x0 = r.x1 + gap, x1 = Math.min(x0 + pick(8, 40), g[n - 1].x0 - 1); return x1 - x0 < 6 ? null : { rects: [r, { ...r, x0, x1 }] };
+  }
+  if (shape === 'stack') {
+    const y = Math.min(r.y1 - 3, Math.max(r.y0 + 3, t.baseline - pick(2, Math.round(0.5 * s)))), move = x => Math.min(g[n - 1].x0 - 1, Math.max(g[0].x1 + 1, x + pick(-12, 12)));
+    const low = { ...r, y0: Math.round(y), x0: move(r.x0), x1: move(r.x1) }; return low.x1 - low.x0 < 4 ? null : { rects: [{ ...r, y1: Math.round(y) }, low] };
+  }
+  if (shape === 'cross') {
+    const free = l => l !== t && Math.abs(l.baseline - t.baseline) <= 1.7 * s && !taken.some(u => u !== t && (u.L === l.L || (u.bar.y1 > Math.min(l.baseline, t.baseline) - 1.2 * s && u.bar.y0 < Math.max(l.baseline, t.baseline) + 0.4 * s)));
+    const also = all.filter(free)[0]; if (!also) return null;
+    const row = also.baseline - pick(1, Math.round(0.6 * s)) - f(); return { rects: [also.baseline < t.baseline ? { ...r, y0: row } : { ...r, y1: row }], also };
+  }
+  if (shape === 'underline') {
+    const i = Math.max(0, g.findIndex(l => l.x1 > r.x0) - pick(0, 3)), j = Math.min(n - 1, g.findLastIndex(l => l.x0 < r.x1) + pick(0, 3)), y0 = t.baseline + pick(1, 2) + f();
+    return { rects: [r], before: [{ x0: Math.floor(g[i].pen), x1: Math.ceil(g[j].pen + g[j].adv), y0, y1: y0 + 1 }] };
+  }
+  if (shape === 'strike') { const y0 = t.baseline - pick(3, Math.round(0.6 * s)) - f(); return { rects: [{ ...r, y0, y1: y0 + pick(3, 6) }] }; }
+  return { rects: [r] };
 }
 /** The page before the bars, and what is done to it after them */
 export function paperOf(name, rec, lines, o) {
