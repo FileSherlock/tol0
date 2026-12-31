@@ -75,6 +75,7 @@
     return (gb, ev) => known[ev << 8 | gb] ??= edgeRange(gb, ev, lin, quant);
   }
   const FEW = 16;                                            // pixels: a wrong text is off by more, mostly
+  const STARTS = 240;                                        // how many starts are tried at most, the nearest: a name has 12 to 80, a long phrase in a stretched line thousands
   const PEN_TOL = 0.13, SPACE_TOL = 0.03;                    // px: how far off a start taken from a neighbour and the line's space may be, if the caller does not say: an edge read from one letter is good to an eighth
   const greys = new WeakMap();
   function greysOf(page) {
@@ -236,7 +237,12 @@
         if (Math.abs(d) <= room && keep(v, p + d)) return true;
         if (words.length > 1 && v.mism) for (const [k, [a, b]] of columns.entries()) { const { x0, w, h } = v.window; let n = 0; for (let x = Math.max(0, a - x0); x < Math.min(w, b - x0) && !n; x++) for (let y = 0; y < h && !n; y++) n += v.mism[y * w + x]; if (!n) free[k].push([lo, hi]); }
       }
-      const both = (A, B, more) => A.flatMap(([a, b]) => B.map(([c, d]) => [Math.max(a, c - more), Math.min(b, d + more)])).filter(([a, b]) => a <= b);
+      // what two lists of ranges have in common, the second one wider by `more`. Ranges that touch are made one: kept
+      // apart they multiply from word to word, and a phrase of nine words took all the memory there is
+      const both = (A, B, more) => {
+        const out = []; for (const [a, b] of A.flatMap(([a, b]) => B.map(([c, d]) => [Math.max(a, c - more), Math.min(b, d + more)])).filter(([a, b]) => a <= b).sort((p, q) => p[0] - q[0])) { const last = out.at(-1); if (last && a <= last[1] + 1e-9) last[1] = Math.max(last[1], b); else out.push([a, b]); }
+        return out;
+      };
       const chain = []; for (const [k, f] of free.entries()) chain.push(both(f, k ? chain[k - 1] : [[-room, room]], k ? between : 0));
       if (words.length < 2 || !chain.at(-1).length) return false;
       const shifts = []; let next = null; for (let k = words.length - 1; k >= 0; k--) { const [[a, b]] = next == null ? chain[k] : both(chain[k], [[next, next]], between); shifts[k] = next = (a + b) / 2; }
@@ -271,7 +277,7 @@
     for (const x of raw) { const q = x * 4 + 0.5, over = q - Math.floor(q); for (let d = -over / 4; d > -room; d -= 0.25) at.add(d); for (let d = (1 - over) / 4; d < room; d += 0.25) at.add(d); }
     const cuts = [...at].sort((a, b) => a - b), out = [];
     for (let i = 1; i < cuts.length; i++) { const lo = cuts[i - 1], hi = cuts[i]; if (hi - lo > 1e-4) out.push({ lo, hi, d: lo <= 0 && hi > 0 ? 0 : (lo + hi) / 2 }); }
-    return out.sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
+    return out.sort((a, b) => Math.abs(a.d) - Math.abs(b.d)).slice(0, STARTS);
   }
 
   // one candidate at one pen

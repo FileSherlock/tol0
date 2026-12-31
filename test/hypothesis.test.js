@@ -313,6 +313,18 @@ test('a word stands off its place only as far as the line\'s space is open', asy
   assert.strictEqual(ask('Karen Q. Vance').verdict, 'consistent', says(ask('Karen Q. Vance'))); assert.strictEqual(ask('Karen Q. Vanse').verdict, 'contradicted');
 });
 
+test('a text of many words is as quick as one of two, each word with room of its own', async () => {
+  // The starts one word leaves open were once kept apart for the next. A bar over eight words that fit in many places and a ninth that
+  // shows and is another one: that took all the memory there is
+  const { freeSet } = await import('../tools/lookup/cases.mjs'), set = freeSet('nimbusrom1024'), text = 'we met on the stairs at ten to six', words = []; let x = 60, k = 0;
+  for (const w of text.split(' ')) { words.push([w, x]); x += R.layoutLine(set, w, 0, { spaceAdv: 4 }).advanceW + 4 + [0.05, -0.04, 0.06, -0.05][k++ % 4]; }
+  const { page, bare, y, ask } = await openPage(words, -14, 5, undefined, { spaceTol: 0.1, tolLeft: 0.3 }), last = Math.floor(words.at(-1)[1]) - 2, t0 = performance.now();
+  for (let r = y - 14; r < y + 5; r++) for (let c = last; c < page.w; c++) page.gray[r * page.w + c] = bare[r * page.w + c];
+  assert.strictEqual(ask(text).verdict, 'consistent', says(ask(text))); assert.strictEqual(ask('we met on the stairs at ten to sin').verdict, 'contradicted'); assert.ok(performance.now() - t0 < 3000, `${Math.round(performance.now() - t0)} ms`);
+  // and a long text in a line whose space is hardly known, with more starts than anybody can try
+  const long = Array.from({ length: 12 }, () => 'we met on the stairs').join(' '), wide = await openPage([[long, 60]], -14, 5, undefined, { spaceTol: 0.27, tolLeft: 0.4 }), t1 = performance.now(); wide.ask(`${long}!`); assert.ok(performance.now() - t1 < 6000, `${Math.round(performance.now() - t1)} ms for ${long.length} characters`);
+});
+
 test('a name of the same width with one word wider and one narrower does not pass for the right one', async () => {
   // With a quarter of a pixel for the text and one for each word it did, on 26 open pixels (found by Carbon)
   const { freeSet } = await import('../tools/lookup/cases.mjs'), font = 'dejavuserif786', set = freeSet(font), width = t => R.layoutLine(set, t, 0, { spaceAdv: set.sizePx / 4 }).advanceW; let told = 0;
