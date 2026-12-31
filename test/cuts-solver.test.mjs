@@ -47,3 +47,17 @@ test('a dash read out of the black of a bar is dropped', async () => {
   assert.ok(at(lines).glyphs.some(g => g.ch === '-') && y);
   assert.ok(!at(Cuts.readCuts(page, lines, read.objects, { only: [bar] }).lines).glyphs.some(g => g.ch === '-'));
 });
+
+test('a wrong letter of the reader gives way to the one that fits, also where that one stays in doubt', async () => {
+  let all = 0, doubtful = 0;
+  for (let n = 0; n < PROSE.length; n++) for (const [y0, y1] of [[-9, 4], [-13, -2]]) {
+    const { page, set, read, truth, bar, at, after } = await cut(ROMAN, n, 12, 20, y0, y1, 0), L = at(read.lines);
+    for (const g of at(after).glyphs.filter(g => g.under && truth.some(q => same(q, g)))) {
+      const bad = 'eolnhtaid'.split('').find(ch => ch !== g.ch && set.byPhy.get(L.phy).some(r => r.ch === ch && Math.abs(r.phx - (g.pen - Math.floor(g.pen))) < 1e-6 && Math.abs(r.adv - g.adv) < 1.5)); if (!bad) continue;
+      const lines = read.lines.map(M => (M === L ? { ...L, glyphs: [...L.glyphs.filter(q => Math.abs(q.pen - g.pen) > 1), { ch: bad, pen: g.pen, adv: g.adv, clip: 9, visible: 4 }].sort((a, b) => a.pen - b.pen) } : M));
+      const now = at(Cuts.readCuts(page, lines, read.objects, { only: [bar] }).lines).glyphs.filter(q => Math.abs(q.pen - g.pen) <= 0.5);
+      all++; if (g.unproven) doubtful++; assert.deepEqual(now.map(q => q.ch), [g.ch], `row ${n}: ${bad} given for ${g.ch} at ${g.pen}`);
+    }
+  }
+  assert.ok(all > 40 && doubtful > 10, `${all}, ${doubtful} in doubt`);
+});

@@ -801,7 +801,7 @@
       if (!own.length) { add.push(n); changed = true; continue; }
       const firm = !rough || !n.unproven || n.accent;            // what makes the new letter doubtful does not make the reader's right: no chain holds that one
       if (rough || own.length > 1 || own[0].ch === n.ch) { for (const g of own) if (g.ch !== n.ch && !g.unproven && firm) { g.unproven = true; g.also = n.ch; changed = true; } continue; }
-      if (!own[0].unproven) { glyphs.splice(glyphs.indexOf(own[0]), 1); add.push({ ...n, unproven: true, accent: undefined, also: own[0].ch }); changed = true; }
+      glyphs.splice(glyphs.indexOf(own[0]), 1); add.push({ ...n, unproven: true, accent: undefined, also: own[0].ch }); changed = true;
     }
     if (!changed) return L;
     const fails = L.fails.filter(c => !got.some(n => c >= n.x0 - 1 && c < n.x1 + 1));
