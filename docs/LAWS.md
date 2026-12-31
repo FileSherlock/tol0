@@ -284,6 +284,9 @@ between the last sure letter on each side of a bar as one question.
 - A line found again is not counted against the page's ink a second time. So a letter of it that
   left ink unexplained (`pending`) needs its own proof, or it is in doubt: what a bar left of a
   bold `É`, in a font nobody had, was read twice, as an `í` and an `i`.
+- Which letter it is can be in doubt and where it starts not: nothing else that fits there begins
+  elsewhere (`stands`). The gap before such a letter still tells the line's space.
+- A row found anew whose letters are all bare strokes is none: a barcode was read as `I I I`.
 - With `apart` the reader's word stands where nothing better is known. These cost right widths before
   they were rules (found with Carbon's pages, `recto-eval/tools/label-bars.mjs`):
   a letter the reader doubts stays in doubt, or it passes for the open word beside the bar.
@@ -317,26 +320,33 @@ survived. A tie or a single match cannot establish identity.
    and pair distances from exact lines (kerning threshold ⅜ px).
    Keep set metrics on tolerant pages because their measured positions
    vary. Allow a space at each end unless punctuation touches.
-2. Search the first and last pen within 1¼ px of their estimates.
-   Each letter rounds to its own quarter, so a start 0.02 px off puts
-   some letters a quarter further. Where a bar leaves parts of the
-   letters open this speaks from dozens of pixels (42 of 96 right texts
-   were contradicted under careless bars, 5 now). So a text that at
-   least as many pixels speak for as against is laid again from every
-   start within ¼ px that rounds some letter another way, then its words
-   one by one, because the line's space is measured. A word can so come
-   up to ½ px closer than that space says, enough for Word's kerning with
-   a space (0.3 px at 12 pt). Where most of the little that shows speaks
-   against the text, the sixteenths have to do. Prefer a testable pen
-   over one the set cannot draw. Reject a right overrun beyond 1¼ px
-   including the gap (`width`). Report an early end in `penFit` because
-   double spaces and justification can leave extra room.
+2. Lay the text where a neighbour puts it, **unrounded**. The start is known to
+   some hundredths of a pixel (0.03 px at 93 bars with an exact width), and each
+   letter rounds to its own quarter. Rounded to a quarter first, a true text stood
+   ¼ px off at every other letter: where a bar leaves parts of the letters open,
+   193 of 414 right texts were contradicted. Try every start that the
+   neighbours leave open (`tolLeft`, `tolRight`) and that rounds some letter
+   another way. A word may stand off the one before it as far as the line's space
+   is open (`spaceTol`), kerning with a space is given (`spaces`). One sweep
+   tells for each word where nothing speaks against it, and one start for each
+   has to fit in a chain. Give no more room than is open: with ¼ px for the text
+   and one for each word, which was live for an evening, `Liza Gomes` passed for
+   `Lisa Gomez`. As it is, of 1,894 names of the same width one or two letters
+   away 658 pass, and 655 of them show the same pixels at the true place.
+   If the width is exact (`placed`), that is all. Otherwise search the first
+   and last pen within 1¼ px as well, on the quarters, and round the best of
+   them the sixteenths. Prefer a testable pen over one the set cannot draw.
+   Reject a right overrun beyond 1¼ px including the gap (`width`). Report an
+   early end in `penFit` because double spaces and justification can leave extra
+   room.
 3. Follow the owner's rule. Remove the edge's own light level and count
    only actual shadows. Under a bar no taller than the stem of an `l`
    the stem darkens the edge's whole column and hides that level: if one
-   lighter edge would explain the column, it says nothing. Nor does white
-   where the reader whitened colour (`page.whitened`): the dots of a blue
-   address were missed as black ink. The default `minInk` is two matching pixels. A
+   lighter edge would explain the column, it says nothing. Black stays black
+   under any edge. Nor does white where the reader whitened coloured ink
+   (`page.whitened`): the dots of a blue address were missed as black ink. A
+   tinted field is whitened too, so ask the colour: ink is darker than what
+   lies within 3 px of it. The default `minInk` is two matching pixels. A
    six-pixel minimum excluded genuine overhangs. Use the highest value on a side
    that another row confirms. Allow one byte of compositor rounding on **all** edges,
    and the possible palette ranges of both paint and composite. Ignore

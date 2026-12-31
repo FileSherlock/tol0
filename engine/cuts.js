@@ -479,6 +479,8 @@
         if (next !== L) { added += next.glyphs.filter(g => g.under).length - L.glyphs.filter(g => g.under).length; out[n] = next; }
       }
     }
+    // A row found anew whose letters are all bare strokes is none: a barcode was read as `I I I`
+    given.forEach((L, i) => { if (!L.set && out[i].set && out[i].glyphs.every(g => /[Il|!1i]/.test(g.ch))) out[i] = L; });
     const ACC = Engine.acceptor(page, quant);
     return { lines: opts.apart ? out.map((L, i) => apart(L, given[i], [...bars, ...others], seen, ACC)) : out, added, bars: asked };
   }
@@ -865,6 +867,8 @@
     for (const q of res) if (q.sure && enough(q.nd)) q.near = nearly(q.nd);
     const news = [...weak, ...contested, ...(rough ? rivals([...weak, ...contested]) : [])].concat(res.map(({ nd, sure, near }) => ({ ch: nd.r.ch, pen: nd.pen, adv: nd.r.adv, exact: nd.open, pending: nd.wait, ...(nd.r.src ? { src: nd.r.src } : {}), clip: hides(nd), visible: nd.open, under: true, shows: columns(nd), rough,
       ...(near ? { also: near } : sure ? {} : { also: [...new Set(all.filter(q => Math.abs(q.pen - nd.pen) <= 0.5 && q.r.ch !== nd.r.ch).map(q => q.r.ch))].slice(0, 8).join('') }), unproven: !sure || !enough(nd) || !!near || mayHide(nd) || twin(nd), ...((!sure || mayHide(nd)) && !near && !twin(nd) && enough(nd) ? { accent: true } : {}), x0: nd.x0, x1: nd.x1 })));
+    // A letter can be in doubt and its place not: nothing else stands there in any chain, or only letters with the same pen
+    if (!rough) for (const n of news) if (n.unproven) { const pen = n.pen ?? n.of.pen, at = all.filter(q => Math.abs(q.pen - pen) <= 0.5); if (at.length && at.every(q => Math.abs(q.pen - pen) < 0.01)) n.stands = true; }
     return Object.assign(news, { rough });
   }
 

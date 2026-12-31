@@ -280,19 +280,19 @@ test('where in a quarter the text starts decides which letters round up', () => 
 
 // ── 2026-12-31: bars that leave parts of the letters open ──
 // A name between `to` and nothing in a free font, `at` px for each of its words, under a bar from row y0 to y1 (from the baseline)
-async function openPage(words, y0, y1, font = 'nimbusrom1024') {
+async function openPage(words, y0, y1, font = 'nimbusrom1024', more = {}) {
   const { draw, freeSet } = await import('../tools/lookup/cases.mjs'), y = 40, set = freeSet(font), space = set.sizePx / 4;
   const { page } = draw([{ font, text: 'to', x: 30, y }, ...words.map(([text, x]) => ({ font, text, x, y })), { font, text: 'and the minutes of the meeting', x: 30, y: y + 40 }], { w: 320, h: 110 });
   const end = words.reduce((e, [text, x]) => Math.max(e, x + R.layoutLine(set, text, 0, { spaceAdv: space }).advanceW), 0), x0 = Math.floor(words[0][1]) - 2, x1 = Math.ceil(end) + 2;
   const bare = page.gray.slice(); for (let r = y + y0; r < y + y1; r++) page.gray.fill(0, r * page.w + x0, r * page.w + x1);
   const lay = R.layoutLine(set, 'to', 30, { spaceAdv: space }), left = R.renderLine(set, lay.glyphs.map(g => ({ ch: g.ch, pen: g.pen })), y, {});
-  const ask = text => { const det = E.detectObjects(page), box = det.objects.find(o => o.type === 'box'); assert.ok(box, 'no bar'); return Hy.testHypothesis(page, det, set, { baseline: y, phy: 0, tol: 0, spaceLine: space, penLeft: R.snapX(words[0][1]) - space, penRight: null, top: y - 14, bot: y + 5 }, box, text, { explained: [left] }); };
+  const ask = text => { const det = E.detectObjects(page), box = det.objects.find(o => o.type === 'box'); assert.ok(box, 'no bar'); return Hy.testHypothesis(page, det, set, { baseline: y, phy: 0, tol: 0, spaceLine: space, penLeft: R.snapX(words[0][1]) - space, penRight: null, top: y - 14, bot: y + 5, ...more }, box, text, { explained: [left] }); };
   return { page, bare, y, ask };
 }
 const says = v => JSON.stringify([v.verdict, v.pens, v.open, v.edge, v.dark, v.unexplained]);
 
 test('under a bar that leaves half of the letters open, a start a hundredth of a pixel off is no contradiction', async () => {
-  // Some letters round up then. That speaks from dozens of pixels, and only a few were allowed for a second look
+  // Some letters round up then, and that speaks from dozens of pixels. The start the neighbours give was itself rounded to a quarter once
   for (const [y0, y1, others] of [[-14, -5, ['Maren Vance', 'Karen Vanse', 'Kanon Vence']], [-7, 3, ['Maren Vance', 'Karen Yance', 'Haven Young']]]) for (const off of [-0.11, -0.06, 0.03, 0.08, 0.12]) {
     const { ask } = await openPage([['Karen Vance', 60 + off]], y0, y1);
     assert.strictEqual(ask('Karen Vance').verdict, 'consistent', `${y0} ${off}: ${says(ask('Karen Vance'))}`);
@@ -300,15 +300,34 @@ test('under a bar that leaves half of the letters open, a start a hundredth of a
   }
 });
 
-test('each word of a text may start a little further than the line\'s space says', async () => {
+test('a word stands off its place only as far as the line\'s space is open', async () => {
   const { freeSet } = await import('../tools/lookup/cases.mjs'), adv = R.layoutLine(freeSet('nimbusrom1024'), 'Karen', 0, { spaceAdv: 4 }).advanceW; let moved = 0;
   for (const [y0, y1, others] of [[-14, -5, ['Karen Vanse', 'Kanon Vance']], [-7, 3, ['Karen Yance', 'Haren Vance']]]) for (const off of [-0.1, 0, 0.1]) for (const more of [-0.14, -0.05, 0.05, 0.14]) {
-    const { ask } = await openPage([['Karen', 60 + off], ['Vance', 60 + off + adv + 4 + more]], y0, y1), v = ask('Karen Vance');
-    assert.strictEqual(v.verdict, 'consistent', `${y0} ${off} ${more}: ${says(v)}`); moved++;
+    const words = [['Karen', 60 + off], ['Vance', 60 + off + adv + 4 + more]], { ask } = await openPage(words, y0, y1, undefined, { spaceTol: 0.16 }), v = ask('Karen Vance');
+    assert.strictEqual(v.verdict, 'consistent', `${y0} ${off} ${more}: ${says(v)}`); if ((await openPage(words, y0, y1)).ask('Karen Vance').verdict === 'contradicted') moved++;
     for (const other of others) assert.strictEqual(ask(other).verdict, 'contradicted', `${y0} ${off} ${more}: ${other}`);
   }
-  // but not by a third of a pixel: that is another space
-  const { ask } = await openPage([['Karen', 60], ['Vance', 60 + adv + 4 - 0.6]], -7, 3); assert.strictEqual(ask('Karen Vance').verdict, 'contradicted'); assert.ok(moved);
+  assert.ok(moved >= 4, `${moved} of them with a space that is known`);
+  // a space that is open by a third of a pixel, and three words: the last stands further off than a quarter
+  const { ask } = await openPage([['Karen', 60], ['Q.', 60 + adv + 4.3], ['Vance', 60 + adv + 8.6 + R.layoutLine(freeSet('nimbusrom1024'), 'Q.', 0, { spaceAdv: 4 }).advanceW]], -14, -5, undefined, { spaceTol: 0.33 });
+  assert.strictEqual(ask('Karen Q. Vance').verdict, 'consistent', says(ask('Karen Q. Vance'))); assert.strictEqual(ask('Karen Q. Vanse').verdict, 'contradicted');
+});
+
+test('a name of the same width with one word wider and one narrower does not pass for the right one', async () => {
+  // With a quarter of a pixel for the text and one for each word it did, on 26 open pixels (found by Carbon)
+  const { freeSet } = await import('../tools/lookup/cases.mjs'), font = 'dejavuserif786', set = freeSet(font), width = t => R.layoutLine(set, t, 0, { spaceAdv: set.sizePx / 4 }).advanceW; let told = 0;
+  for (const [right, wrong] of [['Lisa Gomez', 'Liza Gomes'], ['Clare Mora', 'Clara More'], ['Rosa Nunez', 'Roza Nunes']]) for (const off of [0.02, 0.09, 0.17]) for (const [y0, y1] of [[-6, 3], [-12, -4]]) {
+    assert.ok(Math.abs(width(right) - width(wrong)) < 0.05, `${right} and ${wrong} are not as wide`);
+    const { ask } = await openPage([[right, 60 + off]], y0, y1, font, { penLeft: 60 + off - set.sizePx / 4, tolLeft: 0.03, placed: true });
+    assert.strictEqual(ask(right).verdict, 'consistent', `${right} ${off} ${y0}: ${says(ask(right))}`); if (ask(wrong).verdict === 'contradicted') told++;
+  }
+  assert.ok(told >= 12, `${told} of 18 told apart`);
+});
+
+test('a text whose place is known is tried nowhere else', async () => {
+  // a pixel further right it would stand on the printed letters, but both neighbours are measured
+  const { ask } = await openPage([['Karen Vance', 61]], -14, -5, undefined, { penLeft: 56, penRight: null }), { ask: sure } = await openPage([['Karen Vance', 61]], -14, -5, undefined, { penLeft: 56, penRight: null, placed: true });
+  assert.strictEqual(ask('Karen Vance').verdict, 'consistent'); assert.strictEqual(sure('Karen Vance').verdict, 'contradicted');
 });
 
 test('a stem that darkens every row of the edge\'s column hides the edge\'s own byte', async () => {
@@ -322,15 +341,27 @@ test('a stem that darkens every row of the edge\'s column hides the edge\'s own 
     assert.strictEqual(ask(text).verdict, 'consistent', `${off} ${E} ${v}: ${says(ask(text))}`); assert.strictEqual(ask('Farl Hill').verdict, 'contradicted', `${off} ${E}: another first letter`);
   }
   assert.ok(shaded >= 3, `${shaded} stems with such a column`);
+  // but a bare edge tells: `d` has a stem in every row where only the lower part of an `n` is, also in black and on a palette page (found by Carbon)
+  const { page, y, ask } = await openPage([['Ron', 60]], -9, 0, font, { quant: null }), n = R.renderLine(set, [{ ch: 'n', pen: R.layoutLine(set, 'Ron', 60, {}).glyphs.at(-1).pen }], y, {}); assert.ok(n && page);
+  for (const E of [92, 189]) for (const levels of [0, 85]) {
+    const { evenGrays, draw } = await import('../tools/lookup/cases.mjs'), Q = levels ? evenGrays(levels) : null, P = draw([{ font, text: 'to', x: 30, y }, { font, text: 'Ron', x: 60, y }, { font, text: 'and the minutes of the meeting', x: 30, y: y + 40 }], { w: 320, h: 110 }).page;
+    const lay = R.layoutLine(set, 'Rod', 60, {}).glyphs, d = R.renderLine(set, [{ ch: 'd', pen: lay.at(-1).pen }], y, {}), stem = Array.from({ length: d.w }, (_, c) => c).findLast(c => d.gray[(y - 6 - d.y0) * d.w + c] < 200), x = d.x0 + stem;
+    for (let r = y - 12; r < y + 2; r++) { for (let c = 58; c < x; c++) P.gray[r * P.w + c] = 0; P.gray[r * P.w + x] = (P.gray[r * P.w + x] * (E + 1)) >> 8; } if (Q) for (let k = 0; k < P.gray.length; k++) P.gray[k] = Q[P.gray[k]];
+    const det = E_detect(P), box = det.objects.find(o => o.type === 'box'), left = R.renderLine(set, R.layoutLine(set, 'to', 30, {}).glyphs.map(g => ({ ch: g.ch, pen: g.pen })), y, {}), line = { baseline: y, phy: 0, tol: 0, spaceLine: set.sizePx / 4, penLeft: 60 - set.sizePx / 4, penRight: null, top: y - 14, bot: y + 5 };
+    assert.strictEqual(Hy.testHypothesis(P, det, set, line, box, 'Rod', { explained: [left], quant: Q }).verdict, 'contradicted', `edge ${E}, ${levels} grays`);
+  }
 });
 
-test('white where the reader took colour away is no missing letter: the dots of a blue address', async () => {
+test('white where the reader took coloured ink away is no missing letter, white where it took a tint away is', async () => {
   const { page, bare, y, ask } = await openPage([['jill@mail.com', 60]], -9, -3), dots = [];
   for (let r = y - 13; r < y - 9; r++) for (let c = 58; c < 160; c++) if (bare[r * page.w + c] < 255) dots.push(r * page.w + c);
   assert.ok(dots.length > 10); assert.strictEqual(ask('jill@mail.com').verdict, 'consistent', 'black dots');
   for (const i of dots) page.gray[i] = 255; assert.strictEqual(ask('jill@mail.com').verdict, 'contradicted', 'no dots on the paper');
   page.whitened = new Uint8Array(page.gray.length); for (const i of dots) page.whitened[i] = 1;
-  assert.strictEqual(ask('jill@mail.com').verdict, 'consistent', says(ask('jill@mail.com')));
+  page.rgb = Uint8Array.from({ length: 3 * page.gray.length }, (_, k) => page.gray[Math.floor(k / 3)]); assert.strictEqual(ask('jill@mail.com').verdict, 'contradicted', 'white paper, whatever the map says');
+  for (const i of dots) { page.rgb[3 * i] = page.rgb[3 * i + 1] = bare[i]; page.rgb[3 * i + 2] = 237 + Math.round(18 * bare[i] / 255); } assert.strictEqual(ask('jill@mail.com').verdict, 'consistent', `blue dots: ${says(ask('jill@mail.com'))}`);
+  // the same map over a pale blue or a yellow field: nothing stood there (found by Carbon)
+  for (const tint of [[232, 240, 254], [255, 255, 0]]) { page.whitened.fill(0); for (let r = y - 20; r < y + 10; r++) for (let c = 50; c < 200; c++) { const i = r * page.w + c; if (page.gray[i] === 255) { page.whitened[i] = 1; page.rgb.set(tint, 3 * i); } } assert.strictEqual(ask('jill@mail.com').verdict, 'contradicted', `a field of ${tint}`); }
 });
 
 // Of a pen that is already as wrong as the best one so far the count stops. A

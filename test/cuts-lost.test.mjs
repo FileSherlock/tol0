@@ -128,3 +128,14 @@ test('what a bar leaves of a letter in a font nobody has is no certain letter of
   }
   assert.ok(found >= 4 && right > 8 * found, `${found} lines found, ${right} letters right`);
 });
+
+test('stripes of a barcode are no line, also where they look like the font\'s I', async () => {
+  // Two dark blocks and thin stripes between them. The second look found a line there: `I I I` (found by Carbon)
+  const font = 'nimbussanslin853', own = freeSet(font), bar = own.byPhy.get(0).find(r => r.ch === 'I' && r.phx === 0), { page } = draw([{ font, text: 'INVOICE NUMBER 2026-8841', x: 48, y: 52 }, ...PROSE.map((text, i) => ({ font, text, x: 48, y: 96 + 22 * i }))], { w: 560, h: 220 });
+  const block = (x0, x1) => { for (let y = 62; y < 76; y++) page.gray.fill(0, y * page.w + x0, y * page.w + x1); }; block(48, 62); block(92, 118);
+  for (const x of [68, 74, 80]) for (let r = 0; r < bar.h; r++) for (let c = 0; c < bar.w; c++) page.gray[(74 + bar.dy + r) * page.w + x + bar.dx + c] = bar.bytes[r * bar.w + c];
+  for (let x = 124; x < 170; x += 5) for (let y = 62; y < 76; y++) page.gray.fill(x % 2 ? 0 : 90, y * page.w + x, y * page.w + x + 2 + x % 3);
+  page._det = null; const read = await Engine.readPage(page, [own], { tol: 0 }), only = [{ x0: 48, x1: 62, y0: 62, y1: 76 }, { x0: 92, x1: 118, y0: 62, y1: 76 }], text = lines => lines.filter(L => L.set).map(L => L.glyphs.map(g => g.ch).join(''));
+  assert.deepStrictEqual(text(Cuts.readCuts(page, read.lines, read.objects, { only, apart: true }).lines), text(read.lines));
+});
+
