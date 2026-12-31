@@ -43,6 +43,10 @@ run was made three times on the same pages, because the program was corrected tw
 "certain" became stricter, and two letters went from wrong to right. The share read right was
 99.5, 99.4 and 99.5 %. The later tables use other documents, some of them seen during the work.
 
+The program was changed once more after that, for bars that touch or stand close to each other: an
+open comma or `<` beside them is no longer lost or in doubt. The run was not made again for it. On
+776 bars of other documents every number stayed as it was.
+
 ## Result
 
 | Visible ink | Letters | Before: right | Now: right | certain | only an accent in doubt | marked doubtful | Open |
