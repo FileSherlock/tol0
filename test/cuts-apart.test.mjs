@@ -275,5 +275,13 @@ test('a letter can be in doubt and where it starts not', async () => {
     for (const g of [...L.glyphs, ...L.cut ?? []]) if (g.unproven) { doubts++; if (g.stands) { stand++; assert.ok(truth.some(t => Math.abs(t.pen - g.pen) < 0.01), `${font} ${top} ${foot}: ${name(g)} does not begin there`); } }
   }
   assert.ok(stand >= 60, `${stand} of ${doubts} doubtful letters stand`);
+  // a `d` under the bar up to its stem looks like an `l` and starts elsewhere
+  for (const font of [FONT, 'nimbusromlin768', 'nimbussanslin853']) for (const text of ['Quentin Reed', 'John Bird', 'Tom Ruh']) for (const inside of [0.4, 0.55, 0.7]) {
+    const y = 40, own = freeSet(font), { page } = draw([{ font, text: `From: ${text} let me know`, x: 48, y }, { font, text: TEXT[1], x: 30, y: y + 24 }, { font, text: TEXT[0], x: 30, y: y + 48 }], { w: 560, h: 120 });
+    const truth = at((await Engine.readPage(page, [own], { tol: 0 })).lines, y).glyphs, hid = truth.slice(5, 5 + text.replace(' ', '').length), bar = { x0: hid[0].pen - 1, x1: hid.at(-1).pen + inside * hid.at(-1).adv, y0: y - 13, y1: y + 4 };
+    for (let r = bar.y0; r < bar.y1; r++) for (let c = Math.floor(bar.x0); c < bar.x1; c++) page.gray[r * page.w + c] = under(page.gray[r * page.w + c], coverAt(bar, c, r));
+    page._det = null; const read = await Engine.readPage(page, [own], { tol: 0 }), L = at(Cuts.readCuts(page, read.lines, read.objects, { only: [bar], apart: true }).lines, y); if (!L) continue;
+    for (const g of [...L.glyphs, ...L.cut ?? []]) if (g.stands) assert.ok(truth.some(t => Math.abs(t.pen - g.pen) < 0.01), `${font} ${text} ${inside}: ${name(g)} does not begin there`);
+  }
 });
 

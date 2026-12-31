@@ -341,6 +341,14 @@ test('a stem that darkens every row of the edge\'s column hides the edge\'s own 
     assert.strictEqual(ask(text).verdict, 'consistent', `${off} ${E} ${v}: ${says(ask(text))}`); assert.strictEqual(ask('Farl Hill').verdict, 'contradicted', `${off} ${E}: another first letter`);
   }
   assert.ok(shaded >= 3, `${shaded} stems with such a column`);
+  // A bar that begins a row above the l shows the edge itself once, and once under the l's soft top. The reader wants to see it twice and takes the shade
+  let once = 0; for (const off of [0, 0.25, 0.5, 0.75]) for (const E of [100, 157]) {
+    const pens = R.layoutLine(set, text, 60 + off, { spaceAdv: set.sizePx / 4 }).glyphs, l = R.renderLine(set, [{ ch: 'l', pen: pens.at(-1).pen }], 40, {}), rows = 40 - l.y0 + 1, { page, bare, y, ask } = await openPage([[text, 60 + off]], -rows, -3, font); assert.strictEqual(y, 40);
+    const col = Array.from({ length: l.w }, (_, c) => c).findLast(c => l.gray[(y - 6 - l.y0) * l.w + c] < 235), v = l.gray[(y - 6 - l.y0) * l.w + col]; if (v < 40) continue;
+    const x = l.x0 + col; for (let r = y - rows; r < y - 3; r++) { for (let c = x; c < page.w; c++) page.gray[r * page.w + c] = bare[r * page.w + c]; page.gray[r * page.w + x] = (bare[r * page.w + x] * (E + 1)) >> 8; }
+    once++; assert.strictEqual(ask(text).verdict, 'consistent', `a row above, ${off} ${E} ${v}: ${says(ask(text))}`); assert.strictEqual(ask('Farl Hill').verdict, 'contradicted', `a row above, ${off} ${E}`);
+  }
+  assert.ok(once >= 3, `${once} such bars`);
   // but a bare edge tells: `d` has a stem in every row where only the lower part of an `n` is, also in black and on a palette page (found by Carbon)
   const { page, y, ask } = await openPage([['Ron', 60]], -9, 0, font, { quant: null }), n = R.renderLine(set, [{ ch: 'n', pen: R.layoutLine(set, 'Ron', 60, {}).glyphs.at(-1).pen }], y, {}); assert.ok(n && page);
   for (const E of [92, 189]) for (const levels of [0, 85]) {

@@ -340,9 +340,11 @@ survived. A tie or a single match cannot establish identity.
    early end in `penFit` because double spaces and justification can leave extra
    room.
 3. Follow the owner's rule. Remove the edge's own light level and count
-   only actual shadows. Under a bar no taller than the stem of an `l`
-   the stem darkens the edge's whole column and hides that level: if one
-   lighter edge would explain the column, it says nothing. Black stays black
+   only actual shadows. Under a bar hardly taller than the stem of an `l`
+   the stem darkens the edge's column in every row or all but one, and what
+   is taken for that level is a shadow. If one lighter edge would explain the
+   whole column under this text, bare rows and all, the column says nothing.
+   A bare row that reads the level taken proves it, and black stays black
    under any edge. Nor does white where the reader whitened coloured ink
    (`page.whitened`): the dots of a blue address were missed as black ink. A
    tinted field is whitened too, so ask the colour: ink is darker than what

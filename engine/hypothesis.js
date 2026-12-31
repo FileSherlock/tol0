@@ -519,17 +519,25 @@
     const ulTop = yb + 1, ulBot = yb + Math.max(2, Math.round(0.14 * (set.sizePx || 16)));
     const open = { ink: 0, match: 0, differ: 0 }, edge = { ink: 0, match: 0, differ: 0 }, dark = { ink: 0, match: 0, differ: 0 }, rows = { ink: 0, match: 0, differ: 0 };
     // The bar's own byte in an edge column is the lightest the page shows there
-    // (barCells). Under a bar no taller than the stem of an l the stem darkens every
-    // row of it, and that byte is a shadow already. So where the text inks the whole
-    // column and one lighter edge would explain all of it, the column says nothing.
-    // Black ink stays black under any edge, and a palette page's byte stands for all
-    // that its grey is the nearest to.
+    // twice (barCells). Under a bar hardly taller than the stem of an l the stem darkens
+    // every row of it but one or none, and the byte taken is a shadow already. So where
+    // one lighter edge would explain the whole column under this text, its bare rows and
+    // all, the column says nothing. (A bare row that reads the byte taken proves it.) In
+    // the bar's first and last row the edge can be lighter still, a corner's. Black ink
+    // stays black under any edge, and a palette page's byte stands for all that its grey
+    // is the nearest to.
     const cells = bar.cells(wx0, wx1), inkAt = (x, y) => (x >= r.x0 && y >= r.y0 && x < r.x0 + r.w && y < r.y0 + r.h ? r.gray[(y - r.y0) * r.w + x - r.x0] : 255), mute = new Map();
     const shaded = x => {
       if (!mute.has(x)) {
-        let lo = 0, hi = 255;
-        for (const q of cells) if (q.x === x && q.isCol && q.ev) { const g = inkAt(x, q.y), pv = page.gray[q.pOff]; let a = pv, b = pv; if (quant) { while (a > 0 && quant[a - 1] === quant[pv]) a--; while (b < 255 && quant[b + 1] === quant[pv]) b++; } if (g === 255 || (g <= 2 && a > 2)) hi = -1; else if (g > 2) { lo = Math.max(lo, (a - 2) * 255 / g); hi = Math.min(hi, (b + 2) * 255 / g); } }
-        mute.set(x, lo <= hi);
+        let lo = 0, hi = 255; const ends = [];
+        for (const q of cells) if (q.x === x && q.isCol && q.ev) {
+          const g = inkAt(x, q.y), pv = page.gray[q.pOff]; let a = pv, b = pv;
+          if (quant) { while (a > 0 && quant[a - 1] === quant[pv]) a--; while (b < 255 && quant[b + 1] === quant[pv]) b++; }
+          if (g <= 2) { if (a > 2) hi = -1; continue; }
+          if (g === 255 && a <= q.ev + 2) hi = -1;
+          if (boxes.some(o => x >= o.x0 - 1 && x <= o.x1 && (q.y === o.y0 || q.y === o.y1 - 1))) ends.push([g, b]); else { lo = Math.max(lo, (a - 2) * 255 / g); hi = Math.min(hi, (b + 2) * 255 / g); }
+        }
+        mute.set(x, lo <= hi && ends.every(([g, b]) => (b + 2) * 255 / g >= lo));
       }
       return mute.get(x);
     };

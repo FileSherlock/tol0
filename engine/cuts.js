@@ -867,8 +867,9 @@
     for (const q of res) if (q.sure && enough(q.nd)) q.near = nearly(q.nd);
     const news = [...weak, ...contested, ...(rough ? rivals([...weak, ...contested]) : [])].concat(res.map(({ nd, sure, near }) => ({ ch: nd.r.ch, pen: nd.pen, adv: nd.r.adv, exact: nd.open, pending: nd.wait, ...(nd.r.src ? { src: nd.r.src } : {}), clip: hides(nd), visible: nd.open, under: true, shows: columns(nd), rough,
       ...(near ? { also: near } : sure ? {} : { also: [...new Set(all.filter(q => Math.abs(q.pen - nd.pen) <= 0.5 && q.r.ch !== nd.r.ch).map(q => q.r.ch))].slice(0, 8).join('') }), unproven: !sure || !enough(nd) || !!near || mayHide(nd) || twin(nd), ...((!sure || mayHide(nd)) && !near && !twin(nd) && enough(nd) ? { accent: true } : {}), x0: nd.x0, x1: nd.x1 })));
-    // A letter can be in doubt and its place not: nothing else stands there in any chain, or only letters with the same pen
-    if (!rough) for (const n of news) if (n.unproven) { const pen = n.pen ?? n.of.pen, at = all.filter(q => Math.abs(q.pen - pen) <= 0.5); if (at.length && at.every(q => Math.abs(q.pen - pen) < 0.01)) n.stands = true; }
+    // A letter can be in doubt and its place not: whatever stands there in any chain starts with the same pen. A `d`
+    // whose stem is all that shows of it starts elsewhere than the `l` it looks like.
+    if (!rough) for (const n of news) if (n.unproven) { const g = n.pen == null ? n.of : n, at = all.filter(q => Math.abs(q.pen - g.pen) <= 0.5 || clash({ pen: q.pen, adv: q.r.adv }, g)); if (at.length && at.every(q => Math.abs(q.pen - g.pen) < 0.01)) n.stands = true; }
     return Object.assign(news, { rough });
   }
 
