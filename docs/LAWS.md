@@ -321,15 +321,16 @@ survived. A tie or a single match cannot establish identity.
    Each letter rounds to its own quarter, so a start 0.02 px off puts
    some letters a quarter further. Where a bar leaves parts of the
    letters open this speaks from dozens of pixels (42 of 96 right texts
-   were contradicted under careless bars, 5 now). Lay a text that at
-   least as many pixels speak for as against again from every start
-   within 3/16 px that rounds some letter another way, then its words
-   one by one, because the line's space is measured. Where most of the
-   little that shows speaks against it, try the sixteenths only. A
-   third of a pixel is no rounding: that is kerning with the space.
-   Prefer a testable pen over one the set cannot draw. Reject a right overrun beyond 1¼ px including
-   the gap (`width`). Report an early end in `penFit` because double
-   spaces and justification can leave extra room.
+   were contradicted under careless bars, 5 now). So a text that at
+   least as many pixels speak for as against is laid again from every
+   start within ¼ px that rounds some letter another way, then its words
+   one by one, because the line's space is measured. A word can so come
+   up to ½ px closer than that space says, enough for Word's kerning with
+   a space (0.3 px at 12 pt). Where most of the little that shows speaks
+   against the text, the sixteenths have to do. Prefer a testable pen
+   over one the set cannot draw. Reject a right overrun beyond 1¼ px
+   including the gap (`width`). Report an early end in `penFit` because
+   double spaces and justification can leave extra room.
 3. Follow the owner's rule. Remove the edge's own light level and count
    only actual shadows. Under a bar no taller than the stem of an `l`
    the stem darkens the edge's whole column and hides that level: if one

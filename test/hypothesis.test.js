@@ -302,7 +302,7 @@ test('under a bar that leaves half of the letters open, a start a hundredth of a
 
 test('each word of a text may start a little further than the line\'s space says', async () => {
   const { freeSet } = await import('../tools/lookup/cases.mjs'), adv = R.layoutLine(freeSet('nimbusrom1024'), 'Karen', 0, { spaceAdv: 4 }).advanceW; let moved = 0;
-  for (const [y0, y1, others] of [[-14, -5, ['Karen Vanse', 'Kanon Vance']], [-7, 3, ['Karen Yance', 'Haren Vance']]]) for (const off of [-0.08, 0, 0.08]) for (const more of [-0.1, -0.05, 0.05, 0.1]) {
+  for (const [y0, y1, others] of [[-14, -5, ['Karen Vanse', 'Kanon Vance']], [-7, 3, ['Karen Yance', 'Haren Vance']]]) for (const off of [-0.1, 0, 0.1]) for (const more of [-0.14, -0.05, 0.05, 0.14]) {
     const { ask } = await openPage([['Karen', 60 + off], ['Vance', 60 + off + adv + 4 + more]], y0, y1), v = ask('Karen Vance');
     assert.strictEqual(v.verdict, 'consistent', `${y0} ${off} ${more}: ${says(v)}`); moved++;
     for (const other of others) assert.strictEqual(ask(other).verdict, 'contradicted', `${y0} ${off} ${more}: ${other}`);
