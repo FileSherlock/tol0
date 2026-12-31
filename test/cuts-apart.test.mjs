@@ -26,7 +26,7 @@ test('new letters leave the line with their marks, and the letters of the line s
     const { read, cut, y } = await barred(n, 10, 18, y0, y1), was = at(read.lines, y), all = at(cut(), y), now = at(cut(true), y);
     assert.deepStrictEqual([...now.glyphs, ...now.cut ?? []].sort((a, b) => a.pen - b.pen), all.glyphs, 'nothing lost, nothing twice');
     for (const g of now.glyphs) assert.ok(was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5 * q.adv) || g.visible > g.clip, `${name(g)} is hidden text`);
-    for (const g of now.cut ?? []) { kept++; assert.ok(g.clip >= g.visible, name(g)); assert.ok(g.under && !was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5), name(g)); assert.ok(now.frags.includes(Math.floor(g.pen))); }
+    for (const g of now.cut ?? []) { kept++; assert.ok(g.clip, `${name(g)}: nothing of it is hidden`); assert.ok(g.under && !was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5), name(g)); assert.ok(now.frags.includes(Math.floor(g.pen))); }
     for (const c of was.fails) assert.ok(now.fails.includes(c) || now.cut.some(g => Math.abs(g.pen - c) < 12), `the open mark at ${c} went without a letter`);
     const { text } = Blind.shape([{ ...now }], read.objects, L => L.font).lines[0], before = Blind.shape([{ ...was }], read.objects, L => L.font).lines[0].text;
     const bare = new Set(now.glyphs.filter(g => g.visible > g.clip && !was.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.5 * q.adv)).map(g => g.ch));
@@ -73,6 +73,7 @@ test('two stray pixels over an open `<` or `>` do not put it in doubt: the page 
 });
 
 // letters of the line that the reader did not have and whose body stands under one of the bars
+const clashes = (a, b) => Math.min(a.pen + a.adv, b.pen + b.adv) > Math.max(a.pen, b.pen);
 const leaked = (now, was, bars) => now.glyphs.filter(g => !was?.glyphs.some(q => Math.abs(q.pen - g.pen) < 0.6) && bars.some(b => g.pen + g.adv / 2 > b.x0 && g.pen + g.adv / 2 < b.x1 && b.y0 < now.baseline - 5 && b.y1 >= now.baseline - 3));
 
 test('a letter whose foot shows between two bars is not open text: what the other bar hides counts too', async () => {
@@ -102,6 +103,41 @@ test('a letter with its body under the bar is hidden text, also when more of it 
     named += now.cut?.length ?? 0;
   }
   assert.ok(named, 'some letters are named, apart from the line');
+});
+
+// What Astra found on 31 December 2026: a slit between two bars, a foot taken for a comma, a comma under a bar.
+const cover = (page, bars) => { for (const b of bars) for (let r = b.y0; r < b.y1; r++) for (let c = b.x0; c < b.x1; c++) page.gray[r * page.w + c] = b.tone ?? 0; page._det = null; };
+
+test('under another bar that is not quite black a letter with its accent is as possible as without', async () => {
+  // of the word only one row shows; the upper bar hides the accents, whatever its gray
+  for (const font of [FONT, 'nimbus791']) for (const tone of [0, 15, 45]) for (const end of [28, 29, 30]) {
+    const own = freeSet(font), text = 'ÉÇÖÑÜáéïçÖ', { page } = draw([{ font, text: 'Bright', x: 10, y: 40 }, ...[...text].map((c, i) => ({ font, text: c, x: 100 + 16 * i, y: 40 }))], { w: 300, h: 60 }), bars = [{ x0: 78, x1: 280, y0: 20, y1: end, tone }, { x0: 78, x1: 280, y0: end + 1, y1: 48 }];
+    cover(page, bars);
+    const read = await Engine.readPage(page, [own], { tol: 0 }), L = at(Cuts.readCuts(page, read.lines, read.objects, { only: bars, apart: true }).lines, 40);
+    assert.deepStrictEqual([...L?.glyphs ?? [], ...L?.cut ?? []].filter(g => g.pen > 80 && !g.unproven && !text.includes(g.ch)).map(name), [], `${font}, gray ${tone}, slit at row ${end}`);
+  }
+});
+
+test('where the reader took what shows of a letter for signs, the signs go and the letter stands apart', async () => {
+  // between two bars the reader sees `í.` where an `m` shows its middle
+  const font = 'nimbussanslin853', own = freeSet(font), { page } = draw([{ font, text: 'Bright oak', x: 7, y: 40 }, { font, text: 'ÉIiYm.B9g', x: 110.5, y: 40 }, { font, text: 'more sun', x: 235, y: 40 }, { font, text: 'Quiet hills', x: 18, y: 90 }], { w: 350, h: 104 }), bars = [{ x0: 93, x1: 171, y0: 27, y1: 34 }, { x0: 99.1, x1: 138.9, y0: 31.1, y1: 43.9 }];
+  for (const bar of bars) for (let r = Math.floor(bar.y0); r < bar.y1; r++) for (let c = Math.floor(bar.x0); c < bar.x1; c++) page.gray[r * page.w + c] = under(page.gray[r * page.w + c], coverAt(bar, c, r));
+  page._det = null;
+  const read = await Engine.readPage(page, [own], { tol: 0 }), was = at(read.lines, 40), now = at(Cuts.readCuts(page, read.lines, read.objects, { only: bars, apart: true }).lines, 40), wrong = was.glyphs.filter(g => clashes(g, { pen: 136, adv: 9 }) && g.ch !== 'm');
+  assert.ok(wrong.length, 'the reader took it for something else');
+  assert.ok(!now.glyphs.some(g => name(g) === 'm135'), 'the letter is not in the line');
+  assert.ok(now.cut.some(g => name(g) === 'm135'), 'it stands apart');
+});
+
+test('a sign of which nothing is hidden stays in the line, also below a bar', async () => {
+  let seen = 0;
+  for (const dx of [0, 0.25, 0.5, 0.75]) for (const y1 of [36, 37, 38]) {
+    const y = 40, { page } = draw([{ font: FONT, text: 'We saw Ed, Al, Bo here', x: 30 + dx, y }, { font: FONT, text: TEXT[1], x: 30, y: 70 }], { w: 560, h: 100 }), truth = at((await Engine.readPage(page, [set], { tol: 0 })).lines, y).glyphs, commas = truth.filter(g => g.ch === ','), from = truth[5], bar = { x0: Math.floor(from.pen), x1: Math.ceil(commas.at(-1).pen + commas.at(-1).adv) + 2, y0: y - 12, y1 };
+    cover(page, [bar]);
+    const read = await Engine.readPage(page, [set], { tol: 0 }), now = at(Cuts.readCuts(page, read.lines, read.objects, { only: [bar], apart: true }).lines, y);
+    for (const c of commas) { assert.ok(!(now.cut ?? []).some(g => name(g) === name(c)), `${dx} ${y1}: an open comma went apart`); if (now.glyphs.some(g => name(g) === name(c))) seen++; }
+  }
+  assert.ok(seen, 'commas stay in the line');
 });
 
 test('a letter that shows beside the black says how far out: the hidden text starts there', async () => {

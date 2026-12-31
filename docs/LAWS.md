@@ -264,12 +264,16 @@ between the last sure letter on each side of a bar as one question.
   an open comma there was lost, and every `<` beside an address was in doubt.
 - Whoever goes on working with the lines asks with `apart`, as Recto does. Letters of
   the hidden text then stand in `cut` and not in the line, where their ink would count
-  as explained in a string test (below). A letter beside the bars of which more shows than
-  they hide is open text and stays: a bar measured past an open comma is 3.3 px too wide.
-  A letter whose body a bar covers never stays, however much of its foot shows.
-- Count what is hidden of a letter over all bars. With bars on two lines set close, the
-  question about the lower one sees the feet of the upper line. It once called those
-  letters open text: five on 4 of 570 real pages.
+  as explained in a string test (below). A letter beside the bars of which over half
+  shows is open text and stays: a bar measured past an open comma is 3.3 px too wide.
+  A letter whose body a bar covers never stays, however much of its foot shows. Where the
+  reader took that foot for a comma, the comma goes and the letter stands in `cut`.
+- Look at all bars, not only the one a question is about. With bars on two lines set
+  close, the question about the lower one sees the feet of the upper line: count what
+  every bar hides of a letter. And the gray under another bar is that bar's, so any ink
+  can be below it. Compared with the page's byte, a bar at gray 45 ruled out the `Ñ` of
+  which only the `N` showed: 15 of 104 certain letters were wrong between two such bars,
+  none of 131 now (found by Astra).
 
 [CUT-LETTERS.md](CUT-LETTERS.md) has the measurements and the limits.
 
