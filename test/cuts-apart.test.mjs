@@ -4,8 +4,9 @@ import assert from 'node:assert';
 import Blind from '../engine/blindocr.js';
 import Cuts from '../engine/cuts.js';
 import Engine from '../engine/ocr-engine.js';
+import Render from '../engine/render.js';
 import { coverAt, under } from '../tools/cut-bench.mjs';
-import { draw, freeSet } from '../tools/lookup/cases.mjs';
+import { draw, evenGrays, freeSet } from '../tools/lookup/cases.mjs';
 
 const FONT = 'nimbusrom1024', TEXT = ['The quick brown fox jumps over the lazy dog', 'while five wizards box and judge my vow', 'see page 17 for the list of 2,358 items sold'], set = freeSet(FONT);
 const name = g => `${g.ch}${g.pen}`, at = (lines, y) => lines.find(L => L.set && L.baseline === y);
@@ -118,6 +119,19 @@ test('under another bar that is not quite black a letter with its accent is as p
     const read = await Engine.readPage(page, [own], { tol: 0 }), L = at(Cuts.readCuts(page, read.lines, read.objects, { only: bars, apart: true }).lines, 40);
     assert.deepStrictEqual([...L?.glyphs ?? [], ...L?.cut ?? []].filter(g => g.pen > 80 && !g.unproven && !text.includes(g.ch)).map(name), [], `${font}, gray ${tone}, slit at row ${end}`);
   }
+});
+
+test('the soft edge of a bar tells nothing where it lies on another bar', async () => {
+  // a black bar with a soft edge over a gray one: of `!` the last rows show, as they would of `:`
+  const font = 'nimbusrombd1024', own = freeSet(font); let named = 0;
+  for (const levels of [0, 32]) for (const tone of [45, 128]) for (const [text, x0, x1] of [['JB7N9!BçS', 138.4, 177.6], ['no!no!Ñb', 126.4, 170.6], ['Hi!Éb!d', 120.4, 168.6]]) for (const top of [28.4, 29.4, 30.4]) {
+    const Q = levels ? evenGrays(levels) : null, { page } = draw([{ font, text: 'Bright oak', x: 7, y: 40 }, { font, text, x: 110.25, y: 40 }, { font, text: 'more sun', x: 235, y: 40 }, { font, text: 'Quiet hills', x: 18, y: 90 }], { w: 350, h: 104, ...(Q ? { Q } : {}) });
+    for (const [b, t] of [[{ x0: 112, x1: 191, y0: 22, y1: 32 }, tone], [{ x0, x1, y0: top, y1: 38.6 }, 0]]) for (let r = Math.floor(b.y0); r < b.y1; r++) for (let c = Math.floor(b.x0); c < b.x1; c++) { const a = coverAt(b, c, r) / 256, i = r * page.w + c, v = Math.round(page.gray[i] * (1 - a) + a * t); page.gray[i] = Q ? Q[v] : v; }
+    if (Q) page.rgbQuant = Q; page._det = null; const read = await Engine.readPage(page, [own], { tol: 0, ...(Q ? { quant: Q } : {}) }); if (Q) for (const L of read.lines) L.quant = true;
+    const truth = Render.layoutLine(own, text, 110.25, { spaceAdv: 4 }).glyphs, L = at(Cuts.readCuts(page, read.lines, read.objects, { only: read.objects.filter(o => o.type === 'box'), apart: true }).lines, 40);
+    for (const g of [...L.glyphs, ...L.cut ?? []]) if (g.under) { named++; assert.ok(g.unproven || truth.some(t => t.ch === g.ch && Math.abs(t.pen - g.pen) <= 0.5), `${levels} grays, bar ${tone}, from ${top}, ${text}: ${name(g)} is certain and wrong`); }
+  }
+  assert.ok(named > 20, `${named} letters named`);
 });
 
 test('where the reader took what shows of a letter for signs, the signs go and the letter stands apart', async () => {

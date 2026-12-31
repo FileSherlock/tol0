@@ -295,6 +295,8 @@ between the last sure letter on each side of a bar as one question.
   can be below it. Compared with the page's byte, a bar at gray 45 ruled out the `Ñ` of
   which only the `N` showed: 15 of 104 certain letters were wrong between two such bars,
   none of 131 now (found by Astra).
+  Nor does a bar's soft edge tell anything where it lies on another bar: no ink shines
+  through the one below, and a `!` was a certain `:`.
 
 [CUT-LETTERS.md](CUT-LETTERS.md) has the measurements and the limits.
 
