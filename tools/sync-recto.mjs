@@ -201,8 +201,16 @@ if (idle.length) {
   process.exitCode = 1;
 }
 
+// Nor may Recto keep one that was renamed or dropped here: loaded after the new ones it takes their place.
+const strangers = existsSync(engineDir) ? readdirSync(engineDir).filter(f => /\.m?js$/.test(f) && !ENGINE_FILES.includes(f)) : [];
+if (strangers.length) {
+  console.error(`\nRecto has ${strangers.map(f => `engine/${f}`).join(', ')}, which this tool does not copy. Remove it there, and from plugin.json, or name it in ENGINE_FILES`);
+  process.exitCode = 1;
+}
+
 if (o.check) {
-  console.log(stale ? `\n${stale} file(s) stale — run: npm run sync:recto` : idle.length ? '\nThe files are in sync' : '\nRecto is in sync');
-  process.exit(stale || idle.length ? 1 : 0);
+  const odd = idle.length || strangers.length;
+  console.log(stale ? `\n${stale} file(s) stale — run: npm run sync:recto` : odd ? '\nThe files are in sync' : '\nRecto is in sync');
+  process.exit(stale || odd ? 1 : 0);
 }
 console.log(synced ? `\nsynced ${synced} file(s) -> ${o.recto}` : '\nnothing to do — Recto already in sync');

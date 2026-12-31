@@ -140,6 +140,31 @@ test('a sign of which nothing is hidden stays in the line, also below a bar', as
   assert.ok(seen, 'commas stay in the line');
 });
 
+// A bar drawn a little aslant: its top runs through several rows, and each cell of the edge has a gray of its own.
+const aslant = (page, b) => { for (let y = 0; y < page.h; y++) for (let x = Math.floor(b.x0); x < b.x1; x++) { const top = b.y0 + b.slope * (x - b.x0), a = Math.max(0, Math.min(y + 1, b.y1 + b.slope * (x - b.x0)) - Math.max(y, top)); if (a) page.gray[y * page.w + x] = Math.round(page.gray[y * page.w + x] * (1 - a) + b.tone * a); } page._det = null; };
+
+test('a bar drawn a little aslant: no letter from under it in the line, and none that is certain and wrong', async () => {
+  let apart = 0;
+  for (const [font, ch] of [[FONT, 'É'], ['nimbusromi1024', 'à'], ['nimbus791', 'Ü']]) for (const tone of [0, 25]) for (const top of [32, 34, 36, 37]) for (const dx of [0, 0.25]) {
+    const own = freeSet(font), { page } = draw([{ font, text: 'Bright', x: 5, y: 40 }, ...Array.from({ length: 20 }, (_, k) => ({ font, text: ch, x: 68 + dx + 20 * k, y: 40 }))], { w: 490, h: 60 });
+    aslant(page, { x0: 50, x1: 480, y0: top + 0.725, y1: 51, slope: -0.01, tone });
+    const read = await Engine.readPage(page, [own], { tol: 0 }), only = read.objects.filter(o => o.type === 'box'), was = at(read.lines, 40), now = at(Cuts.readCuts(page, read.lines, read.objects, { only, apart: true }).lines, 40), what = `${font} gray ${tone} top ${top} ${dx}`; if (!now) continue;
+    const fresh = L => L.filter(g => g.pen > 60 && !was?.glyphs.some(q => q.ch === g.ch && Math.abs(q.pen - g.pen) <= 0.5));
+    assert.deepStrictEqual(fresh([...now.glyphs, ...now.cut ?? []]).filter(g => !g.unproven && g.ch !== ch).map(name), [], `${what}: certain and wrong`);
+    assert.deepStrictEqual(fresh(now.glyphs).filter(g => { let n = 0; for (let y = 33; y < 40; y++) if (y >= Math.ceil(top + 0.725 - 0.01 * (g.pen + 4 - 50))) n++; return n >= 4; }).map(name), [], `${what}: in the line`);
+    apart += now.cut?.length ?? 0;
+  }
+  assert.ok(apart, 'some are named, apart');
+});
+
+test('a pixel that the next letter darkens takes no proof from an open letter', async () => {
+  const font = 'nimbusrombd1024', own = freeSet(font), { page } = draw([{ font, text: 'gJ', x: 151.5, y: 60 }], { w: 220, h: 70 });
+  cover(page, [{ x0: 132, x1: 186, y0: 33, y1: 49 }, { x0: 154, x1: 199, y0: 35, y1: 52, tone: 55 }]);
+  const read = await Engine.readPage(page, [own], { tol: 0 }), g = L => L.glyphs.find(q => q.ch === 'g'), was = at(read.lines, 60), now = at(Cuts.readCuts(page, read.lines, read.objects, { only: read.objects.filter(o => o.type === 'box'), apart: true }).lines, 60);
+  assert.ok(g(was) && !g(was).unproven, 'the reader is sure of it');
+  assert.ok(g(now) && !g(now).unproven);
+});
+
 test('a letter that shows beside the black says how far out: the hidden text starts there', async () => {
   let seen = 0;
   for (const [n, from] of [[0, 4], [0, 7], [0, 10], [1, 5], [1, 9], [2, 9]]) for (const show of [1, 2, 3]) {

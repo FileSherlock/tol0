@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import Cuts from '../engine/cuts.js';
 import Engine from '../engine/ocr-engine.js';
-import { draw, freeSet } from '../tools/lookup/cases.mjs';
+import { draw, evenGrays, freeSet } from '../tools/lookup/cases.mjs';
 
 const ROMAN = 'nimbusrom1024', MONO = 'nimbus791';
 const PROSE = ['The quick brown fox jumps over the lazy dog', 'while five wizards box and judge my vow', 'see page 17 for the list of 2,358 items sold', 'and the minutes of the meeting on Tuesday', 'were sent to everyone who asked for them'];
@@ -44,6 +44,19 @@ test('a row in a font no certified line has stays unread', async () => {
   const other = { set: freeSet(ROMAN), clean: true, phy: 0, glyphs: [], fails: [], baseline: null, font: ROMAN }, lines = [...read.lines.filter(L => !L.set), other];
   assert.deepStrictEqual(Cuts.findLost(page, lines, read.objects, Cuts.barsOf(read.objects), null), lines);
   assert.ok(of(after));
+});
+
+test('on a page with a handful of grays no line is looked for: dots and colons would be found in anything', async () => {
+  // the reader leaves the first row open, as its letters under the bar are of another font
+  const font = 'nimbussanslin853', own = freeSet(font);
+  for (const levels of [3, 4, 8]) for (const [text, dy] of [['Uj237DsFU', -2], ['csbEmm7Lg', 3], ['p:9qznHI', 2]]) {
+    const Q = evenGrays(levels), { page } = draw([{ font, text: 'Bright oak', x: 7, y: 40 }, { font: MONO, text, x: 110.25, y: 40 + dy }, { font, text: 'more sun', x: 235, y: 40 }, { font, text: 'Quiet hills', x: 18, y: 90 }], { w: 350, h: 104, Q });
+    for (let y = 27; y < 33; y++) page.gray.fill(0, y * page.w + 102, y * page.w + 140);
+    page.rgbQuant = Q; page._det = null;
+    const read = await Engine.readPage(page, [own], { tol: 0, quant: Q }); for (const L of read.lines) L.quant = true;
+    const { lines } = Cuts.readCuts(page, read.lines, read.objects, { only: [{ x0: 102, x1: 140, y0: 27, y1: 33 }] });
+    lines.forEach((L, i) => assert.ok(!L.set || read.lines[i].set, `${levels} grays, ${text}: row ${i} was not a line`));
+  }
 });
 
 test('letters under a low bar that has no box are asked for', async () => {

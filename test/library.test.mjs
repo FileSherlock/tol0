@@ -155,6 +155,8 @@ test('sync-recto: writes the library, is clean after it, and red on a stale one 
 
     // a script Recto has and does not load, and one of engine/ that the tool was never told of
     loads(scripts.filter(f => f !== 'cuts.js')); r = sync('--check'); assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /does not load engine\/cuts\.js/); assert.doesNotMatch(r.out, /Recto is in sync/); loads(scripts);
+    writeFileSync(join(plugin, 'engine', 'old-reader.js'), ''); for (const args of [['--check'], []]) { r = sync(...args); assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /Recto has engine\/old-reader\.js/); assert.doesNotMatch(r.out, /Recto is in sync/); }
+    rmSync(join(plugin, 'engine', 'old-reader.js'));
     writeFileSync(join(repo, 'engine', 'new-reader.js'), ''); for (const args of [[], ['--check']]) { r = sync(...args); assert.strictEqual(r.code, 2, r.out); assert.match(r.out, /does not know: new-reader\.js/); }
     rmSync(join(repo, 'engine', 'new-reader.js'));
 

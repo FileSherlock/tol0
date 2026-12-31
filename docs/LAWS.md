@@ -255,6 +255,11 @@ between the last sure letter on each side of a bar as one question.
 - `accent` marks a letter in doubt only because the bar can hide its accent.
 - Take the bar's shape, gray and soft rows from its own pixels, not from the box found.
   An edge shorter than 0.85 of the type size tells nothing: one stem can darken all of it.
+  A row that is black over more than 1.5 type sizes is the bar's, however short it is beside
+  the others: the bar was drawn aslant, or a wider one touches it if the width stays the same
+  over four rows. The edge of a bar aslant tells nothing at all. Taken for stems, such
+  rows made an `à` a certain `ò` (found by Astra).
+- Look for no lost line on a page of fewer than 16 grays: dots and colons fit anything there.
 - Beside a bar the reader can take half an `h` for an `i`. A letter with two pixels
   that speak against it is no anchor. Not so a letter the reader took whole if the page
   shows enough of its own bytes to prove it by the rule above: stray ink beside a `<`
@@ -266,7 +271,8 @@ between the last sure letter on each side of a bar as one question.
   the hidden text then stand in `cut` and not in the line, where their ink would count
   as explained in a string test (below). A letter beside the bars of which over half
   shows is open text and stays: a bar measured past an open comma is 3.3 px too wide.
-  A letter whose body a bar covers never stays, however much of its foot shows. Where the
+  A letter whose body a bar covers never stays, however much of its foot shows. Ask the page
+  too, not only the shapes of the bars: is it black where the letter has no ink? Where the
   reader took that foot for a comma, the comma goes and the letter stands in `cut`.
 - Look at all bars, not only the one a question is about. With bars on two lines set
   close, the question about the lower one sees the feet of the upper line: count what
