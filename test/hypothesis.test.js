@@ -313,6 +313,22 @@ test('a word stands off its place only as far as the line\'s space is open', asy
   assert.strictEqual(ask('Karen Q. Vance').verdict, 'consistent', says(ask('Karen Q. Vance'))); assert.strictEqual(ask('Karen Q. Vanse').verdict, 'contradicted');
 });
 
+test('where a bracket leans over the first letter, the page shows both inks', async () => {
+  // `(Wolf)`: one pixel has ink of the bracket and of the letter. Judged by the letter alone it contradicted the right name on real pages
+  const { draw, freeSet } = await import('../tools/lookup/cases.mjs'); let shared = 0;
+  for (const font of ['nimbusrom1024', 'nimbusromlin768', 'nimbussanslin853']) for (const text of ['Wolf', 'Jones', 'Adam', 'York']) for (const at of [30, 30.25, 30.5, 30.75]) {
+    const set = freeSet(font), y = 40, all = R.layoutLine(set, `(${text})`, at, {}).glyphs, { page } = draw([{ font, text: `(${text})`, x: at, y }, { font, text: 'and the minutes of the meeting', x: 30, y: 80 }], { w: 320, h: 110 });
+    const marks = [all[0], all.at(-1)].map(g => R.renderLine(set, [{ ch: g.ch, pen: g.pen }], y, {})), word = R.renderLine(set, all.slice(1, -1).map(g => ({ ch: g.ch, pen: g.pen })), y, {});
+    const inkOf = (w, x, r) => (x >= w.x0 && r >= w.y0 && x < w.x0 + w.w && r < w.y0 + w.h ? w.gray[(r - w.y0) * w.w + x - w.x0] : 255); let both = 0;
+    for (let r = word.y0; r < word.y0 + word.h; r++) for (let x = word.x0; x < word.x0 + word.w; x++) if (inkOf(word, x, r) < 250 && marks.some(m => inkOf(m, x, r) < 250) && r < y - 8) both++;
+    // the bar leaves the tops open, where a bracket leans towards the letter
+    for (let r = y - 8; r < y + 4; r++) for (let x = Math.ceil(all[1].pen); x < Math.floor(all.at(-1).pen); x++) page.gray[r * 320 + x] = 0;
+    page._det = null; const det = E_detect(page), box = det.objects.find(o => o.type === 'box'), line = { baseline: y, phy: 0, tol: 0, spaceLine: 4, penLeft: all[0].penRaw + all[0].adv, gapLeft: 0, penRight: all.at(-1).penRaw, gapRight: 0, top: y - 14, bot: y + 5, tolLeft: 0.02, tolRight: 0.02, placed: true };
+    const v = Hy.testHypothesis(page, det, set, line, box, text, { explained: marks }); assert.notStrictEqual(v.verdict, 'contradicted', `${font} (${text}) ${at}: ${both} shared, ${says(v)}`); if (both) shared++;
+  }
+  assert.ok(shared >= 3, `${shared} cases with a shared pixel`);
+});
+
 test('a text of many words is as quick as one of two, each word with room of its own', async () => {
   // The starts one word leaves open were once kept apart for the next. A bar over eight words that fit in many places and a ninth that
   // shows and is another one: that took all the memory there is
@@ -400,6 +416,40 @@ test('the shortcut changes no answer: a list judged with it and in full', () => 
     }
   }
   assert.ok(seen.consistent && seen.contradicted > 100, JSON.stringify(seen));
+});
+
+test('a text on a printer\'s grid: letters a unit off their even places are right where one of the ways has them so', async () => {
+  // the third letter a sixth of a pixel further on and the fifth as much nearer, as at 600 dpi: laid evenly two letters round the other way
+  const { draw, freeSet } = await import('../tools/lookup/cases.mjs'), set = freeSet('nimbusrom1024'), y = 40; let even = 0, n = 0;
+  for (const text of ['Wolfgang', 'Anna Lee', 'Marianne']) for (const at of [30.05, 30.3, 30.55]) {
+    const lay = R.layoutLine(set, text, at, {}), off = lay.glyphs.map((_, k) => (k === 2 || k === 3 ? 0.17 : k === 4 ? -0.17 : 0)), places = [...lay.glyphs.map((g, k) => g.penRaw - at + off[k]), lay.advanceW], { page } = draw([{ font: 'nimbusrom1024', text: 'and the minutes of the meeting', x: 30, y: 90 }], { w: 320, h: 120 });
+    R.paste(page, R.renderLine(set, lay.glyphs.map((g, k) => ({ ch: g.ch, pen: at + places[k] })), y, {}), set);
+    for (let r = y - 9; r < y + 4; r++) for (let x = Math.floor(at) - 1; x < at + lay.advanceW + 1; x++) page.gray[r * 320 + x] = 0;      // the tops of the capitals and of the tall letters stay open
+    page._det = null; const det = E_detect(page), box = det.objects.find(o => o.type === 'box'), line = { baseline: y, phy: 0, tol: 0, spaceLine: R.advanceOf(set, ' ') ?? 4, penLeft: at, gapLeft: 0, penRight: at + lay.advanceW, gapRight: 0, top: y - 14, bot: y + 5, tolLeft: 0.02, tolRight: 0.02, spaceTol: 0.02, placed: true };
+    const wrong = places.map((v, k) => v + (k > 1 && k < 7 ? 0.5 : 0)), with_ = ways => Hy.testHypothesis(page, det, set, { ...line, ways }, box, text, {}); n++;
+    assert.notStrictEqual(with_([wrong, places]).verdict, 'contradicted', `${text} ${at}: ${says(with_([wrong, places]))}`); assert.strictEqual(with_([wrong]).verdict, 'contradicted', `${text} ${at}`);
+    even += Hy.testHypothesis(page, det, set, line, box, text, {}).verdict === 'contradicted';
+  }
+  assert.ok(even >= n / 3, `laid evenly ${even} of ${n} are contradicted`);
+});
+
+test('a word that stands off its place is not charged to the word before it', async () => {
+  // the line's space is open by 0.6 px and the second word stands up to half a pixel off the first one: what speaks against it there says nothing against the first
+  const { draw, freeSet } = await import('../tools/lookup/cases.mjs'), y = 40;
+  for (const font of ['nimbusrom1024', 'nimbusromlin768', 'nimbussanslin853']) for (const [one, two] of [['Karen', 'Johnson'], ['Lisa', 'Yates'], ['Fred', 'Wolf']]) for (const first of [-0.5, 0, 0.5]) for (const more of [-0.5, 0.5]) {
+    const set = freeSet(font), text = `${one} ${two}`, at = 30.3, space = R.advanceOf(set, ' ') ?? 4, lay = R.layoutLine(set, text, at, { spaceAdv: space }), { page } = draw([{ font, text: 'and the minutes of the meeting', x: 30, y: 90 }], { w: 320, h: 120 });
+    R.paste(page, R.renderLine(set, lay.glyphs.map((g, k) => ({ ch: g.ch, pen: g.penRaw + first + (k < one.length ? 0 : more) })), y, {}), set);
+    for (let r = y - 8; r < y + 4; r++) for (let x = Math.floor(at) - 2; x < at + lay.advanceW + 2; x++) page.gray[r * 320 + x] = 0;
+    page._det = null; const det = E_detect(page), box = det.objects.find(o => o.type === 'box'), line = { baseline: y, phy: 0, tol: 0, spaceLine: space, penLeft: at, gapLeft: 0, penRight: at + lay.advanceW, gapRight: 0, top: y - 14, bot: y + 5, tolLeft: 0.6, tolRight: 1.1, spaceTol: 0.6, placed: true };
+    const v = Hy.testHypothesis(page, det, set, line, box, text, {}); assert.notStrictEqual(v.verdict, 'contradicted', `${font} ${text} ${first} ${more}: ${says(v)}`);
+  }
+});
+
+test('a grey midway between two of the palette can have become either', () => {
+  // 78 is missing, 77 and 79 are there. The reader's table says 77, the program that drew the bar took 79
+  const quant = Uint8Array.from({ length: 256 }, (_, v) => (v === 78 ? 77 : v)), plain = Hy.edgeRange(234, 79, false, null), tied = Hy.edgeRange(234, 79, false, quant);
+  assert.deepStrictEqual(plain, [72, 74]); assert.deepStrictEqual(tied, [71, 74]);
+  assert.deepStrictEqual(Hy.edgeRange(234, 90, false, quant), Hy.edgeRange(234, 90, false, null), 'no tie there');
 });
 
 test('a grey the page has nowhere stands for the next one it has', () => {

@@ -486,6 +486,13 @@ test('layoutLine: a law (quantization, scale, kern) and per-space widths', () =>
   assert.deepStrictEqual(S.glyphs.map(g => g.penRaw), [0, 10, 18.5, 27.5]);   // measured gaps first, spaceAdv after
 });
 
+test('layoutLine: letters with places of their own stand there, whatever the advances say, and nudges still move them', () => {
+  const set = abcSet(), own = R.layoutLine(set, 'A BA', 10, { pens: [0, 9.3, 15.1, 22.4] });
+  assert.deepStrictEqual(own.glyphs.map(g => g.penRaw), [10, 19.3, 25.1]); assert.ok(Math.abs(own.advanceW - 22.4) < 1e-9, `ends at ${own.advanceW}`);
+  const moved = R.layoutLine(set, 'A BA', 10, { pens: [0, 9.3, 15.1, 22.4], nudges: [0.1, 0.2, 0] });
+  moved.glyphs.forEach((g, k) => assert.ok(Math.abs(g.penRaw - [10.1, 19.6, 25.4][k]) < 1e-9, `${k}: ${g.penRaw}`));
+});
+
 test('lineLayout: a word the law cannot write is laid as the page has it — an unedited line returns every pen', () => {
   // "ABBA AB": the producer laid the first word with one glyph a lattice step
   // off its law (a Word page places a word by where it starts), the second

@@ -336,13 +336,23 @@ survived. A tie or a single match cannot establish identity.
    At an exact width on a page laid by a rule (§10) the text stands there and
    nowhere else (`placed`). Otherwise, where that finds nothing, search the
    first and last pen within 1¼ px as well, on the quarters, and round the best
-   of them the sixteenths. On pages Word printed each letter is moved to the
-   printer's grid, and `placed` cost 3 of 131 right texts there. Such a page
-   gets 0.15 px more for the text and for each word instead; one step for each
-   letter would be the right model. Prefer a testable pen over one the set cannot draw.
+   of them the sixteenths. Prefer a testable pen over one the set cannot draw.
    Reject a right overrun beyond 1¼ px including the gap (`width`). Report an
    early end in `penFit` because double spaces and justification can leave extra
-   room.
+   room. A word is judged once for each set of quarters its letters round to,
+   whatever start or neighbour led there.
+   **On pages Word printed** each letter is moved to the printer's grid, and
+   `placed` cost 3 of 131 right texts there. Where the writer is known (§10),
+   try each way the text can stand on that grid (`ways`, from `textPlaces` in
+   `engine/word-source.mjs`): which letter moves by a unit hangs on how far the
+   line has run from the exact widths when it reaches the bar. In calculated
+   lines one of the ways is right to the quarter pixel for 97 to 98 % of single
+   words and 89 to 96 % of pairs, the first way alone for 67 to 91 and 50 to
+   84 %. What is missing is mostly where Word starts its count again, every 1,024
+   units. The start is open by one unit more (95 % of 13,300 texts need 0.9
+   to 1.1), and no word stands more than two from the others (`drift`). The even
+   layout is tried as well. Without a known writer such a page gets 0.15 px more
+   for the text and for each word.
 3. Follow the owner's rule. Remove the edge's own light level and count
    only actual shadows. Under a bar hardly taller than the stem of an `l`
    the stem darkens the edge's column in every row or all but one, and what
@@ -355,7 +365,8 @@ survived. A tie or a single match cannot establish identity.
    lies within 3 px of it. The default `minInk` is two matching pixels. A
    six-pixel minimum excluded genuine overhangs. Use the highest value on a side
    that another row confirms. Allow one byte of compositor rounding on **all** edges,
-   and the possible palette ranges of both paint and composite. Ignore
+   and the possible palette ranges of both paint and composite. A grey midway
+   between two of the palette can have become either. Ignore
    edges ≤ `4 × (tolerance + slack)` because levels overlap.
 4. Check top and bottom rows only inside the sides and the text band,
    where a majority supports the edge byte and no neighbouring line
@@ -366,6 +377,11 @@ survived. A tie or a single match cannot establish identity.
 5. For strings containing `@`, `://` or `www.`, allow an underline, the
    palette's blue-channel mean and missing colour beside the bar.
    Flattening a link can otherwise contradict the correct text.
+6. Where a neighbour's ink and the text's meet in one pixel, a bracket that
+   leans over the first letter, the page shows one laid over the other. Accept
+   that, or the letter alone. A letter that was read in the gap itself is the
+   hidden text's. Do not pass it as `explained`, or it covers for every text that
+   has another letter there: 59 of 18,520 close wrong names got through on it.
 
 **Limits.** Tight bars can fragment during detection or leave only
 one row to estimate the edge. A cut neighbour or an unusual gap can

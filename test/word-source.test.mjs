@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { gridOf, joinLetters, layParagraph, letter, projector, statedWidth, stretchPens, thingUnits, WRITERS } from '../engine/word-line.mjs';
 import { layoutUnits } from '../engine/word-layout.mjs';
 import { EIGHTH, explainRow, findEdits, recount, recountBar, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
-import { cutRuns, facesFrom, lineEnds, qualifies, recoverDocument, recoverPage, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
+import { cutRuns, facesFrom, lineEnds, qualifies, recoverDocument, recoverPage, textPlaces, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
 import { distillPens, predictLine } from '../engine/distiller-line.mjs';
 import { docx } from '../engine/word-docx.mjs';
 
@@ -363,6 +363,25 @@ test('a page printed through a driver or Distiller names its writer, and every l
     const rows = d.pages[0].paragraphs.flatMap(p => p.rows);
     assert.ok(rows.length > 15 && rows.every(r => r.exact), `${writer}: ${rows.filter(r => !r.exact).length} of ${rows.length} lost`);
   }
+});
+
+test('a text alone on a printer\'s grid: one of its ways is how the line has it, where the font\'s widths are a unit off', () => {
+  // the words of whole printed lines, each laid again without its line
+  for (const writer of ['word-printed', 'classic-printed', 'word-printed-1200', 'word-printed-300']) {
+    let n = 0, hit = 0, first = 0, most = 0;
+    for (const align of ['left', 'justify']) for (const sizePt of [11, 12]) {
+      const run = { family: 'Times New Roman', sizePt }, text = words.trim();
+      for (const line of layParagraph({ align, runs: [{ ...run, text }] }, { origin: 72, width: 451.3 }, writer).lines) for (const m of text.slice(line.from, line.to).matchAll(/\S{3,}/g)) {
+        const { ways, step } = textPlaces(m[0], { writer, margins: {} }, run), at = [...m[0]].map((_, k) => line.pens[m.index + k] - line.pens[m.index]), same = way => at.every((x, k) => Math.abs(x - way[k]) < step / 9);
+        n++; hit += ways.some(same); first += same(ways[0]); most = Math.max(most, ways.length); assert.ok(ways.every(way => way.length === m[0].length + 1));
+      }
+    }
+    assert.ok(n > 60 && hit >= .8 * n && hit > first, `${writer}: ${hit} of ${n}, by the first way ${first}`); assert.ok(most < 25, `${most} ways`);
+  }
+  // a stretched blank counts as the line has it; nothing is said of other writers, of kerned text or of a letter the tables lack
+  const run = { family: 'Times New Roman', sizePt: 12 }, printed = { writer: 'word-printed', margins: {} }, plain = textPlaces('Ann Lee', printed, run).ways[0], wide = textPlaces('Ann Lee', printed, run, 5).ways[0];
+  assert.equal(plain.length, 7); near(wide[3] - plain[3], 2, .13, 'two points more'); near(wide[2], plain[2], 1e-9, 'the word before it');
+  for (const [text, found] of [['Ann', { writer: 'word', margins: {} }], ['Ann', { writer: 'exact', margins: {} }], ['Ann', { writer: 'word-printed', margins: { look: { kern: true } } }], ['A\u4e00', printed], ['', printed]]) assert.equal(textPlaces(text, found, run), null);
 });
 
 test('a printed page that was moved and scaled afterwards is still found, and its letters are given where they are seen', () => {
