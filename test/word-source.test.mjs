@@ -734,6 +734,27 @@ test('an end nothing bears out is not one: a ragged paragraph, a lone filled lin
   assert.equal(tryTexts({ ...row, glyphs: g.slice(0, -5) }, g.length - 5, [' abc'], 'word', { run, edge: 540 }), null);
 });
 
+// "He asked us.  Then" wrapped before "us." begins a line like a list's number, and
+// in a stretched line its two blanks are as wide as the number's tab.
+test('a short word that ends a sentence at the start of a filled line is no list mark', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, said = ['We saw what they had done for us', 'Nobody in the old office could say who asked for it', 'The second page of the contract is number 12', 'You may ask why he did so', 'It was signed on the last day by all of them but me'];
+  const text = Array.from({ length: 12 }, (_, k) => said[(k * 3) % 5] + '.').join('  '), item = { align: 'justify', left: 36, first: -18, tabs: [] };
+  let starts = 0, wide = 0;
+  for (const mode of [14, 15]) for (const width of [300, 333, 366, 399, 432, 465]) {
+    const typed = [{ align: 'justify', runs: [{ ...run, text }] }, ...[1, 2].map(n => ({ ...item, runs: [{ ...run, text: `${n}.\t${text.slice(0, 260)}` }] })), { align: 'justify', runs: [{ ...run, text: text.slice(40) }] }];
+    const d = recoverDocument(seenBack(typed, { origin: 72, width, mode }, 'word')), back = d.pages[0].paragraphs, what = `mode ${mode}, ${width} pt`;
+    assert.deepEqual(back.map(p => p.label), [null, '1.', '2.', null], what);
+    assert.deepEqual(back.map(p => p.runs.map(r => r.text).join('')), typed.map(p => p.runs.map(r => r.text).join('')), what);
+    for (const p of back) for (const { row } of p.rows.slice(1)) {
+      const [, word] = /^(\S{1,3}\.) /.exec(row.text) ?? [], k = word && row.glyphs.findIndex(g => g.i > word.length);
+      if (!word) continue;
+      starts++;
+      wide += row.glyphs[k].x - row.glyphs[k - 1].x - 3 > 2.5 * 3;      // (a full stop and a blank are 3 pt each)
+    }
+  }
+  assert.ok(starts >= 20 && wide >= 8, `${starts} lines start so, ${wide} with a gap as wide as a tab`);
+});
+
 // A court filing: every paragraph numbered, the number indented, the lines
 // after it back at the margin, everything justified and double spaced. Only the
 // last lines of its paragraphs come back before the edge is known, and none of
