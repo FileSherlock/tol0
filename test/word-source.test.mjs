@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { gridOf, joinLetters, layParagraph, letter, projector, statedWidth, stretchPens, thingUnits, WRITERS } from '../engine/word-line.mjs';
 import { layoutUnits } from '../engine/word-layout.mjs';
 import { EIGHTH, explainRow, findEdits, recount, recountBar, rowsOfRead, stretchesOf, tryTexts } from '../engine/word-rows.mjs';
-import { cutRuns, facesFrom, lineEnds, qualifies, recoverDocument, recoverPage, textPlaces, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
+import { cutRuns, facesFrom, lineEnds, placesBehind, qualifies, recoverDocument, recoverPage, textPlaces, toDocx, tryBar, whoWrote } from '../engine/word-source.mjs';
 import { distillPens, predictLine } from '../engine/distiller-line.mjs';
 import { docx } from '../engine/word-docx.mjs';
 
@@ -382,6 +382,27 @@ test('a text alone on a printer\'s grid: one of its ways is how the line has it,
   const run = { family: 'Times New Roman', sizePt: 12 }, printed = { writer: 'word-printed', margins: {} }, plain = textPlaces('Ann Lee', printed, run).ways[0], wide = textPlaces('Ann Lee', printed, run, 5).ways[0];
   assert.equal(plain.length, 7); near(wide[3] - plain[3], 2, .13, 'two points more'); near(wide[2], plain[2], 1e-9, 'the word before it');
   for (const [text, found] of [['Ann', { writer: 'word', margins: {} }], ['Ann', { writer: 'exact', margins: {} }], ['Ann', { writer: 'word-printed', margins: { look: { kern: true } } }], ['A\u4e00', printed], ['', printed]]) assert.equal(textPlaces(text, found, run), null);
+});
+
+test('the letters before a bar say where the hidden ones stand, in a stretched line too', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, text = words.trim();
+  for (const writer of ['word-printed', 'classic-printed', 'word-printed-1200', 'word-printed-300']) for (const [align, least, place] of [['left', .94, null], ['left', .94, { scale: 10201 / 10200, shift: -.13 }], ['justify', .8, null]]) {
+    const to = x => (place ? x * place.scale + place.shift : x), margins = place ? { place } : {}; let n = 0, hit = 0, most = 0;
+    for (const line of layParagraph({ align, runs: [{ ...run, text }] }, { origin: 72, width: 451.3 }, writer).lines) {
+      const own = text.slice(line.from, line.to).trimEnd(), glyphs = [...own].flatMap((c, i) => (c === ' ' ? [] : [{ c, i, x: seen(to(line.pens[i])), run }]));
+      for (const m of own.matchAll(/\S+ \S+/g)) {
+        const at = glyphs.findIndex(g => g.i === m.index); if (at < 3) continue;
+        const row = { text: own.slice(0, m.index + m[0].length), y: 100, glyphs: glyphs.slice(0, at), bars: [[glyphs[at].x - .3, glyphs[at].x + 60]] }, all = placesBehind(row, at, ` ${m[0]}`, { writer, margins }, run);
+        const letters = [...m[0]].flatMap((c, i) => (c === ' ' ? [] : [to(line.pens[m.index + i])])); n++; most = Math.max(most, all.length);
+        hit += all.some(pens => pens.length === letters.length + 1 && letters.every((x, k) => Math.abs(x - pens[k]) < .02));
+        if (n === 1) { const off = { ...row, glyphs: row.glyphs.map((g, k) => (k === 1 ? { ...g, x: g.x + .6 } : g)) }; assert.deepEqual(placesBehind(off, at, ' Ann', { writer, margins }, run), [], 'letters no layout explains'); }
+      }
+    }
+    assert.ok(n > 20 && hit >= least * n, `${writer} ${align}: ${hit} of ${n}`); assert.ok(most > 1 && most <= 6, `${most} places`);
+  }
+  const row = { text: 'by Ann', y: 100, glyphs: [{ c: 'b', i: 0, x: 72, run }, { c: 'y', i: 1, x: 78, run }], bars: [[81, 100]] };
+  assert.equal(placesBehind(row, 2, ' Ann', { writer: 'word', margins: {} }, run), null); assert.equal(placesBehind(row, 0, 'Ann', { writer: 'word-printed', margins: {} }, run), null, 'nothing before the bar');
+  assert.equal(placesBehind(row, 2, ' \u4e00', { writer: 'word-printed', margins: {} }, run), null);
 });
 
 test('a printed page that was moved and scaled afterwards is still found, and its letters are given where they are seen', () => {

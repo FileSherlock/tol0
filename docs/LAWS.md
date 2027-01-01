@@ -351,8 +351,13 @@ survived. A tie or a single match cannot establish identity.
    84 %. What is missing is mostly where Word starts its count again, every 1,024
    units. The start is open by one unit more (95 % of 13,300 texts need 0.9
    to 1.1), and no word stands more than two from the others (`drift`). The even
-   layout is tried as well. Without a known writer such a page gets 0.15 px more
-   for the text and for each word.
+   layout is tried as well. What is still contradicted is tried where the line
+   itself puts it: the letters before the bar say where the line starts on the
+   grid, how far it is off at the bar and how far its blanks are stretched
+   (`placesBehind`, at most six places). In calculated lines one of them is right
+   to the last unit for 98 to 100 % of the texts in plain lines and 83 to 96 % in
+   justified ones. Without a known writer such a page gets 0.15 px more for the text and for
+   each word.
 3. Follow the owner's rule. Remove the edge's own light level and count
    only actual shadows. Under a bar hardly taller than the stem of an `l`
    the stem darkens the edge's column in every row or all but one, and what
