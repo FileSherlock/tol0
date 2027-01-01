@@ -755,6 +755,20 @@ test('a short word that ends a sentence at the start of a filled line is no list
   assert.ok(starts >= 20 && wide >= 8, `${starts} lines start so, ${wide} with a gap as wide as a tab`);
 });
 
+// Found by Astra: an item can end in a full line too, and the number below it is one.
+test('a real number, letter or bullet below a full line stays one', () => {
+  const run = { family: 'Times New Roman', sizePt: 12 }, hang = { align: 'justify', left: 36, first: -18, tabs: [] }, item = (label, text, more = {}) => ({ ...hang, ...more, runs: [{ ...run, text: `${label}\t${text}` }] });
+  const full = 'Choose a table near the window and bring enough pencils and paper for all of your group.', long = 'Only use paper from the top drawer for the final copy of the poster and bring the rest downstairs.', short = 'Keep the desk by the window clear.';
+  const rest = ['The art class will meet at noon.', 'Choose a table and collect the paper.', 'There is space by the window.', 'Return the pencils to the box.', 'Keep the frames for next week.'].map(text => ({ runs: [{ ...run, text }] }));
+  const lists = [[item('1.', full), item('2.', long)], [item('9.', full.replace('all of', 'each of')), item('10.', short)], [item('1.', full), item('(a)', long)], [item('1.', full), item('\u2022', long)],
+    [item('10.', 'Prepare the following supplies.', { align: 'left', left: 18 }), item('(a)', 'Paper and scissors.', { align: 'left' }), item('(b)', 'Washable paint.', { align: 'left' })]];
+  for (const list of lists) {
+    const want = list.map(p => p.runs[0].text.split('\t')[0]), back = recoverDocument(seenBack([...list, ...rest], { origin: 72, width: 468, mode: 15 }, 'word', { gap: 8 })).pages[0].paragraphs;
+    // (an item of one line does not show where its text hangs: where it starts is asked)
+    assert.deepEqual(back.slice(0, list.length).map(p => [p.label, p.left + p.first]), list.map((p, n) => [want[n], p.left + p.first]), want.join(' '));
+  }
+});
+
 // A court filing: every paragraph numbered, the number indented, the lines
 // after it back at the margin, everything justified and double spaced. Only the
 // last lines of its paragraphs come back before the edge is known, and none of
