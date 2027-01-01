@@ -445,6 +445,52 @@ test('a word that stands off its place is not charged to the word before it', as
   }
 });
 
+test('no two words stand further apart than the line says, also where each is near the one before it', async () => {
+  // `Liza Roza Lopes Peres` over `Lisa Rosa Lopez Perez`: two words a sixth of a pixel wider, two as much narrower (found by Carbon)
+  const { draw, freeSet } = await import('../tools/lookup/cases.mjs'), set = freeSet('dejavuserif786'), y = 44, sp = set.sizePx * 0.318, truth = 'Lisa Rosa Lopez Perez', wrong = 'Liza Roza Lopes Peres';
+  const lay = (t, x) => R.layoutLine(set, t, x, { spaceAdv: sp }), pre = lay('From:', 20), x0 = pre.advanceW + 20 + sp - 0.06, own = lay(truth, x0), post = lay('on Tuesday', x0 + own.advanceW + sp), { page } = draw([{ font: 'dejavuserif786', text: 'The quick brown fox', x: 20, y: 90 }], { w: 520, h: 120 });
+  for (const l of [pre, own, post]) R.paste(page, R.renderLine(set, l.glyphs, y, {}), set);
+  for (let r = Math.round(y - 0.46 * set.sizePx); r < y + 0.2 * set.sizePx; r++) for (let x = Math.ceil(x0 - 1.2); x < Math.floor(x0 + own.advanceW + 1.2); x++) page.gray[r * 520 + x] = 0;
+  page._det = null; const det = E_detect(page), box = det.objects.find(o => o.type === 'box'), line = { baseline: y, phy: 0, tol: 0, spaceLine: sp, penLeft: 20 + pre.advanceW, penRight: post.glyphs[0].pen, tolLeft: 0.25, tolRight: 0.25, spaceTol: 0.18, placed: true, top: y - 12, bot: y + 4 };
+  const ask = (text, drift) => Hy.testHypothesis(page, det, set, { ...line, ...(drift ? { drift } : {}) }, box, text, { explained: [R.renderLine(set, [...pre.glyphs, ...post.glyphs], y, {})] }).verdict;
+  assert.strictEqual(ask(truth, 0.2), 'consistent'); assert.strictEqual(ask(wrong, 0.2), 'contradicted'); assert.strictEqual(ask(wrong, 0), 'consistent', 'without that limit each word has its room');
+});
+
+test('a grey the palette lacks can have become either of its neighbours in the open page too', async () => {
+  const { draw, freeSet } = await import('../tools/lookup/cases.mjs'), set = freeSet('nimbusrom1024'), y = 40, text = 'Karen Vance', lay = R.layoutLine(set, text, 40, { spaceAdv: 4 }), end = 40 + lay.advanceW; let n = 0;
+  const { page: clean } = draw([{ font: 'nimbusrom1024', text, x: 40, y }], { w: 320, h: 80 });
+  for (let x = 40; x < end && n < 4; x++) for (let r = y - 12; r < y - 8 && n < 4; r++) {
+    const grey = clean.gray[r * 320 + x]; if (grey < 20 || grey > 235) continue;
+    const page = { w: 320, h: 80, gray: clean.gray.map(v => (v === grey ? grey + 1 : v)) }; for (let q = y - 8; q < y + 3; q++) for (let c = 39; c < end + 1; c++) page.gray[q * 320 + c] = 0;
+    const det = E_detect(page), box = det.objects.find(o => o.type === 'box'), line = { baseline: y, phy: 0, tol: 0, spaceLine: 4, penLeft: 40, gapLeft: 0, penRight: end, gapRight: 0, tolLeft: 0.05, tolRight: 0.05, spaceTol: 0.02, placed: true, top: y - 14, bot: y + 5 }, quant = Uint8Array.from({ length: 256 }, (_, v) => (v === grey ? grey - 1 : v));
+    const v = Hy.testHypothesis(page, det, set, line, box, text, { quant }); assert.strictEqual(v.verdict, 'consistent', `${grey}: ${says(v)}`); n++;
+  }
+  assert.ok(n, 'a grey to ask about');
+});
+
+test('what shows at the end of the bar speaks against a text that stops before it, a comma nobody read does not', async () => {
+  // only the left end is measured: `Jill Tod` must not pass for `Jill Todd`, the last letter stands above the black (remarked by Carbon)
+  const { draw, freeSet } = await import('../tools/lookup/cases.mjs'), set = freeSet('nimbusrom1024'), y = 40;
+  const ask = (truth, text) => {
+    const end = 40 + R.layoutLine(set, truth, 0, { spaceAdv: 4 }).advanceW, { page } = draw([{ font: 'nimbusrom1024', text: truth, x: 40, y }], { w: 320, h: 80 });
+    for (let r = y - 6; r < y + 1; r++) for (let x = 39; x < end + 1; x++) page.gray[r * 320 + x] = 0;
+    page._det = null; const det = E_detect(page), box = det.objects.find(o => o.type === 'box'), line = { baseline: y, phy: 0, tol: 0, spaceLine: 4, penLeft: 40, gapLeft: 0, penRight: null, tolLeft: 0.05, tolRight: 0.05, spaceTol: 0.02, placed: true, top: y - 14, bot: y + 5 };
+    return Hy.testHypothesis(page, det, set, line, box, text, {});
+  };
+  for (const truth of ['Jill Todd', 'Jill Tod ,', 'Jill Tod']) assert.strictEqual(ask(truth, truth).verdict, 'consistent', truth);
+  const short = ask('Jill Todd', 'Jill Tod'); assert.strictEqual(short.verdict, 'contradicted', says(short)); assert.ok(short.unexplained >= 4, says(short));
+  assert.strictEqual(ask('Jill Tod ,', 'Jill Tod').verdict, 'consistent', 'the tail of a comma further on, below the black');
+});
+
+test('a bar that shows nothing takes no longer for a text of many words and ways', async () => {
+  const { draw, freeSet } = await import('../tools/lookup/cases.mjs'), set = freeSet('nimbusrom1024'), y = 40, text = 'we met on the stairs at ten to six and then went back to the old house by the park', lay = R.layoutLine(set, text, 30, { spaceAdv: 4 }), end = 30 + lay.advanceW, w = Math.ceil(end) + 40, { page } = draw([{ font: 'nimbusrom1024', text, x: 30, y }], { w, h: 80 });
+  for (let r = y - 15; r < y + 6; r++) for (let x = 27; x < end + 3; x++) page.gray[r * w + x] = 0; page._det = null; const det = E_detect(page), box = det.objects.find(o => o.type === 'box'), places = lay.glyphs.map(g => g.penRaw - 30);
+  const ways = Array.from({ length: 50 }, (_, k) => [...places.map((v, i) => v + (i > k ? 0.16 : 0)), lay.advanceW]), line = { baseline: y, phy: 0, tol: 0, spaceLine: 4, penLeft: 30, gapLeft: 0, penRight: end, gapRight: 0, tolLeft: 0.4, tolRight: 2.6, spaceTol: 0.3, drift: 3, placed: true, top: y - 14, bot: y + 5, ways };
+  let drawn = 0; const layout = R.layoutLine; R.layoutLine = (...a) => { drawn++; return layout(...a); }; let v; try { v = Hy.testHypothesis(page, det, set, line, box, text, {}); } finally { R.layoutLine = layout; }
+  assert.strictEqual(v.verdict, 'no-evidence'); assert.ok(drawn < 3000, `laid out ${drawn} times`);
+  assert.ok(!('judgedAt' in v), 'what the search counts for itself stays there: a caller keeps the answer with every name');
+});
+
 test('a grey midway between two of the palette can have become either', () => {
   // 78 is missing, 77 and 79 are there. The reader's table says 77, the program that drew the bar took 79
   const quant = Uint8Array.from({ length: 256 }, (_, v) => (v === 78 ? 77 : v)), plain = Hy.edgeRange(234, 79, false, null), tied = Hy.edgeRange(234, 79, false, quant);

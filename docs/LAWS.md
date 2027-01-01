@@ -350,7 +350,8 @@ survived. A tie or a single match cannot establish identity.
    words and 89 to 96 % of pairs, the first way alone for 67 to 91 and 50 to
    84 %. What is missing is mostly where Word starts its count again, every 1,024
    units. The start is open by one unit more (95 % of 13,300 texts need 0.9
-   to 1.1), and no word stands more than two from the others (`drift`). The even
+   to 1.1), and no word stands more than two from any other (`drift`): near the
+   one before it is not enough, or four words go astray and back. The even
    layout is tried as well. What is still contradicted is tried where the line
    itself puts it: the letters before the bar say where the line starts on the
    grid, how far it is off at the bar and how far its blanks are stretched
@@ -371,14 +372,17 @@ survived. A tie or a single match cannot establish identity.
    six-pixel minimum excluded genuine overhangs. Use the highest value on a side
    that another row confirms. Allow one byte of compositor rounding on **all** edges,
    and the possible palette ranges of both paint and composite. A grey midway
-   between two of the palette can have become either. Ignore
+   between two of the palette can have become either, in the open page too. Ignore
    edges ≤ `4 × (tolerance + slack)` because levels overlap.
 4. Check top and bottom rows only inside the sides and the text band,
    where a majority supports the edge byte and no neighbouring line
    adds ink. Ignore black, unmeasured flush rows or columns, overlapping
    seams up to two rows and whitened cells lighter than the edge.
    Account for neighbouring words, lines and strokes continuing outside
-   the bar before counting unexplained ink.
+   the bar before counting unexplained ink. Ask as far as the bar goes: ink
+   beyond the end of a text that is too short speaks against it (0.1 to 0.3
+   points fewer wrong texts pass). Not so ink no higher than a comma, which the
+   black can have swallowed unread: 2 of 915 right texts were lost to one.
 5. For strings containing `@`, `://` or `www.`, allow an underline, the
    palette's blue-channel mean and missing colour beside the bar.
    Flattening a link can otherwise contradict the correct text.
